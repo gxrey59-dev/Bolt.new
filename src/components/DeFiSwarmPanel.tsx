@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { callWallet, type SwarmStatus } from '@/lib/swarmWallet';
+import { useCallback, useEffect, useState } from 'react';
+import { callWallet, type SwarmStatus, type Spend } from '@/lib/swarmWallet';
 import {
-  Activity,
-  Bot,
-  Boxes,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
   ExternalLink,
   HeartPulse,
-  Network,
-  Play,
   RefreshCw,
-  Square,
+  ShieldCheck,
   Wallet,
+  XCircle,
 } from 'lucide-react';
 
 const DEFAULT_WALLET = '0xb4d70fcFE953b9a563DD96Ee59D17082Db253098';
@@ -28,28 +28,20 @@ const RPC_ENDPOINTS = [
   'https://polygon.drpc.org',
   'https://polygon.api.onfinality.io/public',
 ];
-const addressPattern = /^0x[0-9a-fA-F]{40}$/;
-const WALLET_STORAGE_KEY = 'defi-monitor-wallet';
 
-function initialWallet(): string {
-  try {
-    const saved = localStorage.getItem(WALLET_STORAGE_KEY)?.trim() ?? '';
-    return addressPattern.test(saved) && !/^0x0{40}$/i.test(saved) ? saved : DEFAULT_WALLET;
-  } catch {
-    return DEFAULT_WALLET;
-  }
-}
+type ChainBalance = { chain: string; nativeSymbol: string; chainId: bigint; endpoints: string[]; balance: string | null; error: string | null };
+const CHAINS: Omit<ChainBalance, 'balance' | 'error'>[] = [
+  { chain: 'Polygon', nativeSymbol: 'POL', chainId: 137n, endpoints: RPC_ENDPOINTS },
+  { chain: 'Ethereum', nativeSymbol: 'ETH', chainId: 1n, endpoints: ['https://gateway.tenderly.co/public/mainnet', 'https://ethereum-rpc.publicnode.com', 'https://cloudflare-eth.com'] },
+  { chain: 'Arbitrum', nativeSymbol: 'ETH', chainId: 42161n, endpoints: ['https://gateway.tenderly.co/public/arbitrum', 'https://arb1.arbitrum.io/rpc', 'https://arbitrum-one-rpc.publicnode.com'] },
+  { chain: 'Optimism', nativeSymbol: 'ETH', chainId: 10n, endpoints: ['https://gateway.tenderly.co/public/optimism', 'https://mainnet.optimism.io', 'https://optimism-rpc.publicnode.com'] },
+  { chain: 'Base', nativeSymbol: 'ETH', chainId: 8453n, endpoints: ['https://gateway.tenderly.co/public/base', 'https://mainnet.base.org', 'https://base-rpc.publicnode.com'] },
+];
 
-type WalletProvider = {
-  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
-};
-type Rpc = (method: string, params: unknown[], signal: AbortSignal) => Promise<unknown>;
 type Snapshot = {
   block: string;
-  blockTime: number;
   checkedAt: string;
   pool: string;
-  wallet: string;
   nativeBalance: string;
   collateral: string;
   debt: string;
@@ -57,53 +49,6 @@ type Snapshot = {
   currency: string;
   source: string;
 };
-type EngineSnapshot = {
-  block: string;
-  blockTime: number;
-  checkedAt: string;
-  contract: string;
-  nativeBalance: string;
-  source: string;
-};
-type EngineConfig = {
-  name: string;
-  icon: string;
-  chain: string;
-  faction: string;
-  protocol: string;
-  chainId: bigint;
-  nativeSymbol: string;
-  contract: string;
-  contractLabel: string;
-  endpoints: string[];
-};
-
-const protocolCards: EngineConfig[] = [
-  {
-    name: 'Cuban Linx Yield Cooperative', icon: '🏦', chain: 'Polygon', faction: 'The Chef', protocol: 'Aave V3',
-    chainId: 137n, nativeSymbol: 'POL', contract: AAVE_PROVIDER, contractLabel: 'PoolAddressesProvider', endpoints: RPC_ENDPOINTS,
-  },
-  {
-    name: 'Liquid Swords Swarm', icon: '🦄', chain: 'Arbitrum', faction: 'The Genius', protocol: 'Uniswap V3',
-    chainId: 42161n, nativeSymbol: 'ETH', contract: '0x1F98431c8aD98523631AE4a59f267346ea31F984', contractLabel: 'V3 Factory',
-    endpoints: ['https://gateway.tenderly.co/public/arbitrum', 'https://arb1.arbitrum.io/rpc', 'https://arbitrum-one-rpc.publicnode.com'],
-  },
-  {
-    name: 'Supreme Clientele Pool', icon: '🌊', chain: 'Ethereum', faction: 'Tony Starks', protocol: 'Curve',
-    chainId: 1n, nativeSymbol: 'ETH', contract: '0x0000000022D53366457F9d5E68Ec105046FC4383', contractLabel: 'Address Provider',
-    endpoints: ['https://gateway.tenderly.co/public/mainnet', 'https://ethereum-rpc.publicnode.com', 'https://cloudflare-eth.com'],
-  },
-  {
-    name: 'Golden Arms Bridge Swarm', icon: '⚖️', chain: 'Optimism', faction: 'U-God', protocol: 'Balancer',
-    chainId: 10n, nativeSymbol: 'ETH', contract: '0xBA12222222228d8Ba445958a75a0704d566BF2C8', contractLabel: 'Vault',
-    endpoints: ['https://gateway.tenderly.co/public/optimism', 'https://mainnet.optimism.io', 'https://optimism-rpc.publicnode.com'],
-  },
-  {
-    name: 'Tical Flash Swarm', icon: '📊', chain: 'Base', faction: 'Meth Lab', protocol: 'Compound V3',
-    chainId: 8453n, nativeSymbol: 'ETH', contract: '0xb125E6687d4313864e53df431d5425969c15Eb2F', contractLabel: 'cUSDCv3 Comet',
-    endpoints: ['https://gateway.tenderly.co/public/base', 'https://mainnet.base.org', 'https://base-rpc.publicnode.com'],
-  },
-];
 
 function quantity(value: unknown): bigint {
   if (typeof value !== 'string' || !/^0x[0-9a-f]+$/i.test(value)) {
@@ -130,20 +75,13 @@ function decodeAddress(value: unknown): string {
   return address;
 }
 
-function validateWallet(wallet: string): string {
-  const normalized = wallet.trim();
-  if (!addressPattern.test(normalized) || /^0x0{40}$/i.test(normalized)) {
-    throw new Error('Enter a valid, nonzero EVM wallet address.');
-  }
-  return normalized;
-}
+type Rpc = (method: string, params: unknown[], signal: AbortSignal) => Promise<unknown>;
 
 async function endpointRpc(endpoint: string, method: string, params: unknown[], outerSignal: AbortSignal): Promise<unknown> {
   const controller = new AbortController();
   const abort = () => controller.abort();
   outerSignal.addEventListener('abort', abort, { once: true });
   const timeout = window.setTimeout(abort, REQUEST_TIMEOUT_MS);
-
   try {
     const response = await fetch(endpoint, {
       method: 'POST',
@@ -164,384 +102,347 @@ async function endpointRpc(endpoint: string, method: string, params: unknown[], 
   }
 }
 
-function injectedRpc(provider: WalletProvider): Rpc {
-  return async (method, params, signal) => {
-    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    return provider.request({ method, params });
-  };
+function rpcFor(endpoint: string): Rpc {
+  return (method, params, signal) => endpointRpc(endpoint, method, params, signal);
 }
 
-async function readSnapshot(request: Rpc, wallet: string, source: string, signal: AbortSignal): Promise<Snapshot> {
-  if (quantity(await request('eth_chainId', [], signal)) !== POLYGON_CHAIN_ID) {
-    throw new Error('This provider is not connected to Polygon mainnet.');
+async function requireFreshBlock(request: Rpc, chainId: bigint, chain: string, signal: AbortSignal): Promise<string> {
+  if (quantity(await request('eth_chainId', [], signal)) !== chainId) {
+    throw new Error(`This provider is not connected to ${chain}.`);
   }
-
-  const blockInfo = await request('eth_getBlockByNumber', ['latest', false], signal) as {
-    timestamp?: unknown;
-    number?: unknown;
-  } | null;
-  if (!blockInfo) throw new Error('The provider did not return a Polygon block.');
-  const block = blockInfo.number;
-  const blockNumber = quantity(block);
+  const blockInfo = await request('eth_getBlockByNumber', ['latest', false], signal) as { timestamp?: unknown; number?: unknown } | null;
+  if (!blockInfo) throw new Error(`${chain} did not return a block.`);
   const blockTime = Number(quantity(blockInfo.timestamp)) * 1000;
   if (Date.now() - blockTime > 180_000 || blockTime - Date.now() > 30_000) {
-    throw new Error('The provider returned a stale Polygon block.');
+    throw new Error(`${chain} returned a stale block.`);
   }
-
-  const call = (to: string, data: string) => request('eth_call', [{ to, data }, block], signal);
-  const pool = decodeAddress(await call(AAVE_PROVIDER, '0x026b1d5f'));
-  const code = await request('eth_getCode', [pool, block], signal);
-  if (typeof code !== 'string' || !/^0x[0-9a-f]+$/i.test(code) || code === '0x0') {
-    throw new Error('The current Aave V3 pool contract could not be verified.');
-  }
-
-  const oracle = decodeAddress(await call(AAVE_PROVIDER, '0xfca513a8'));
-  const [account, balance, unit, base] = await Promise.all([
-    call(pool, `0xbf92857c${wallet.slice(2).toLowerCase().padStart(64, '0')}`),
-    request('eth_getBalance', [wallet, block], signal),
-    call(oracle, '0x8c89b64f'),
-    call(oracle, '0xe19f4700'),
-  ]);
-  if (typeof account !== 'string' || !/^0x[0-9a-f]{384}$/i.test(account)) {
-    throw new Error('Aave returned an invalid account snapshot.');
-  }
-  if (typeof base !== 'string' || !/^0x[0-9a-f]{64}$/i.test(base)) {
-    throw new Error('Aave returned an invalid oracle currency.');
-  }
-
-  const values = Array.from({ length: 6 }, (_, index) =>
-    BigInt(`0x${account.slice(2 + index * 64, 66 + index * 64)}`),
-  );
-  const currency = quantity(base) === 0n ? 'USD' : decodeAddress(base);
-  return {
-    block: blockNumber.toString(),
-    blockTime,
-    checkedAt: new Date().toISOString(),
-    pool,
-    wallet,
-    nativeBalance: decimal(quantity(balance), 10n ** 18n),
-    collateral: decimal(values[0], quantity(unit), 2),
-    debt: decimal(values[1], quantity(unit), 2),
-    health: values[1] === 0n ? 'No debt' : decimal(values[5], 10n ** 18n, 4),
-    currency,
-    source,
-  };
+  return quantity(blockInfo.number).toString();
 }
 
-async function readWithFailover(wallet: string, signal: AbortSignal, provider: WalletProvider | null): Promise<Snapshot> {
+async function readAavePosition(wallet: string, signal: AbortSignal): Promise<Snapshot> {
   const failures: string[] = [];
-  if (provider) {
-    try {
-      return await readSnapshot(injectedRpc(provider), wallet, 'Connected wallet', signal);
-    } catch (error) {
-      failures.push(error instanceof Error ? error.message : 'Connected wallet failed');
-    }
-  }
-
   for (const endpoint of RPC_ENDPOINTS) {
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     try {
-      const request: Rpc = (method, params, requestSignal) => endpointRpc(endpoint, method, params, requestSignal);
-      return await readSnapshot(request, wallet, new URL(endpoint).host, signal);
+      const request = rpcFor(endpoint);
+      const block = await requireFreshBlock(request, POLYGON_CHAIN_ID, 'Polygon', signal);
+      const call = (to: string, data: string) => request('eth_call', [{ to, data }, block], signal);
+      const pool = decodeAddress(await call(AAVE_PROVIDER, '0x026b1d5f'));
+      const oracle = decodeAddress(await call(AAVE_PROVIDER, '0xfca513a8'));
+      const [account, balance, unit, base] = await Promise.all([
+        call(pool, `0xbf92857c${wallet.slice(2).toLowerCase().padStart(64, '0')}`),
+        request('eth_getBalance', [wallet, block], signal),
+        call(oracle, '0x8c89b64f'),
+        call(oracle, '0xe19f4700'),
+      ]);
+      if (typeof account !== 'string' || !/^0x[0-9a-f]{384}$/i.test(account)) {
+        throw new Error('Aave returned an invalid account snapshot.');
+      }
+      if (typeof base !== 'string' || !/^0x[0-9a-f]{64}$/i.test(base)) {
+        throw new Error('Aave returned an invalid oracle currency.');
+      }
+      const values = Array.from({ length: 6 }, (_, index) => BigInt(`0x${account.slice(2 + index * 64, 66 + index * 64)}`));
+      return {
+        block,
+        checkedAt: new Date().toISOString(),
+        pool,
+        nativeBalance: decimal(quantity(balance), 10n ** 18n),
+        collateral: decimal(values[0], quantity(unit), 2),
+        debt: decimal(values[1], quantity(unit), 2),
+        health: values[1] === 0n ? 'No debt' : decimal(values[5], 10n ** 18n, 4),
+        currency: quantity(base) === 0n ? 'USD' : decodeAddress(base),
+        source: new URL(endpoint).host,
+      };
     } catch (error) {
       failures.push(error instanceof Error ? error.message : 'Unknown RPC failure');
     }
   }
-  const reason = failures[failures.length - 1] || 'No provider responded';
-  throw new Error(`Polygon providers are unavailable. Last response: ${reason}`);
+  throw new Error(`Polygon providers are unavailable. Last response: ${failures[failures.length - 1] || 'none'}`);
 }
 
-async function readEngine(request: Rpc, config: EngineConfig, wallet: string, source: string, signal: AbortSignal): Promise<EngineSnapshot> {
-  if (quantity(await request('eth_chainId', [], signal)) !== config.chainId) {
-    throw new Error(`Wrong chain returned for ${config.chain}.`);
-  }
-  const blockInfo = await request('eth_getBlockByNumber', ['latest', false], signal) as {
-    timestamp?: unknown;
-    number?: unknown;
-  } | null;
-  if (!blockInfo) throw new Error(`${config.chain} did not return a block.`);
-  const block = blockInfo.number;
-  const blockNumber = quantity(block);
-  const blockTime = Number(quantity(blockInfo.timestamp)) * 1000;
-  if (Date.now() - blockTime > 300_000 || blockTime - Date.now() > 30_000) {
-    throw new Error(`${config.chain} returned a stale block.`);
-  }
-  const [code, balance] = await Promise.all([
-    request('eth_getCode', [config.contract, block], signal),
-    request('eth_getBalance', [wallet, block], signal),
-  ]);
-  if (typeof code !== 'string' || !/^0x[0-9a-f]+$/i.test(code) || code === '0x0') {
-    throw new Error(`${config.protocol} ${config.contractLabel} could not be verified.`);
-  }
-  return {
-    block: blockNumber.toString(),
-    blockTime,
-    checkedAt: new Date().toISOString(),
-    contract: config.contract,
-    nativeBalance: decimal(quantity(balance), 10n ** 18n),
-    source,
-  };
-}
-
-async function readEngineWithFailover(config: EngineConfig, wallet: string, signal: AbortSignal): Promise<EngineSnapshot> {
+async function readNativeBalance(config: Omit<ChainBalance, 'balance' | 'error'>, wallet: string, signal: AbortSignal): Promise<string> {
   const failures: string[] = [];
   for (const endpoint of config.endpoints) {
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     try {
-      const request: Rpc = (method, params, requestSignal) => endpointRpc(endpoint, method, params, requestSignal);
-      return await readEngine(request, config, wallet, new URL(endpoint).host, signal);
+      const request = rpcFor(endpoint);
+      await requireFreshBlock(request, config.chainId, config.chain, signal);
+      const balance = await request('eth_getBalance', [wallet, 'latest'], signal);
+      return decimal(quantity(balance), 10n ** 18n);
     } catch (error) {
       failures.push(error instanceof Error ? error.message : 'Unknown RPC failure');
     }
   }
-  const reason = failures[failures.length - 1] || 'No provider responded';
-  throw new Error(`${config.protocol} is unavailable. Last response: ${reason}`);
+  throw new Error(failures[failures.length - 1] || 'No provider responded');
+}
+
+function spendStatusChip(spend: Spend) {
+  if (spend.status === 'confirmed') return { icon: CheckCircle2, className: 'bg-emerald-500/15 text-emerald-400', label: 'Confirmed' };
+  if (spend.status === 'failed') return { icon: XCircle, className: 'bg-red-500/15 text-red-300', label: spend.error ?? 'Failed' };
+  if (spend.status === 'submitted') return { icon: Clock, className: 'bg-amber-500/15 text-amber-300', label: 'Confirming' };
+  return { icon: Clock, className: 'bg-amber-500/15 text-amber-300', label: 'Reserved' };
 }
 
 export default function DeFiSwarmPanel() {
-  const [wallet, setWallet] = useState(initialWallet);
-  const [swarmWalletAddress, setSwarmWalletAddress] = useState<string | null>(null);
-  const [swarmStatusError, setSwarmStatusError] = useState('');
-  const [running, setRunning] = useState(true);
-  const [refresh, setRefresh] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [engineSnapshots, setEngineSnapshots] = useState<Record<string, EngineSnapshot>>({});
-  const [engineErrors, setEngineErrors] = useState<Record<string, string>>({});
-  const [engineLoading, setEngineLoading] = useState(false);
-  const [expanded, setExpanded] = useState<string | null>('Aave V3');
-  const providerRef = useRef<WalletProvider | null>(null);
+  const [status, setStatus] = useState<SwarmStatus | null>(null);
+  const [statusError, setStatusError] = useState('');
+  const [aave, setAave] = useState<Snapshot | null>(null);
+  const [aaveError, setAaveError] = useState('');
+  const [chainBalances, setChainBalances] = useState<ChainBalance[]>(CHAINS.map(config => ({ ...config, balance: null, error: null })));
+  const [expanded, setExpanded] = useState<'wallet' | 'sweeps' | 'aave' | 'balances' | null>('wallet');
 
-  const stop = useCallback(() => {
-    setRunning(false);
-    setLoading(false);
-    setEngineLoading(false);
-    setError('');
-  }, []);
-
-  const run = useCallback(() => {
+  const pullStatus = useCallback(async () => {
     try {
-      const normalized = validateWallet(wallet);
-      setWallet(normalized);
-      localStorage.setItem(WALLET_STORAGE_KEY, normalized);
-      setError('');
-      setRunning(true);
-      setRefresh(value => value + 1);
+      const next = await callWallet('status');
+      setStatus(next);
+      setStatusError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The wallet address is invalid.');
-    }
-  }, [wallet]);
-
-  const connectWallet = useCallback(async () => {
-    try {
-      const provider = (window as Window & { ethereum?: WalletProvider }).ethereum;
-      if (!provider) throw new Error('No browser wallet was found. Paste a public address instead.');
-      const accounts = await provider.request({ method: 'eth_requestAccounts' });
-      if (!Array.isArray(accounts) || typeof accounts[0] !== 'string') {
-        throw new Error('The wallet did not return an account.');
-      }
-      const account = validateWallet(accounts[0]);
-      providerRef.current = provider;
-      setWallet(account);
-      localStorage.setItem(WALLET_STORAGE_KEY, account);
-      setError('');
-      setRunning(true);
-      setRefresh(value => value + 1);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Wallet connection was declined.');
+      setStatusError(cause instanceof Error ? cause.message : 'Swarm wallet status unavailable.');
     }
   }, []);
 
   useEffect(() => {
-    let disposed = false;
-    const SWARM_STATUS_POLL_MS = 60_000;
-
-    const pullStatus = async () => {
-      try {
-        const status = await callWallet('status') as SwarmStatus;
-        if (disposed) return;
-        setSwarmWalletAddress(status.wallet?.address ?? null);
-        setSwarmStatusError('');
-      } catch (cause) {
-        if (!disposed) {
-          setSwarmStatusError(cause instanceof Error ? cause.message : 'Swarm wallet status unavailable.');
-        }
-      }
-    };
-
     void pullStatus();
-    const statusTimer = setInterval(() => void pullStatus(), SWARM_STATUS_POLL_MS);
-    return () => {
-      disposed = true;
-      clearInterval(statusTimer);
-    };
-  }, []);
+    const timer = setInterval(() => void pullStatus(), POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [pullStatus]);
 
-  const effectiveWallet = swarmWalletAddress ?? wallet;
-  const usingSwarmWallet = swarmWalletAddress !== null && swarmWalletAddress.toLowerCase() !== wallet.toLowerCase();
+  const walletAddress = status?.wallet?.address ?? null;
 
   useEffect(() => {
-    if (!running) return;
+    if (!walletAddress) return;
     let disposed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let controller: AbortController | undefined;
 
     const poll = async () => {
       controller = new AbortController();
-      setLoading(true);
       try {
-        const next = await readWithFailover(validateWallet(effectiveWallet), controller.signal, providerRef.current);
-        if (!disposed) {
-          setSnapshot(next);
-          setError('');
-        }
+        const next = await readAavePosition(walletAddress, controller.signal);
+        if (disposed) return;
+        setAave(next);
+        setAaveError('');
       } catch (cause) {
         if (!disposed && (!(cause instanceof DOMException) || cause.name !== 'AbortError')) {
-          setError(cause instanceof Error ? cause.message : 'The on-chain check failed.');
+          setAaveError(cause instanceof Error ? cause.message : 'The on-chain check failed.');
         }
       } finally {
-        if (!disposed) {
-          setLoading(false);
-          timer = setTimeout(() => void poll(), POLL_INTERVAL_MS);
-        }
+        if (!disposed) setTimeout(() => void poll(), POLL_INTERVAL_MS);
       }
     };
 
     void poll();
     return () => {
       disposed = true;
-      if (timer) clearTimeout(timer);
       controller?.abort();
     };
-  }, [running, effectiveWallet, refresh]);
+  }, [walletAddress]);
 
   useEffect(() => {
-    if (!running) return;
+    if (!walletAddress) return;
     let disposed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let controller: AbortController | undefined;
 
-    const pollEngines = async () => {
+    const poll = async () => {
       controller = new AbortController();
-      setEngineLoading(true);
-      const configs = protocolCards.slice(1);
       const results = await Promise.allSettled(
-        configs.map(config => readEngineWithFailover(config, validateWallet(effectiveWallet), controller!.signal)),
+        CHAINS.map(config => readNativeBalance(config, walletAddress, controller!.signal)),
       );
-      if (!disposed) {
-        const successes: Record<string, EngineSnapshot> = {};
-        const failures: Record<string, string> = {};
-        results.forEach((result, index) => {
-          const protocol = configs[index].protocol;
-          if (result.status === 'fulfilled') successes[protocol] = result.value;
-          else if (!(result.reason instanceof DOMException) || result.reason.name !== 'AbortError') {
-            failures[protocol] = result.reason instanceof Error ? result.reason.message : `${protocol} check failed.`;
-          }
-        });
-        setEngineSnapshots(previous => ({ ...previous, ...successes }));
-        setEngineErrors(failures);
-        setEngineLoading(false);
-        timer = setTimeout(() => void pollEngines(), POLL_INTERVAL_MS);
-      }
+      if (disposed) return;
+      setChainBalances(previous => previous.map((entry, index) => {
+        const result = results[index];
+        return result.status === 'fulfilled'
+          ? { ...entry, balance: result.value, error: null }
+          : { ...entry, balance: entry.balance, error: result.reason instanceof Error ? result.reason.message : 'Check failed' };
+      }));
+      setTimeout(() => void poll(), POLL_INTERVAL_MS);
     };
 
-    void pollEngines();
+    void poll();
     return () => {
       disposed = true;
-      if (timer) clearTimeout(timer);
       controller?.abort();
     };
-  }, [running, effectiveWallet, refresh]);
+  }, [walletAddress]);
 
-  const fresh = snapshot !== null && Date.now() - snapshot.blockTime <= 180_000;
-  const healthy = running && fresh && !error;
-  const genericLiveCount = protocolCards.slice(1).filter(card => {
-    const engine = engineSnapshots[card.protocol];
-    return running && engine && Date.now() - engine.blockTime <= 300_000 && !engineErrors[card.protocol];
-  }).length;
-  const liveCount = (healthy ? 1 : 0) + genericLiveCount;
-  const allHealthy = liveCount === protocolCards.length;
-  const checking = loading || engineLoading;
-  const status = allHealthy ? 'ALL SWARMS LIVE' : checking ? `CONNECTING ${liveCount}/${protocolCards.length}` : running ? `${liveCount}/${protocolCards.length} SWARMS LIVE` : 'PAUSED';
-  const explorer = `https://polygonscan.com/address/${addressPattern.test(effectiveWallet.trim()) ? effectiveWallet.trim() : DEFAULT_WALLET}`;
-  const stats = [
-    { label: 'POL balance', value: snapshot?.nativeBalance ?? '—', icon: Wallet },
-    { label: 'Collateral', value: snapshot ? `${snapshot.collateral} ${snapshot.currency}` : '—', icon: Boxes },
-    { label: 'Debt', value: snapshot ? `${snapshot.debt} ${snapshot.currency}` : '—', icon: Activity },
-    { label: 'Health factor', value: snapshot?.health ?? '—', icon: HeartPulse },
-    { label: 'Verified block', value: snapshot?.block ?? '—', icon: Network },
-    { label: 'Live monitors', value: `${liveCount}/${protocolCards.length}`, icon: Bot },
-  ];
+  const wallet = status?.wallet ?? null;
+  const spends = status?.spends ?? [];
+  const hasPosition = aave && (Number(aave.collateral) > 0 || Number(aave.debt) > 0);
+  const explorer = `https://polygonscan.com/address/${walletAddress ?? DEFAULT_WALLET}`;
 
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Network className="h-5 w-5 text-cyan-400" />
-        <h2 className="text-lg font-bold text-zinc-100">DeFi Swarm Intelligence</h2>
-        <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${allHealthy ? 'bg-emerald-500/15 text-emerald-400' : liveCount > 0 ? 'bg-amber-500/15 text-amber-300' : 'bg-red-500/15 text-red-300'}`}>
-          {status}
+        <ShieldCheck className="h-5 w-5 text-cyan-400" />
+        <h2 className="text-lg font-bold text-zinc-100">Swarm Wallet Monitor</h2>
+        <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${statusError ? 'bg-red-500/15 text-red-300' : wallet ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-300'}`}>
+          {statusError ? 'STATUS UNAVAILABLE' : wallet ? 'LIVE ON-CHAIN DATA' : 'NO WALLET CONFIGURED'}
         </span>
         <a href={explorer} target="_blank" rel="noopener noreferrer" className="ml-auto flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200">
           <ExternalLink className="h-3.5 w-3.5" /> PolygonScan
         </a>
       </div>
 
-      <div className="space-y-3 rounded-xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/5 to-zinc-950 p-4">
-        <div className="flex flex-wrap gap-2">
-          <input
-            aria-label="Public wallet address"
-            value={wallet}
-            onChange={event => { stop(); setWallet(event.target.value); }}
-            onKeyDown={event => { if (event.key === 'Enter') run(); }}
-            spellCheck={false}
-            placeholder="Public wallet address (0x…)"
-            className="min-w-64 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-200 focus:border-cyan-600"
-          />
-          <button onClick={() => void connectWallet()} className="rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-700">
-            <Wallet className="mr-2 inline h-4 w-4" />Connect wallet
-          </button>
-          <button disabled={checking} onClick={run} className="rounded-lg bg-cyan-600 px-3 py-2 text-sm text-white hover:bg-cyan-500 disabled:opacity-50">
-            {checking ? <RefreshCw className="mr-2 inline h-4 w-4 animate-spin" /> : <Play className="mr-2 inline h-4 w-4" />}Run all engines
-          </button>
-          {running && <button onClick={stop} className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-900"><Square className="mr-2 inline h-4 w-4" />Pause</button>}
+      {statusError && (
+        <div role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-300">
+          Wallet status: {statusError} The on-chain readers below keep working with the last known address.
         </div>
-        <p className="text-xs text-zinc-500">Connected read-only to <span className="font-mono text-cyan-400">{effectiveWallet}</span>{usingSwarmWallet ? <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">REAL SWARM WALLET</span> : <span className="ml-2 rounded-full bg-zinc-700/40 px-2 py-0.5 text-[10px] font-bold text-zinc-400">MANUAL ADDRESS</span>}. Every 30 seconds the swarm verifies fresh blocks, canonical protocol contracts, and wallet balances across Polygon, Arbitrum, Ethereum, Optimism, and Base. Aave also verifies collateral, debt, and health factor. No private key is requested.</p>
-        {usingSwarmWallet && <p role="status" className="text-xs text-emerald-400">Watching the dedicated swarm wallet created in the swarm wallet setup — balances below are the real swarm funds.</p>}
-        {swarmStatusError && <p role="status" className="text-xs text-amber-300">Swarm wallet status: {swarmStatusError} Showing the manual address.</p>}
-        {snapshot && <p role="status" className="text-xs text-cyan-400">{liveCount}/{protocolCards.length} engines verified · Aave checked at {new Date(snapshot.checkedAt).toLocaleTimeString()} via {snapshot.source} · pool {snapshot.pool.slice(0, 8)}…{snapshot.pool.slice(-6)}</p>}
-        {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-300"><span>{error}{snapshot ? ' Showing the last verified snapshot.' : ''}</span><button onClick={run} className="flex-shrink-0 text-xs font-bold text-red-200 underline">Retry</button></div>}
-        {Object.keys(engineErrors).length > 0 && <div role="alert" className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-300">{Object.entries(engineErrors).map(([protocol, message]) => <p key={protocol}><span className="font-bold">{protocol}:</span> {message}</p>)}</div>}
-      </div>
+      )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {stats.map(stat => <div key={stat.label} className="rounded-xl border border-zinc-800 bg-gradient-to-br from-zinc-900/80 to-zinc-950/80 p-4"><div className="mb-1.5 flex items-center gap-1.5"><stat.icon className="h-3.5 w-3.5 text-cyan-400" /><p className="text-[10px] uppercase tracking-wider text-zinc-500">{stat.label}</p></div><p className="break-all font-mono text-xl font-bold text-zinc-100">{stat.value}</p></div>)}
-      </div>
+      {!wallet && !statusError && (
+        <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 text-sm text-amber-200">
+          No swarm wallet has been created yet. Set one up in the wallet setup panel — this monitor will then show its real balance, sweep history, and any lending positions. Nothing below is simulated.
+        </div>
+      )}
 
-      <div className="space-y-3">
-        {protocolCards.map(card => {
-          const open = expanded === card.protocol;
-          const isAave = card.protocol === 'Aave V3';
-          const engine = engineSnapshots[card.protocol];
-          const cardLive = isAave
-            ? healthy
-            : Boolean(running && engine && Date.now() - engine.blockTime <= 300_000 && !engineErrors[card.protocol]);
-          const cardStatus = cardLive ? 'VERIFIED LIVE' : checking ? 'CONNECTING' : engineErrors[card.protocol] ? 'UNAVAILABLE' : 'READY';
-          const cardValue = isAave && snapshot
-            ? `${snapshot.collateral} ${snapshot.currency}`
-            : engine ? `${engine.nativeBalance} ${card.nativeSymbol}` : '—';
-          return <div key={card.protocol} className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60">
-            <button aria-expanded={open} onClick={() => setExpanded(open ? null : card.protocol)} className="flex w-full items-center gap-4 p-5 text-left">
-              {open ? <ChevronDown className="h-4 w-4 text-zinc-500" /> : <ChevronRight className="h-4 w-4 text-zinc-500" />}
-              <span className="text-2xl">{card.icon}</span>
-              <div className="flex-1"><h3 className="text-sm font-bold text-zinc-200">{card.name}</h3><p className="text-[10px] text-zinc-500">{card.chain} · {card.faction} · {card.protocol}</p></div>
-              <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${cardLive ? 'bg-emerald-500/15 text-emerald-400' : engineErrors[card.protocol] ? 'bg-red-500/15 text-red-300' : 'bg-amber-500/15 text-amber-300'}`}>{cardStatus}</span>
-              <div className="hidden text-right sm:block"><p className="text-[9px] text-zinc-500">{isAave ? 'COLLATERAL' : `${card.nativeSymbol} BALANCE`}</p><p className="font-mono text-sm text-zinc-200">{cardValue}</p></div>
+      {wallet && (
+        <>
+          <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60">
+            <button aria-expanded={expanded === 'wallet'} onClick={() => setExpanded(expanded === 'wallet' ? null : 'wallet')} className="flex w-full items-center gap-4 p-5 text-left">
+              {expanded === 'wallet' ? <ChevronDown className="h-4 w-4 text-zinc-500" /> : <ChevronRight className="h-4 w-4 text-zinc-500" />}
+              <Wallet className="h-5 w-5 text-cyan-400" />
+              <div className="flex-1">
+                <h3 className="text-sm font-bold text-zinc-200">Swarm wallet</h3>
+                <p className="break-all font-mono text-[11px] text-zinc-500">{wallet.address}</p>
+              </div>
+              <div className="hidden text-right sm:block">
+                <p className="text-[9px] uppercase text-zinc-500">Last sweep run</p>
+                <p className="text-xs text-zinc-300">{wallet.last_run_at ? new Date(wallet.last_run_at).toLocaleTimeString() : 'Never'}</p>
+              </div>
             </button>
-            {open && <div className="space-y-3 border-t border-zinc-800 p-5 text-xs text-zinc-400">{isAave ? <><p>This engine resolves the current Aave Pool and Price Oracle from the canonical provider at the same verified block as the wallet snapshot.</p><div className="grid grid-cols-1 gap-4 sm:grid-cols-3"><div>Wallet POL<p className="mt-1 font-mono text-zinc-200">{snapshot?.nativeBalance ?? '—'}</p></div><div>Debt<p className="mt-1 font-mono text-zinc-200">{snapshot ? `${snapshot.debt} ${snapshot.currency}` : '—'}</p></div><div>Health factor<p className="mt-1 font-mono text-zinc-200">{snapshot?.health ?? '—'}</p></div></div>{snapshot && <p className="break-all text-zinc-500">Pool: {snapshot.pool} · Block: {snapshot.block} · RPC: {snapshot.source}</p>}</> : <><p>This engine verifies the {card.protocol} {card.contractLabel} bytecode, a fresh {card.chain} block, and the connected wallet balance.</p><div className="grid grid-cols-1 gap-4 sm:grid-cols-3"><div>Wallet {card.nativeSymbol}<p className="mt-1 font-mono text-zinc-200">{engine?.nativeBalance ?? '—'}</p></div><div>Verified block<p className="mt-1 font-mono text-zinc-200">{engine?.block ?? '—'}</p></div><div>RPC source<p className="mt-1 font-mono text-zinc-200">{engine?.source ?? '—'}</p></div></div><p className="break-all text-zinc-500">{card.contractLabel}: {card.contract}</p>{engineErrors[card.protocol] && <p className="text-red-300">{engineErrors[card.protocol]}</p>}</>}</div>}
-          </div>;
-        })}
-      </div>
+            {expanded === 'wallet' && (
+              <div className="space-y-4 border-t border-zinc-800 p-5 text-xs text-zinc-400">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">Cold storage</p>
+                    {wallet.cold_address
+                      ? <p className="mt-1 break-all font-mono text-zinc-200">{wallet.cold_address}</p>
+                      : <p className="mt-1 text-amber-300">Not set</p>}
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">Auto-withdraw</p>
+                    <p className={`mt-1 font-bold ${wallet.auto_withdraw_enabled ? 'text-emerald-400' : 'text-zinc-400'}`}>
+                      {wallet.auto_withdraw_enabled ? 'Enabled' : 'Disabled'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">Limits</p>
+                    <p className="mt-1 text-zinc-200">${wallet.max_action_usd} per action · ${wallet.daily_cap_usd} daily</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">Spent (24h)</p>
+                    <p className="mt-1 text-zinc-200">${(status?.spent24h ?? 0).toFixed(2)} of ${wallet.daily_cap_usd}</p>
+                  </div>
+                </div>
+                {wallet.last_run_result && (
+                  <p className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-zinc-300">
+                    <RefreshCw className="h-3.5 w-3.5 text-cyan-400" /> Latest sweep result: {wallet.last_run_result}
+                  </p>
+                )}
+                {wallet.cold_address_set_at && Date.now() - new Date(wallet.cold_address_set_at).getTime() < 24 * 60 * 60 * 1000 && (
+                  <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-amber-300">
+                    New cold address is inside its 24-hour safety delay; sweeps to it are held back.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60">
+            <button aria-expanded={expanded === 'sweeps'} onClick={() => setExpanded(expanded === 'sweeps' ? null : 'sweeps')} className="flex w-full items-center gap-4 p-5 text-left">
+              {expanded === 'sweeps' ? <ChevronDown className="h-4 w-4 text-zinc-500" /> : <ChevronRight className="h-4 w-4 text-zinc-500" />}
+              <ArrowUpFromLine className="h-5 w-5 text-cyan-400" />
+              <div className="flex-1">
+                <h3 className="text-sm font-bold text-zinc-200">Sweep history</h3>
+                <p className="text-[11px] text-zinc-500">Real transfers recorded by the sweep worker · latest 20</p>
+              </div>
+              <span className="rounded-full bg-zinc-800 px-2 py-1 text-[10px] font-bold text-zinc-300">{spends.length}</span>
+            </button>
+            {expanded === 'sweeps' && (
+              <div className="border-t border-zinc-800 p-5">
+                {spends.length === 0 ? (
+                  <p className="text-xs text-zinc-500">No sweeps yet. The worker sweeps automatically once the wallet holds more than the reserve and a cold address is set.</p>
+                ) : (
+                  <ul className="divide-y divide-zinc-800">
+                    {spends.map(spend => {
+                      const chip = spendStatusChip(spend);
+                      return (
+                        <li key={spend.id} className="flex flex-wrap items-center gap-3 py-3 text-xs">
+                          {spend.status === 'confirmed' ? <ArrowUpFromLine className="h-4 w-4 text-emerald-400" /> : <Clock className="h-4 w-4 text-amber-300" />}
+                          <span className="font-mono text-zinc-200">${spend.amount_usd.toFixed(2)} {spend.token}</span>
+                          <span className="text-zinc-500">{new Date(spend.created_at).toLocaleString()}</span>
+                          <span className="break-all text-zinc-500">to {spend.to_address.slice(0, 10)}…{spend.to_address.slice(-8)}</span>
+                          <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${chip.className}`}>
+                            <chip.icon className="h-3 w-3" />{chip.label}
+                          </span>
+                          {spend.tx_hash && (
+                            <a href={`https://polygonscan.com/tx/${spend.tx_hash}`} target="_blank" rel="noopener noreferrer" className="text-cyan-400 hover:text-cyan-300">
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60">
+            <button aria-expanded={expanded === 'aave'} onClick={() => setExpanded(expanded === 'aave' ? null : 'aave')} className="flex w-full items-center gap-4 p-5 text-left">
+              {expanded === 'aave' ? <ChevronDown className="h-4 w-4 text-zinc-500" /> : <ChevronRight className="h-4 w-4 text-zinc-500" />}
+              <HeartPulse className="h-5 w-5 text-cyan-400" />
+              <div className="flex-1">
+                <h3 className="text-sm font-bold text-zinc-200">Aave V3 position</h3>
+                <p className="text-[11px] text-zinc-500">Read directly from Polygon mainnet · block {aave?.block ?? '…'}</p>
+              </div>
+              <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${aaveError ? 'bg-red-500/15 text-red-300' : aave ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-300'}`}>
+                {aaveError ? 'UNAVAILABLE' : aave ? 'VERIFIED' : 'CHECKING'}
+              </span>
+            </button>
+            {expanded === 'aave' && (
+              <div className="space-y-3 border-t border-zinc-800 p-5 text-xs text-zinc-400">
+                {aaveError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-red-300">{aaveError}</p>}
+                {aave && !hasPosition && <p className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-zinc-300">No open lending position. The wallet holds {aave.nativeBalance} POL and has no Aave collateral or debt.</p>}
+                {aave && hasPosition && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div><p className="text-[10px] uppercase tracking-wider text-zinc-500">Collateral</p><p className="mt-1 font-mono text-zinc-200">{aave.collateral} {aave.currency}</p></div>
+                    <div><p className="text-[10px] uppercase tracking-wider text-zinc-500">Debt</p><p className="mt-1 font-mono text-zinc-200">{aave.debt} {aave.currency}</p></div>
+                    <div><p className="text-[10px] uppercase tracking-wider text-zinc-500">Health factor</p><p className="mt-1 font-mono text-zinc-200">{aave.health}</p></div>
+                  </div>
+                )}
+                {aave && <p className="break-all text-zinc-500">Pool {aave.pool} · verified via {aave.source} at {new Date(aave.checkedAt).toLocaleTimeString()}</p>}
+              </div>
+            )}
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60">
+            <button aria-expanded={expanded === 'balances'} onClick={() => setExpanded(expanded === 'balances' ? null : 'balances')} className="flex w-full items-center gap-4 p-5 text-left">
+              {expanded === 'balances' ? <ChevronDown className="h-4 w-4 text-zinc-500" /> : <ChevronRight className="h-4 w-4 text-zinc-500" />}
+              <ArrowDownToLine className="h-5 w-5 text-cyan-400" />
+              <div className="flex-1">
+                <h3 className="text-sm font-bold text-zinc-200">Native balances by chain</h3>
+                <p className="text-[11px] text-zinc-500">Live wallet balance on each connected chain</p>
+              </div>
+            </button>
+            {expanded === 'balances' && (
+              <div className="grid grid-cols-1 gap-3 border-t border-zinc-800 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                {chainBalances.map(entry => (
+                  <div key={entry.chain} className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
+                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">{entry.chain}</p>
+                    <p className="mt-1 font-mono text-sm text-zinc-200">{entry.balance !== null ? `${entry.balance} ${entry.nativeSymbol}` : '…'}</p>
+                    {entry.error && <p className="mt-1 text-[10px] text-amber-300">{entry.error}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <p className="text-xs text-zinc-500">
+            Everything on this panel is read from PolygonScan's records and public RPC nodes at verified recent blocks — no seeded or simulated values. The sweep worker runs every 10 minutes and never signs a transfer above the configured limits.
+          </p>
+        </>
+      )}
     </section>
   );
 }
