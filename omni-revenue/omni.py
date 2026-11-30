@@ -44,7 +44,8 @@ def main():
     if args.action=="register": return register()
     key=os.getenv("SUPERTEAM_API_KEY") or json.loads(STATE.read_text())["apiKey"]
     if args.action=="scan":
-        q=urllib.parse.urlencode({"take":20,"deadline":dt.datetime.now(dt.timezone.utc).isoformat()})
+        # Deadline must be a lower-bound date (YYYY-MM-DD); full ISO datetimes get HTTP 400.
+        q=urllib.parse.urlencode({"take":20,"deadline":dt.datetime.now(dt.timezone.utc).date().isoformat()})
         data=request("/api/agents/listings/live?"+q,key=key)
         rows=data if isinstance(data,list) else data.get("listings",data.get("data"))
         if not isinstance(rows,list): raise ValueError("Unexpected listing response")
