@@ -26,6 +26,10 @@ const p=await r.json(),ch=p.latest_charge,b=ch?.balance_transaction;
 if(p.livemode!==true||p.status!=="succeeded"||ch?.paid!==true||ch?.disputed!==false||ch?.amount_refunded!==0||b?.status!=="available"||p.currency!==order.currency||p.amount_received!==Number(order.amount_total)||!Number.isSafeInteger(b.net)||b.net<0)continue;
 receipts.push({paymentIntent:id,currency:b.currency,netMinor:b.net,status:"settled_receipt_not_current_balance"});
 }
+if(receipts.length){
+const saved=await db.from("omni_earned_receipts").upsert(receipts.filter(x=>x.currency==="usd"||x.currency==="usdc").map(x=>({provider:"stripe",receipt_id:x.paymentIntent,currency:x.currency,net_minor:x.netMinor,state:"settled",verified_at:new Date().toISOString()})),{onConflict:"provider,receipt_id"});
+if(saved.error)throw Error("Ledger persistence failed");
+}
 return reply({receipts,scope:"up to 100 paid order rows; excludes subscriptions; historical receipts are not current available funds",withdrawable:null,payoutEnabled:false,binanceExcluded:true});
 }catch{return reply({error:"Reconciliation unavailable",withdrawable:null,payoutEnabled:false},503)}
 });
