@@ -1,0 +1,27 @@
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+Deno.serve(async(req:Request)=>{
+const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, OPTIONS","Cache-Control":"no-store"};
+const reply=(x:unknown,status=200)=>Response.json(x,{status,headers});
+if(req.method==="OPTIONS")return new Response(null,{headers});
+if(req.method!=="GET")return reply({error:"Read only"},405);
+try{
+const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const {data:{user},error}=await db.auth.getUser(req.headers.get("Authorization")?.replace(/^Bearer\s+/i,"")??"");
+if(error||!user)return reply({error:"Unauthorized"},401);
+const op=await db.from("app_operators").select("user_id").eq("user_id",user.id).maybeSingle();
+if(op.error||!op.data)return reply({error:"Forbidden"},403);
+const key=Deno.env.get("SUPERTEAM_API_KEY");
+const action=new URL(req.url).searchParams.get("action")??"scan";
+if(!["scan","status"].includes(action))return reply({error:"Invalid action"},400);
+if(action==="status"&&!key)return reply({configured:false,registered:"unverified",submissionEnabled:false});
+const path=action==="status"?"/api/agents/status":key?"/api/agents/listings/live?take=20":"/api/listings?take=50";
+const r=await fetch("https://superteam.fun"+path,{headers:key?{Authorization:"Bearer "+key}:{},redirect:"error",signal:AbortSignal.timeout(10000)});
+if(!r.ok)return reply({error:"Provider unavailable",upstreamStatus:r.status},502);
+const data=await r.json();
+if(action==="status")return reply({configured:true,providerResponded:true,submissionEnabled:false});
+const rows=Array.isArray(data)?data:Array.isArray(data?.listings)?data.listings:null;
+if(!rows)return reply({error:"Unknown provider response"},502);
+const listings=rows.filter((x:any)=>["AGENT_ALLOWED","AGENT_ONLY"].includes(x.agentAccess)&&x.status==="OPEN"&&Date.parse(x.deadline)>Date.now()&&x.isWinnersAnnounced===false).map((x:any)=>({slug:x.slug,title:x.title,deadline:x.deadline,token:x.token,rewardAmount:x.rewardAmount,requiresManualTermsReview:true}));
+return reply({listings,source:key?"agent":"public",submissionEnabled:false,earningsVerified:false});
+}catch{return reply({error:"Adapter unavailable"},503)}
+});
