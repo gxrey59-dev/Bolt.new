@@ -24,7 +24,10 @@ export default function RevenueCommandCenter() {
         loadRevenueTrades(since),
       ]);
       if (plans.error) throw new Error(plans.error.message);
-      setStreams(plans.data ?? []);
+      setStreams((plans.data ?? []).slice().sort((a, b) => {
+        const priority = (s: RevenueStream) => /funded|contract|bounty|customer|sales/i.test(s.category + ' ' + s.name) ? 1 : 0;
+        return priority(b) - priority(a) || Number(b.target_revenue) - Number(a.target_revenue);
+      }));
       setTrades(records);
       setFetchedAt(new Date().toISOString());
       setError('');
@@ -42,7 +45,7 @@ export default function RevenueCommandCenter() {
         <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-amber-500/10 blur-3xl" />
         <div className="relative">
           <div className="mb-2 flex items-center gap-3"><Crown className="h-6 w-6 text-amber-400" /><h2 className="text-xl font-bold text-zinc-100">Revenue Command Center</h2></div>
-          <p className="max-w-2xl text-sm leading-relaxed text-zinc-400">Track reconciled trading results, then plan the next revenue milestone. Sales, transfers, and trading returns have separate accounting.</p>
+          <p className="max-w-2xl text-sm leading-relaxed text-zinc-400">Super Bullish revenue priority: funded contracts, bounties and customer sales first. Targets are not earnings. Zero new expenditure; trading returns remain separate.</p>
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4"><p className="mb-2 flex items-center gap-2 text-xs text-zinc-400"><ShieldCheck className="h-4 w-4 text-emerald-400" />Verified trading P&amp;L · 30d</p><p className="font-mono text-2xl font-semibold text-zinc-100">{formatRevenue(available && summary.verified.length ? summary.verifiedPnl : null)}</p><p className="mt-1 text-xs text-zinc-500">{available ? `${summary.verified.length} verified closed trades` : 'Awaiting verified history'}</p></div>
             <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4"><p className="mb-2 flex items-center gap-2 text-xs text-zinc-400"><CircleAlert className="h-4 w-4 text-amber-400" />Awaiting reconciliation</p><p className="font-mono text-2xl font-semibold text-amber-300">{available ? summary.pending.length : '—'}</p><p className="mt-1 text-xs text-zinc-500">Excluded from verified returns</p></div>
