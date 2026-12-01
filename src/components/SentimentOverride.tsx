@@ -68,7 +68,7 @@ export default function SentimentOverride({ sentiment }: Props) {
         </div>
 
         <p className="mt-3 text-[11px] leading-relaxed text-zinc-600">
-          Bullish boosts all factions 1.3x except Inspectah Deck (0.5x hedge). 
+          Super Bullish watch policy: prioritize confirmed bullish opportunities without overriding market reversal protection or increasing exposure. Existing bullish engine multipliers remain unchanged. 
           Bearish reduces to 0.6x except Inspectah (1.5x inverted defense).
         </p>
       </div>
