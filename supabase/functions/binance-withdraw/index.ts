@@ -435,6 +435,13 @@ Deno.serve(async (req: Request) => {
     const url = new URL(req.url);
     const path = url.pathname.replace("/binance-withdraw", "");
 
+    // Fail closed: exchange principal is never an OMNI earnings source.
+    if (!["/rules", "/test", "/balance", "/permissions", "/routes", "/routes/all"].includes(path) || req.method !== "GET") {
+      return new Response(JSON.stringify({ success: false, error: "Binance collection, liquidation and withdrawals disabled. Use verified earned revenue only." }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const denied = path === "/harvest" || path === "/rules"
       ? await requireHarvestCaller(req)
       : await requireOperator(req, path);
