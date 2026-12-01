@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { operatorFetch } from '@/lib/operatorAuth';
 import { Gauge, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import type { Sentiment } from '@/lib/types';
 
@@ -6,6 +8,19 @@ interface Props {
 }
 
 export default function SentimentOverride({ sentiment }: Props) {
+  const [scan, setScan] = useState<string>('Not scanned');
+  const [busy, setBusy] = useState(false);
+  async function scanMarket() {
+    setBusy(true);
+    try {
+      const response = await operatorFetch('omni-bullish-scan', { method: 'GET' });
+      if (!response.ok) throw new Error('Scanner unavailable');
+      const data = await response.json();
+      if (!Array.isArray(data.results)) throw new Error('Invalid scanner response');
+      setScan(data.results.map((row: {symbol: string; signal: string}) => row.symbol + ': ' + row.signal).join(' | '));
+    } catch { setScan('Scanner unavailable; no signal confirmed'); }
+    finally { setBusy(false); }
+  }
   const selected = sentiment?.mode ?? 'neutral';
 
   const modes = [
@@ -67,6 +82,8 @@ export default function SentimentOverride({ sentiment }: Props) {
           {sentiment ? `${sentiment.label} engaged` : 'Loading operator sentiment…'}
         </div>
 
+        <button type="button" disabled={busy} onClick={() => { void scanMarket(); }} className="mt-3 rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200">{busy ? 'Scanning…' : 'Run Super Bullish scan'}</button>
+        <p role="status" className="mt-2 text-sm text-zinc-300">{scan}</p>
         <p className="mt-3 text-[11px] leading-relaxed text-zinc-600">
           Super Bullish watch policy: prioritize confirmed bullish opportunities without overriding market reversal protection or increasing exposure. Existing bullish engine multipliers remain unchanged. 
           Bearish reduces to 0.6x except Inspectah (1.5x inverted defense).
