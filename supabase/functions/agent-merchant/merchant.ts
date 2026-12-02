@@ -1,4 +1,5 @@
-export const NETWORK = 'eip155:8453';
+import { NETWORK, publicReputation } from '../_shared/publicReputation.ts';
+export { NETWORK };
 export const ASSET = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 export const PAY_TO = '0xb4d70fcFE953b9a563DD96Ee59D17082Db253098';
 export const AMOUNT = '10000';
@@ -65,23 +66,6 @@ export interface Backend {
   claim(p: Payment, digest: string, start: string): Promise<boolean>;
   finish(p: Payment, tx: string): Promise<void>;
   publicStats?(): Promise<unknown>;
-}
-function publicReputation(value: unknown) {
-  if (!value || typeof value !== 'object') throw Error('Invalid stats');
-  const { verifiedCalls, uniqueBuyerWallets, repeatBuyerWallets, grossUsdcAtomic } =
-    value as Record<string, unknown>;
-  if (typeof verifiedCalls !== 'number' || !Number.isSafeInteger(verifiedCalls) || verifiedCalls < 0 ||
-      typeof uniqueBuyerWallets !== 'number' || !Number.isSafeInteger(uniqueBuyerWallets) || uniqueBuyerWallets < 0 ||
-      typeof repeatBuyerWallets !== 'number' || !Number.isSafeInteger(repeatBuyerWallets) || repeatBuyerWallets < 0 ||
-      uniqueBuyerWallets > verifiedCalls || repeatBuyerWallets > uniqueBuyerWallets ||
-      uniqueBuyerWallets + repeatBuyerWallets > verifiedCalls ||
-      (uniqueBuyerWallets === 0 && verifiedCalls !== 0) ||
-      typeof grossUsdcAtomic !== 'string' || !/^\d{1,30}$/.test(grossUsdcAtomic)) throw Error('Invalid stats');
-  return { scope: 'all_recorded_verified_merchant_receipts', network: NETWORK, asset: 'USDC', assetDecimals: 6,
-    verifiedCalls, uniqueBuyerWallets, repeatBuyerWallets,
-    callsPerUniqueBuyerWallet: uniqueBuyerWallets ? Math.round(100 * verifiedCalls / uniqueBuyerWallets) / 100 : null,
-    grossUsdcAtomic,
-    limitations: 'Gross received, not profit or finality guarantee. Wallets are not verified agent identities; operator or demo wallets are not distinguishable here.' };
 }
 function parsePayment(value: string, now: number): Payment {
   if (value.length > 7168) throw Error('payment too large');
