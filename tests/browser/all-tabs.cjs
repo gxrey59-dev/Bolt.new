@@ -73,6 +73,7 @@ async function setup(page) {
       body={jsonrpc:'2.0',id:payload.id,result:value};
     }
     else if(p.endsWith('/omni-bullish-scan')) body={mode:'read_only',ordersEnabled:false,results:[{symbol:'BTCUSDT',signal:'wait'},{symbol:'ETHUSDT',signal:'wait'}]};
+    else if(p.endsWith('/vault-finance') && request.method()==='POST' && request.postDataJSON()?.action==='wallet-stats') body={wallets:[{assets:null}]};
     else if(p.endsWith('/vault-finance')) body={estimatedUsd:null,wallets:[],observedAt:stamp,verifiedOrdersCount:0,verifiedOrdersRevenueUsd:0};
     else if(p.endsWith('/binance-feed/intrusions')) body={events:[],totals:{last7Days:0,uniqueIps:0,byReason:{}}};
     await route.fulfill({contentType:'application/json',status:200,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Expose-Headers':'Content-Range','Content-Range':'*/0'},body:JSON.stringify(body)});
@@ -119,6 +120,10 @@ async function setup(page) {
             await page.getByText(/No open lending position/).waitFor();
             assert.ok(fx.blockArguments.length>=4);
             assert.ok(fx.blockArguments.every(value=>value==='0x12ab'));
+          }
+          if(label==='Revenue Vault') {
+            await page.getByText('Money stats unavailable. Retrying automatically.',{exact:true}).waitFor();
+            assert.equal(await page.getByText('This panel hit a snag',{exact:true}).count(),0);
           }
           if(label==='Roadmap') {
             await page.getByText('$10 zillion',{exact:true}).waitFor();
