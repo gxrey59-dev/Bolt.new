@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { keccak256, toBytes } from 'npm:viem@2.21.55';
-import { AMOUNT, ASSET, NETWORK, PAY_TO, TERMS, createMerchant, type Payment } from './merchant.ts';
+import { AMOUNT, ASSET, PAY_TO, createMerchant, type Payment } from './merchant.ts';
 
 const project = Deno.env.get('SUPABASE_URL')!;
 const db = createClient(project, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -9,18 +9,6 @@ const authTopic = keccak256(toBytes('AuthorizationUsed(address,bytes32)'));
 const transferTopic = keccak256(toBytes('Transfer(address,address,uint256)'));
 const pad = (wallet: string) => '0x' + wallet.slice(2).toLowerCase().padStart(64, '0');
 const baseRpc = Deno.env.get('AUTOCASH_BASE_RPC_URL')?.trim() || 'https://mainnet.base.org';
-const facilitator = 'https://facilitator.payai.network';
-const paymentRequest = (p: Payment) => ({ x402Version: 2, paymentPayload: p.raw, paymentRequirements: TERMS });
-
-async function submit(path: 'verify' | 'settle', p: Payment) {
-  const res = await fetch(`${facilitator}/${path}`, { method: 'POST', redirect: 'error',
-    headers: { 'content-type': 'application/json' }, body: JSON.stringify(paymentRequest(p)),
-    signal: AbortSignal.timeout(path === 'verify' ? 6000 : 12000) });
-  const result = await res.json();
-  if (!res.ok && !(path === 'verify' && result?.isValid === false) && !(path === 'settle' && result?.success === false))
-    throw Error('Payment facilitator unavailable');
-  return result;
-}
 async function rpc(method: string, params: unknown[] = []) {
   const res = await fetch(baseRpc, {
     method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
@@ -58,24 +46,14 @@ async function find(p: Payment, start: string) {
   if (!Array.isArray(entries)) throw Error('Invalid logs');
   return entries.find(log => !log.removed && /^0x[0-9a-f]{64}$/.test(log.transactionHash))?.transactionHash ?? null;
 }
-async function storage(op: 'load' | 'claim' | 'finish', p: Payment, args = {}) {
+async function storage(op: 'load' | 'finish', p: Payment, args = {}) {
   const { data, error } = await db.rpc('rise_agent_merchant_receipt', { op, p: p.payer, n: p.nonce, ...args });
   if (error) throw Error('Merchant receipt storage unavailable');
   return data;
 }
 Deno.serve(createMerchant({
-  verify: async p => {
-    const result = await submit('verify', p);
-    return result.isValid === true && result.payer?.toLowerCase() === p.payer;
-  },
-  settle: async p => {
-    const result = await submit('settle', p);
-    return result.success === true && result.network === NETWORK && result.payer?.toLowerCase() === p.payer &&
-      typeof result.transaction === 'string' ? result.transaction : null;
-  },
-  head, confirm, find,
+  confirm, find,
   load: p => storage('load', p),
-  claim: (p, d, b) => storage('claim', p, { d, b }),
   finish: async (p, t) => { await storage('finish', p, { t }); },
   publicStats: async () => {
     const { data, error } = await db.rpc('rise_agent_merchant_public_stats').abortSignal(AbortSignal.timeout(4000));
