@@ -33,7 +33,11 @@ export default function Header(props: Props) {
         if (controllerRef.current === controller && !controller.signal.aborted) { setBalance(value); setError(''); }
       } catch (cause) {
         if (controllerRef.current === controller) {
-          setBalance(null); setError(cause instanceof Error ? cause.message : 'Account connection unavailable.');
+          if (cause instanceof DOMException && cause.name === 'AbortError') {
+            setError('Account connection timed out. Retrying…');
+          } else {
+            setBalance(null); setError(cause instanceof Error ? cause.message : 'Account connection unavailable.');
+          }
         }
       } finally {
         clearTimeout(timeout);
