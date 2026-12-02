@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useCallback, useEffect } from 'react';
-import { LayoutDashboard, Monitor, Table, Settings, Radio, Gem, Network, Crown, Flame, Target, BarChart3, ArrowUpFromLine, Activity, Wallet, ArrowLeft, Rss } from 'lucide-react';
+import { LayoutDashboard, Monitor, Table, Settings, Radio, Network, Crown, Flame, Target, BarChart3, ArrowUpFromLine, Activity, Wallet, LockKeyhole, Rss } from 'lucide-react';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
 import type { TabId, Faction, Signal, Sweep, CircuitBreaker, Sentiment, AuditEntry } from '@/lib/types';
 import Header from '@/components/Header';
@@ -22,12 +22,13 @@ const SecurityStatusBar = lazy(() => import('@/components/SecurityStatusBar'));
 const FactionPerformanceDashboard = lazy(() => import('@/components/FactionPerformanceDashboard'));
 const SentimentOverride = lazy(() => import('@/components/SentimentOverride'));
 const TableView = lazy(() => import('@/components/TableView'));
-const CREAMSweepPanel = lazy(() => import('@/components/CREAMSweepPanel'));
+const TreasuryTransferHistory = lazy(() => import('@/components/TreasuryTransferHistory'));
+const RevenueVault = lazy(() => import('@/features/vault/RevenueVault'));
+const PlayVault = lazy(() => import('@/features/vault/PlayVault'));
 const RevenueSweepPanel = lazy(() => import('@/components/RevenueSweepPanel'));
 const BinanceFeedPanel = lazy(() => import('@/components/BinanceFeedPanel'));
 const CircuitBreakerPanel = lazy(() => import('@/components/CircuitBreakerPanel'));
 const LiveTradingDashboard = lazy(() => import('@/components/LiveTradingDashboard'));
-const NFTCollection = lazy(() => import('@/components/NFTCollection'));
 const DeFiSwarmPanel = lazy(() => import('@/components/DeFiSwarmPanel'));
 const SwarmWalletSetup = lazy(() => import('@/components/SwarmWalletSetup'));
 const RevenueCommandCenter = lazy(() => import('@/components/RevenueCommandCenter'));
@@ -52,7 +53,7 @@ const TABS: { id: TabId; label: string; icon: typeof Monitor }[] = [
   { id: 'performance', label: 'Performance', icon: BarChart3 },
   { id: 'table', label: 'Table View', icon: Table },
   { id: 'operations', label: 'Operations', icon: Settings },
-  { id: 'nft', label: 'NFT Armory', icon: Gem },
+  { id: 'vault', label: 'Revenue Vault', icon: LockKeyhole },
   { id: 'signals-pro', label: 'Signals Pro', icon: Rss },
   { id: 'swarm', label: 'DeFi Swarms', icon: Network },
   { id: 'swarm-wallet', label: 'Swarm Wallet', icon: Wallet },
@@ -61,16 +62,14 @@ const TABS: { id: TabId; label: string; icon: typeof Monitor }[] = [
   { id: 'roadmap', label: 'Roadmap', icon: Target },
 ];
 
-const NFT_STORE_TAB: TabId = 'nft';
-
-function tabFromHash(): TabId | null {
-  const id = window.location.hash.replace(/^#/, '') as TabId;
-  return TABS.some(t => t.id === id) ? id : null;
+function tabFromHash(): TabId | 'play' | null {
+  const id = window.location.hash.slice(1);
+  if (id === 'play') return 'play';
+  return TABS.find(t => t.id === id)?.id ?? null;
 }
 
 export default function App() {
-  const [tab, setTab] = useState<TabId>(() => tabFromHash() ?? 'overview');
-  const inStoreMode = tab === NFT_STORE_TAB;
+  const [tab, setTab] = useState<TabId | 'play'>(() => tabFromHash() ?? 'overview');
 
   useEffect(() => {
     const sync = () => {
@@ -98,7 +97,7 @@ export default function App() {
   const { status: operatorStatus, email: operatorEmail } = useOperatorSession();
 
   const fetchAll = useCallback(async () => {
-    if (!DATABASE_TABS.has(tab)) return;
+    if (tab === 'play' || !DATABASE_TABS.has(tab)) return;
     const response = await fetch(DASHBOARD_DATA_URL, {
       headers: {
         apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
@@ -127,7 +126,21 @@ export default function App() {
     }
   }, [fetchAll]);
 
-  useVisibilityPolling(refreshDashboard, 10_000, DATABASE_TABS.has(tab));
+  useVisibilityPolling(refreshDashboard, 10_000, operatorStatus === 'operator' && tab !== 'play' && DATABASE_TABS.has(tab));
+
+  if (tab === 'play') {
+    return <ErrorBoundary><Suspense fallback={<p className="p-6 text-zinc-100">Loading strategy table…</p>}><PlayVault /></Suspense></ErrorBoundary>;
+  }
+
+  if (operatorStatus !== 'operator') {
+    return <main className="min-h-screen bg-zinc-950 px-4 pt-16">
+      <h1 className="mx-auto mb-6 max-w-md text-2xl font-bold text-zinc-100">RISE Financial Vault</h1>
+      <OperatorGate status={operatorStatus} allowSignup={false}>{null}</OperatorGate>
+      <div className="mx-auto mt-4 max-w-md text-center">
+        <a href="#play" className="inline-block rounded-lg border border-zinc-600 bg-zinc-900 px-4 py-2 text-sm font-semibold text-zinc-100 hover:border-pink-300">Play the strategy table</a>
+      </div>
+    </main>;
+  }
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-zinc-950">
@@ -135,10 +148,9 @@ export default function App() {
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-grid" />
       <div aria-hidden className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-cyan-500/10 blur-[120px]" />
       <div aria-hidden className="pointer-events-none absolute right-[8%] top-40 h-[280px] w-[280px] rounded-full bg-emerald-500/5 blur-[100px]" />
-      {inStoreMode ? null : <Header factions={factions} sweeps={sweeps} operator={operatorStatus === 'operator'} />}
-      {inStoreMode ? null : <Suspense fallback={null}><SecurityStatusBar /></Suspense>}
+      <Header factions={factions} sweeps={sweeps} operator />
+      <Suspense fallback={null}><SecurityStatusBar /></Suspense>
 
-      {inStoreMode ? null : (
       <nav aria-label="Workspace" className="relative z-40 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] gap-1 overflow-x-auto px-4 py-2 sm:px-6">
           {TABS.map(t => {
@@ -170,7 +182,6 @@ export default function App() {
           )}
         </div>
       </nav>
-      )}
 
       <main id="main-content" className="relative mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
         {sessionError && <p role="alert" className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{sessionError}</p>}
@@ -227,7 +238,7 @@ export default function App() {
             <>
               <TableView factions={factions} />
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <CREAMSweepPanel sweeps={sweeps} />
+                <TreasuryTransferHistory sweeps={sweeps} />
                 <OperatorGate status={operatorStatus}>
                   <RevenueSweepPanel />
                 </OperatorGate>
@@ -253,19 +264,6 @@ export default function App() {
             </OperatorGate>
           )}
 
-          {tab === 'nft' && (
-            <div className="flex flex-col items-center gap-4">
-              <button
-                onClick={() => switchTab('overview')}
-                className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-2 text-xs font-semibold text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Back to Command Center
-              </button>
-              <NFTCollection />
-            </div>
-          )}
-
           {tab === 'signals-pro' && <SignalsPro />}
 
           {tab === 'swarm' && (
@@ -282,6 +280,12 @@ export default function App() {
             <OperatorGate status={operatorStatus}>
               <ProfitHistory />
               <RevenueCommandCenter />
+            </OperatorGate>
+          )}
+
+          {tab === 'vault' && (
+            <OperatorGate status={operatorStatus}>
+              <RevenueVault />
             </OperatorGate>
           )}
 

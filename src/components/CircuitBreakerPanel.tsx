@@ -41,7 +41,7 @@ export default function CircuitBreakerPanel({ breakers, factions }: Props) {
                 const meta = FACTIONS.find(fm => fm.id === f.id);
                 return (
                   <div key={f.id} className="flex items-center justify-between rounded-lg bg-red-500/5 border border-red-500/20 px-3 py-2 text-xs">
-                    <span className="text-zinc-300">{meta?.name ?? f.name}</span>
+                    <span className="text-zinc-300">{meta?.name ?? 'Other strategy'}</span>
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
                       f.status === 'halted' ? 'bg-red-500/15 text-red-400' : 'bg-amber-500/15 text-amber-400'
                     }`}>
@@ -71,7 +71,7 @@ export default function CircuitBreakerPanel({ breakers, factions }: Props) {
                   }`}>
                     {b.scope}
                   </span>
-                  <span className="text-zinc-400">{meta?.name ?? b.faction_id ?? 'All Factions'}</span>
+                  <span className="text-zinc-400">{meta?.name ?? (b.faction_id ? 'Other strategy' : 'All strategies')}</span>
                   <span className="ml-auto font-mono tabular-nums text-zinc-500">{b.loss_percent.toFixed(1)}%</span>
                 </div>
               );

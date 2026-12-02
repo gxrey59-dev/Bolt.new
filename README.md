@@ -1,4 +1,4 @@
-# Wu-Tang Financial Weapon — revenue workspace
+# RISE Financial Vault — revenue workspace
 
 [![Open in Bolt](https://bolt.new/static/open-in-bolt.svg)](https://bolt.new/~/sb1-gxmkdxh3)
 
@@ -38,3 +38,31 @@ Set `CHROMIUM_PATH` if Chromium is installed elsewhere. Every external browser r
 The existing site is published from `gh-pages`; Supabase functions and PostgreSQL cron jobs run independently of browser sessions. For GitHub Pages, build with `BASE_PATH=/Bolt.new/`.
 
 This release changes backend contracts. Follow [RELEASE.md](docs/RELEASE.md) and [payment rollout instructions](docs/PAYMENTS_RELEASE.md) before publishing the frontend. The CI workflow validates changes and does not deploy or activate trading.
+
+## Revenue Vault and private collectibles
+
+The Revenue Vault uses the existing Supabase operator role. Its Base USDC invoice and sweep ledger does not count trading P&L, portfolio value, transfers, leads, or game results as checkout revenue. A manual sweep requires your primary Base wallet signature. Automatic sweeps remain off.
+
+The dashboard build does not include a storefront, collectible archive route, or legacy art. The separate archive is an operator-only workspace with no purchasing controls. Use `npm run dev:collectibles` to open the local archive on port 4176, or `npm run build:collectibles` to build it separately for restricted hosting. Do not deploy `dist-private-collectibles` as part of the dashboard.
+
+## Bolt preview
+
+Open the integration branch in Bolt, then run `npm run dev`. Open `/#play`
+to try the three strategy boards without a Supabase login. No wallet or revenue
+controls are mounted in this route, and its points cannot be redeemed.
+Open `/#vault` after operator sign-in for checkout receipts and wallet-signed
+manual sweeps. Deploy only the dashboard build to Bolt. Do not upload the
+private archive build or the collector packet to its public directory.
+
+The preview is not a live payments deployment. In the Supabase project already
+bound to the app, apply the two new reviewed RISE migrations (vault ledger and
+private archive), then deploy `vault-finance` and, only for the separate archive,
+`collectibles-owner`. Review the Stripe route changes before replacing existing
+Edge Functions. Do not reapply old migrations or enable scheduled trading or
+sweeps as part of the frontend rollout.
+
+Set `RISE_VAULT_PRIMARY_EVM` and `RISE_VAULT_SECONDARY_EVM` to the verified
+Base sender and sweep destination in the Edge Function environment. Set
+`RISE_VAULT_BTC` and `RISE_VAULT_SOLANA` if those wallets should be monitored.
+These are addresses only. Do not enter private keys. Missing Base configuration
+disables invoicing and sweeps.

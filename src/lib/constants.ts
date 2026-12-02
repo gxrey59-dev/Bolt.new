@@ -23,20 +23,22 @@ export interface FactionMeta {
 }
 
 export const FACTIONS: FactionMeta[] = [
-  { id: 'rza', name: 'The Abbot', member: 'RZA', persona: 'Supreme Architect — orchestrates all faction strategies', color: 'amber', iconName: 'Crown' },
-  { id: 'gza', name: 'The Genius', member: 'GZA', persona: 'Lyrical Scientist — precision analytics and data-driven trades', color: 'blue', iconName: 'Brain' },
-  { id: 'suicideboys', name: '$uicideboy$', member: '$crim & Ruby', persona: 'Predator faction — high-risk, high-magnitude strikes', color: 'slate', iconName: 'Skull' },
-  { id: 'methodman', name: 'Meth Lab', member: 'Method Man', persona: 'Street Chemist — volatile short-term plays', color: 'red', iconName: 'Zap' },
-  { id: 'ghostface', name: 'Tony Starks', member: 'Ghostface Killah', persona: 'Supreme Clientele — premium token selection', color: 'pink', iconName: 'Ghost' },
-  { id: 'raekwon', name: 'The Chef', member: 'Raekwon', persona: 'Cuban Linx strategist — calculated mid-range plays', color: 'green', iconName: 'ChefHat' },
-  { id: 'inspectah', name: 'Inspectah Deck', member: 'Inspectah Deck', persona: 'Hedge specialist — sentiment-inverted defense plays', color: 'purple', iconName: 'Shield' },
-  { id: 'ugod', name: 'U-God', member: 'U-God', persona: 'Golden Arms — cross-chain bridge arbitrage', color: 'cyan', iconName: 'ArrowLeftRight' },
-  { id: 'mastakilla', name: 'Masta Killa', member: 'Masta Killa', persona: 'No Said Date — patient long-hold accumulation', color: 'lime', iconName: 'Hourglass' },
+  { id: 'rza', name: 'Signal Forge', member: 'Coordinator', persona: 'Coordinates strategy monitoring', color: 'amber', iconName: 'Crown' },
+  { id: 'gza', name: 'Glass Circuit', member: 'Analytics', persona: 'Precision analytics and data checks', color: 'blue', iconName: 'Brain' },
+  { id: 'suicideboys', name: 'Night Relay', member: 'Momentum', persona: 'Monitors high-volatility movement', color: 'slate', iconName: 'Skull' },
+  { id: 'methodman', name: 'Redline', member: 'Execution', persona: 'Tracks short-term market changes', color: 'red', iconName: 'Zap' },
+  { id: 'ghostface', name: 'Pink Static', member: 'Screening', persona: 'Filters candidate assets and signals', color: 'pink', iconName: 'Ghost' },
+  { id: 'raekwon', name: 'Breakwater', member: 'Risk', persona: 'Tracks medium-horizon exposure', color: 'green', iconName: 'ChefHat' },
+  { id: 'inspectah', name: 'Countercurrent', member: 'Defense', persona: 'Monitors hedges and sentiment reversals', color: 'purple', iconName: 'Shield' },
+  { id: 'ugod', name: 'Bridgewatch', member: 'Networks', persona: 'Tracks cross-network signals', color: 'cyan', iconName: 'ArrowLeftRight' },
+  { id: 'mastakilla', name: 'Longshadow', member: 'Research', persona: 'Monitors longer holding periods', color: 'lime', iconName: 'Hourglass' },
 ];
 
 export const MANAGERS = [
-  { id: 'abbot', name: 'The Abbot (RZA + GZA)', role: 'Supreme Commander', trigger_type: 'heartbeat' },
-  { id: 'meth-manager', name: 'Method Man', role: 'Operations Lead', trigger_type: 'signal_volume' },
-  { id: 'rae-manager', name: 'Raekwon', role: 'Risk Manager', trigger_type: 'loss_threshold' },
-  { id: 'ghost-manager', name: 'Ghostface', role: 'Revenue Officer', trigger_type: 'sweep_trigger' },
+  { id: 'abbot', name: 'Signal Forge Lead', role: 'Supreme Commander', trigger_type: 'heartbeat' },
+  { id: 'meth-manager', name: 'Redline Lead', role: 'Operations Lead', trigger_type: 'signal_volume' },
+  { id: 'rae-manager', name: 'Breakwater Lead', role: 'Risk Manager', trigger_type: 'loss_threshold' },
+  { id: 'ghost-manager', name: 'Pink Static Lead', role: 'Revenue Officer', trigger_type: 'sweep_trigger' },
 ];
+
+export const strategyName = (id: string | null | undefined) => FACTIONS.find(f => f.id === id)?.name ?? 'Other strategy';

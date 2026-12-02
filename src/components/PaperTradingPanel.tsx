@@ -400,7 +400,7 @@ export default function PaperTradingPanel() {
                       {p.side}
                     </span>
                     <span className="font-mono text-xs font-semibold text-zinc-300">{p.symbol}</span>
-                    <span className="text-[10px] text-zinc-500">{meta?.name ?? p.faction_id}</span>
+                    <span className="text-[10px] text-zinc-500">{meta?.name ?? 'Other strategy'}</span>
                     <span className={`ml-auto font-mono text-xs font-bold tabular-nums ${pnlPositive ? 'text-emerald-400' : 'text-red-400'}`}>
                       {pnl === null ? 'Quote unavailable' : `${pnlPositive ? '+' : ''}${pnl.toLocaleString('en-US', { maximumFractionDigits: 4 })}`}
                       <span className="ml-1 text-[10px] text-zinc-600">{pnlPct === null ? '—' : `(${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%)`}</span>
@@ -455,7 +455,7 @@ export default function PaperTradingPanel() {
                     {t.side}
                   </span>
                   <span className="font-mono text-zinc-300">{t.symbol}</span>
-                  <span className="text-[10px] text-zinc-500">{meta?.name ?? t.faction_id}</span>
+                  <span className="text-[10px] text-zinc-500">{meta?.name ?? 'Other strategy'}</span>
                   <span className="font-mono tabular-nums text-zinc-600">
                     ${Number(t.entry_price).toFixed(4)} → ${Number(t.exit_price ?? 0).toFixed(4)}
                   </span>

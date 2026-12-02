@@ -5,7 +5,7 @@ interface Props {
   sweeps: Sweep[];
 }
 
-export default function CREAMSweepPanel({ sweeps }: Props) {
+export default function TreasuryTransferHistory({ sweeps }: Props) {
   const totalSwept = sweeps.reduce((s, sw) => s + sw.amount_swept, 0);
   const latestBalance = sweeps[0]?.master_wallet_balance ?? 0;
   const recent = sweeps.slice(0, 8);
@@ -15,7 +15,7 @@ export default function CREAMSweepPanel({ sweeps }: Props) {
     <section>
       <div className="mb-4 flex items-center gap-2">
         <Banknote className="h-5 w-5 text-amber-400" />
-        <h2 className="text-base font-semibold text-zinc-200">C.R.E.A.M. Sweep</h2>
+        <h2 className="text-base font-semibold text-zinc-200">Treasury Transfer History</h2>
       </div>
 
       <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
@@ -23,14 +23,14 @@ export default function CREAMSweepPanel({ sweeps }: Props) {
           <div className="py-6 text-center">
             <p className="text-sm font-medium text-zinc-400">No sweeps have happened yet</p>
             <p className="mt-1 max-w-sm mx-auto text-xs leading-relaxed text-zinc-600">
-              This panel only records real transfers that landed in your wallet. Every number here is verifiable on-chain — no simulated totals.
+              Treasury transfers are shown separately from income. A transfer record is not a new gain.
             </p>
           </div>
         ) : (
           <>
         <div className="mb-4 grid grid-cols-2 gap-4 text-center">
           <div>
-            <p className="text-[10px] uppercase text-zinc-600">Total Swept</p>
+            <p className="text-[10px] uppercase text-zinc-600">Recorded Transfers</p>
             <p className="font-mono text-lg font-bold tabular-nums text-amber-400">
               ${totalSwept.toLocaleString('en-US', { maximumFractionDigits: 2 })}
             </p>

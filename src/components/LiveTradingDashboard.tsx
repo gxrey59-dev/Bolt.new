@@ -510,7 +510,7 @@ export default function LiveTradingDashboard() {
                       {p.side}
                     </span>
                     <span className="font-mono text-sm font-bold text-zinc-200">{p.symbol}</span>
-                    <span className="text-[10px] text-zinc-600">{meta?.name ?? p.faction_id}</span>
+                    <span className="text-[10px] text-zinc-600">{meta?.name ?? 'Other strategy'}</span>
                   </div>
 
                   {/* P&L */}

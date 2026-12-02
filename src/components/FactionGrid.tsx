@@ -22,7 +22,7 @@ export default function FactionGrid({ factions }: Props) {
   return (
     <section>
       <div className="mb-4 flex items-center gap-2">
-        <span className="text-lg">W</span>
+        <span className="text-lg text-pink-300">R</span>
         <h2 className="text-base font-semibold text-zinc-200">Faction Grid</h2>
         <span className="ml-auto text-xs text-zinc-500">{factions.length} factions</span>
       </div>
@@ -39,8 +39,8 @@ export default function FactionGrid({ factions }: Props) {
             >
               <div className="mb-3 flex items-center justify-between">
                 <div>
-                  <h3 className={`text-sm font-bold ${c.text}`}>{meta?.name ?? f.name}</h3>
-                  <p className="text-[11px] text-zinc-500">{f.member_name}</p>
+                  <h3 className={`text-sm font-bold ${c.text}`}>{meta?.name ?? 'Other strategy'}</h3>
+                  <p className="text-[11px] text-zinc-500">{meta?.member ?? 'Strategy desk'}</p>
                 </div>
                 <span
                   className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
@@ -61,7 +61,7 @@ export default function FactionGrid({ factions }: Props) {
               </div>
 
               <p className="mb-3 text-[11px] leading-relaxed text-zinc-500 line-clamp-2">
-                {meta?.persona ?? f.persona}
+                {meta?.persona ?? 'Strategy monitoring'}
               </p>
 
               <div className="grid grid-cols-3 gap-2 rounded-lg bg-zinc-950/60 p-2.5">

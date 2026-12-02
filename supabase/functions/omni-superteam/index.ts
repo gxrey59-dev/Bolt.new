@@ -21,7 +21,14 @@ const data=await r.json();
 if(action==="status")return reply({configured:true,providerResponded:true,submissionEnabled:false});
 const rows=Array.isArray(data)?data:Array.isArray(data?.listings)?data.listings:null;
 if(!rows)return reply({error:"Unknown provider response"},502);
-const listings=rows.filter((x:any)=>["AGENT_ALLOWED","AGENT_ONLY"].includes(x.agentAccess)&&x.status==="OPEN"&&Date.parse(x.deadline)>Date.now()&&x.isWinnersAnnounced===false).map((x:any)=>({slug:x.slug,title:x.title,deadline:x.deadline,token:x.token,rewardAmount:x.rewardAmount,requiresManualTermsReview:true}));
+type Listing = { slug: string; title: string; deadline: string; token?: string; rewardAmount?: number; agentAccess: string; status: string; isWinnersAnnounced: boolean };
+const listings=(rows as unknown[]).filter((entry): entry is Listing => {
+ if (typeof entry !== 'object' || entry === null) return false;
+ const x = entry as Partial<Listing>;
+ return typeof x.slug === 'string' && typeof x.title === 'string' && typeof x.deadline === 'string'
+   && ['AGENT_ALLOWED','AGENT_ONLY'].includes(x.agentAccess ?? '') && x.status === 'OPEN'
+   && Date.parse(x.deadline) > Date.now() && x.isWinnersAnnounced === false;
+}).map(x=>({slug:x.slug,title:x.title,deadline:x.deadline,token:x.token,rewardAmount:x.rewardAmount,requiresManualTermsReview:true}));
 return reply({listings,source:key?"agent":"public",submissionEnabled:false,earningsVerified:false});
 }catch{return reply({error:"Adapter unavailable"},503)}
 });
