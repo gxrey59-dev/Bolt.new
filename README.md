@@ -55,13 +55,13 @@ manual sweeps. Deploy only the dashboard build to Bolt. Do not upload the
 private archive build or the collector packet to its public directory.
 
 The preview is not a live payments deployment. In the Supabase project already
-bound to the app, apply the two new reviewed RISE migrations (vault ledger and
-private archive), then deploy `vault-finance` and, only for the separate archive,
+bound to the app, apply the new reviewed RISE migrations (vault ledger,
+private archive, and wallet settings), then deploy `vault-finance` and, only for the separate archive,
 `collectibles-owner`. Review the Stripe route changes before replacing existing
 Edge Functions. Do not reapply old migrations or enable scheduled trading or
 sweeps as part of the frontend rollout.
 
-Set `RISE_VAULT_PRIMARY_EVM` and `RISE_VAULT_SECONDARY_EVM` to the verified
+The operator-only wallet settings are server-side. Alternatively, set `RISE_VAULT_PRIMARY_EVM` and `RISE_VAULT_SECONDARY_EVM` to the verified
 Base sender and sweep destination in the Edge Function environment. Set
 `RISE_VAULT_BTC` and `RISE_VAULT_SOLANA` if those wallets should be monitored.
 These are addresses only. Do not enter private keys. Missing Base configuration

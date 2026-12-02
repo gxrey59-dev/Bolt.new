@@ -1,4 +1,5 @@
 export const BASE_USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+export const AWAITING_FINALITY = 'Payment is not finalized yet. Retry with the same hash.';
 export const TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 const address = /^0x[0-9a-f]{40}$/;
 const word = /^0x[0-9a-f]{64}$/;
@@ -56,9 +57,7 @@ export async function verifyPayment(
     return 'Transaction failed or has no valid receipt.';
   }
   if (!hex.test(finalized?.number ?? '')) throw new Error('Finalized block unavailable');
-  if (BigInt(receipt.blockNumber!) > BigInt(finalized!.number!)) {
-    return 'Payment is not finalized yet. Retry with the same hash.';
-  }
+  const awaitingFinality = BigInt(receipt.blockNumber!) > BigInt(finalized!.number!);
   const block = await rpc<Block>('eth_getBlockByNumber', [receipt.blockNumber, false]);
   if (block?.hash?.toLowerCase() !== receipt.blockHash?.toLowerCase() ||
       block?.number !== receipt.blockNumber || !hex.test(block?.timestamp ?? '')) {
@@ -76,5 +75,5 @@ export async function verifyPayment(
       log.topics[2].toLowerCase() === topicAddress(invoice.recipient) &&
       word.test(log.data?.toLowerCase() ?? '') && BigInt(log.data) === BigInt(invoice.amount);
   });
-  return matching.length === 1 ? null : 'No unique USDC transfer matches this invoice, amount and recipient.';
+  return matching.length === 1 ? (awaitingFinality ? AWAITING_FINALITY : null) : 'No unique USDC transfer matches this invoice, amount and recipient.';
 }

@@ -1,17 +1,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4';
-import { BASE_USDC, normalizeHash, sweepUnits, validRecipient, verifyPayment, type Rpc } from './payment-proof.ts';
+import { AWAITING_FINALITY, BASE_USDC, normalizeHash, sweepUnits, validRecipient, verifyPayment, type Rpc } from './payment-proof.ts';
 import { readWalletStats } from './wallet-stats.ts';
 
-const primary = (Deno.env.get('RISE_VAULT_PRIMARY_EVM') ?? '').trim().toLowerCase();
-const secondary = (Deno.env.get('RISE_VAULT_SECONDARY_EVM') ?? '').trim().toLowerCase();
-const btc = (Deno.env.get('RISE_VAULT_BTC') ?? '').trim().toLowerCase();
-const solana = (Deno.env.get('RISE_VAULT_SOLANA') ?? '').trim();
-const vaults = [
-  { id: 'evm-primary', address: validRecipient(primary) ? primary : '' },
-  { id: 'btc-segwit', address: /^bc1[a-z0-9]{11,87}$/.test(btc) ? btc : '' },
-  { id: 'solana-squads', address: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(solana) ? solana : '' },
-  { id: 'evm-secondary', address: validRecipient(secondary) ? secondary : '' },
-].filter(vault => vault.address !== '');
+type WalletSettings = { primary_evm?: string; secondary_evm?: string; btc?: string; solana?: string };
+type WatchWallet = { id: string; address: string };
 const headers = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -33,16 +25,20 @@ const baseRpc: Rpc = async <T>(method: string, params: unknown[] = []) => {
   if (data.error || !('result' in data)) throw new Error('Base RPC unavailable');
   return data.result ?? null;
 };
-let walletCache: { until: number; data: Awaited<ReturnType<typeof readWalletStats>> } | undefined;
-let walletRead: ReturnType<typeof readWalletStats> | undefined;
-async function wallets() {
-  if (!walletCache || Date.now() >= walletCache.until) {
-    walletRead ??= readWalletStats(vaults).then(data => {
-      walletCache = { until: Date.now() + 30_000, data }; return data;
-    }).finally(() => { walletRead = undefined; });
-    await walletRead;
-  }
-  return walletCache!.data;
+let walletCache: { key: string; until: number; data: Awaited<ReturnType<typeof readWalletStats>> } | undefined;
+let walletRead: { key: string; data: ReturnType<typeof readWalletStats> } | undefined;
+async function wallets(vaults: WatchWallet[]) {
+  const key = JSON.stringify(vaults);
+  if (walletCache?.key === key && Date.now() < walletCache.until) return walletCache.data;
+  if (walletRead?.key === key) return walletRead.data;
+  const data: ReturnType<typeof readWalletStats> = readWalletStats(vaults).then(result => {
+    walletCache = { key, until: Date.now() + 30_000, data: result };
+    return result;
+  }).finally(() => {
+    if (walletRead?.data === data) walletRead = undefined;
+  });
+  walletRead = { key, data };
+  return data;
 }
 
 Deno.serve(async (req: Request) => {
@@ -64,10 +60,23 @@ Deno.serve(async (req: Request) => {
       if (rpc.error) throw new Error('Persistent ledger unavailable');
       return rpc.data as T;
     }
+    const configured = await db.rpc('rise_vault_wallet_settings');
+    if (configured.error) return reply({ message: 'Vault wallet settings are unavailable.' }, 503);
+    const settings = (configured.data ?? {}) as WalletSettings;
+    const primary = (settings.primary_evm ?? Deno.env.get('RISE_VAULT_PRIMARY_EVM') ?? '').trim().toLowerCase();
+    const secondary = (settings.secondary_evm ?? Deno.env.get('RISE_VAULT_SECONDARY_EVM') ?? '').trim().toLowerCase();
+    const btc = (settings.btc ?? Deno.env.get('RISE_VAULT_BTC') ?? '').trim().toLowerCase();
+    const solana = (settings.solana ?? Deno.env.get('RISE_VAULT_SOLANA') ?? '').trim();
+    const vaults = [
+      { id: 'evm-primary', address: validRecipient(primary) ? primary : '' },
+      { id: 'btc-segwit', address: /^bc1[a-z0-9]{11,87}$/.test(btc) ? btc : '' },
+      { id: 'solana-squads', address: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(solana) ? solana : '' },
+      { id: 'evm-secondary', address: validRecipient(secondary) ? secondary : '' },
+    ].filter(vault => vault.address !== '');
     const summary = () => run<{ verifiedOrdersCount: number; verifiedOrdersRevenueUsd: number }>('summary');
     if (input.action === 'wallet-stats') {
       if (!vaults.length) return reply({ message: 'Treasury watch addresses are not configured.' }, 503);
-      const [walletData, receipts] = await Promise.all([wallets(), summary().catch(() => null)]);
+      const [walletData, receipts] = await Promise.all([wallets(vaults), summary().catch(() => null)]);
       return reply({ ...walletData, ...(receipts ?? { verifiedOrdersCount: null, verifiedOrdersRevenueUsd: null }) });
     }
     if (!validRecipient(primary) || !validRecipient(secondary) || primary === secondary) {
@@ -129,8 +138,9 @@ Deno.serve(async (req: Request) => {
     if (item.tx_hash && item.tx_hash !== hash) return reply({ message: 'A different transaction is already associated with this record.' }, 409);
     if (payout ? item.finalized_at : item.tx_hash) return reply({ message: 'Already finalized.' });
     const failure = await verifyPayment(baseRpc, item, hash, payout ? [] : [primary, secondary]);
-    if (failure) return reply({ message: failure }, 402);
+    if (failure && (!payout || failure !== AWAITING_FINALITY)) return reply({ message: failure }, 402);
     if (payout && !await run<boolean>('reserve', args)) return reply({ message: 'Transaction already associated.' }, 409);
+    if (failure) return reply({ message: failure }, 402);
     if (!await run<boolean>(payout ? 'finish' : 'settle', args)) return reply({ message: 'Already claimed or unable to finalize.' }, 409);
     return reply({ message: payout ? 'Wallet sweep finalized and recorded.' : 'Checkout payment finalized and recorded.' });
   } catch {
