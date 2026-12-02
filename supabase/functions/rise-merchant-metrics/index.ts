@@ -1,6 +1,6 @@
 import { Server } from 'npm:@modelcontextprotocol/sdk@1.32.2/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from 'npm:@modelcontextprotocol/sdk@1.32.2/server/webStandardStreamableHttp.js';
-import { CallToolRequestSchema, ListToolsRequestSchema } from 'npm:@modelcontextprotocol/sdk@1.32.2/types.js';
+import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolRequest } from 'npm:@modelcontextprotocol/sdk@1.32.2/types.js';
 import { publicReputation } from '../_shared/publicReputation.ts';
 
 const tool = {
@@ -19,7 +19,7 @@ Deno.serve(async request => {
 
   const server = new Server({ name: 'bolt-merchant-metrics', version: '1.0.0' }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [tool] }));
-  server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
+  server.setRequestHandler(CallToolRequestSchema, async ({ params }: CallToolRequest) => {
     if (params.name !== tool.name || Object.keys(params.arguments ?? {}).length) {
       return { isError: true, content: [{ type: 'text', text: 'Use get_merchant_metrics with no arguments.' }] };
     }
