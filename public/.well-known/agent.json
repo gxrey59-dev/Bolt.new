@@ -48,7 +48,8 @@
         "asset": "USDC",
         "network": "eip155:8453",
         "scheme": "exact",
-        "settlement": "direct transfer verified on Base; not escrow"
+        "settlement": "direct transfer verified on Base; not escrow",
+        "status": "historical"
       },
       "contract": {
         "version": "rise-reconcile-contract/v1",
@@ -248,7 +249,8 @@
           "scope": "aggregate_verified_merchant_receipts",
           "includesInternalReceipts": true
         }
-      }
+      },
+      "availability": "receipt_recovery_only"
     }
   ],
   "links": {
@@ -259,11 +261,13 @@
   "reputationScope": "Verified merchant receipts only. Buyer wallets are not verified agent or customer identities.",
   "paymentPolicy": {
     "appliesTo": "Public reconciliation API only",
-    "mode": "direct Base USDC transfer; no escrow",
-    "verification": "Inputs and report are computed before settlement is attempted. The report is returned after a matching transfer is verified.",
+    "mode": "receipt recovery only",
+    "verification": "No new payments are requested. Recover existing reports using their original authorization.",
     "pending": "Reuse the exact request body and signed authorization. Do not sign a new payment for the same job.",
     "refunds": "No automated on-chain refunds. If a transfer was verified but delivery failed, seek recovery using the original request. If recovery fails, the operator reviews a manual refund to the original payer.",
     "disputes": "Manual review target is 48 hours once received. There is not yet a public dispute intake endpoint.",
     "buyerSpending": "This API does not sign for or cap buyer wallets."
-  }
+  },
+  "availability": "closed_to_new_payments",
+  "verifiedJobTerms": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest#/verifiedJobs"
 }

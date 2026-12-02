@@ -56,17 +56,28 @@ export function reconcile(body: unknown) {
 }
 type Receipt = { payer: string; nonce: string; digest: string; startBlock: string; transaction: string | null };
 export type Payment = { payer: string; nonce: string; expires: number; raw: Record<string, unknown> };
-export interface Backend {
+interface HistoricalDirectBackend {
   verify(payload: Payment): Promise<boolean>;
   settle(payload: Payment): Promise<string | null>;
   head(): Promise<string>;
+  claim(p: Payment, digest: string, start: string): Promise<boolean>;
+}
+export interface RecoveryBackend {
   confirm(tx: string, p: Payment): Promise<boolean>;
   find(p: Payment, start: string): Promise<string | null>;
   load(p: Payment): Promise<Receipt | null>;
-  claim(p: Payment, digest: string, start: string): Promise<boolean>;
   finish(p: Payment, tx: string): Promise<void>;
   publicStats?(): Promise<unknown>;
 }
+export type Backend = RecoveryBackend & HistoricalDirectBackend;
+export const jobTerms = Object.freeze({
+  version: 'rise-verified-job/v1', admission: 'closed', chainId: 8453, asset: ASSET,
+  assetDecimals: 6, minimumStakeAtomic: '5000000', feeBps: 250,
+  feeFormula: 'floor(stakeAtomic * feeBps / 10000)', feeTrigger: 'verified_settlement_only',
+  strictPositiveMargin: true, costUpperBoundAtomic: null, escrowWallet: null,
+  reserveMultiple: 20, buyerMaxShareBps: 2000, concentrationWindowSeconds: 2592000,
+  reason: 'wallet_controls_unavailable', paymentInstructions: null
+});
 function parsePayment(value: string, now: number): Payment {
   if (value.length > 7168) throw Error('payment too large');
   const p = JSON.parse(atob(value));
@@ -99,9 +110,12 @@ async function fingerprint(input: unknown, signature: unknown) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([input, signature])));
   return Array.from(new Uint8Array(b), n => n.toString(16).padStart(2, '0')).join('');
 }
-export function createMerchant(backend: Backend, base: string, clock = () => Math.floor(Date.now() / 1000)) {
+export function createMerchant(backend: RecoveryBackend | Backend, base: string, clock = () => Math.floor(Date.now() / 1000)) {
+  const direct = 'settle' in backend ? backend : null;
+  const closed = () => reply({ reject: 'wallet_controls_unavailable', admission: 'closed', terms: base + '/manifest' }, 503);
   const resource = { url: `${base}/reconcile`, description: 'Reconcile two sets of transaction amounts by ID. One paid call.', mimeType: 'application/json' };
   const challenge = (error = 'Payment required') => {
+    if (!direct) return closed();
     const required = { x402Version: 2, error, resource, accepts: [TERMS] };
     return reply(required, 402, { 'Payment-Required': encode(required), Link: `<${base}/manifest>; rel="service-desc"` });
   };
@@ -119,6 +133,10 @@ export function createMerchant(backend: Backend, base: string, clock = () => Mat
       }
     }
     if (req.method === 'GET' && (path.endsWith('/agent-merchant') || path.endsWith('/agent-merchant/manifest'))) {
+      if (!direct) return reply({name: 'RISE Agent Merchant', verifiedJobs: jobTerms,
+        links: {reputation: base + '/reputation', discovery: DISCOVERY},
+        legacy: {status: 'receipt_recovery_only', method: 'POST', url: base + '/reconcile',
+          instruction: 'Retry only an existing paid request with the original body and authorization.'}});
       return reply({ name: 'RISE Agent Merchant', protocol: 'x402', x402Version: 2, resource, method: 'POST',
         links: { discovery: DISCOVERY, reputation: `${base}/reputation` },
         price: { display: '0.01 USDC', ...TERMS }, limit: { rowsPerList: 100, bodyBytes: 32768 },
@@ -150,12 +168,13 @@ export function createMerchant(backend: Backend, base: string, clock = () => Mat
         }
         return pending();
       }
+      if (!direct) return closed();
       if (payment.expires <= clock()) return challenge('Payment authorization expired');
-      if (!await backend.verify(payment)) return challenge('Payment could not be verified');
-      const start = await backend.head();
-      if (!await backend.claim(payment, digest, start)) return pending();
+      if (!await direct.verify(payment)) return challenge('Payment could not be verified');
+      const start = await direct.head();
+      if (!await direct.claim(payment, digest, start)) return pending();
       claimed = true;
-      const tx = await backend.settle(payment);
+      const tx = await direct.settle(payment);
       if (!tx || !hash.test(tx) || !await backend.confirm(tx, payment)) return pending();
       await backend.finish(payment, tx.toLowerCase());
       return deliver(tx.toLowerCase());

@@ -76,3 +76,18 @@ test('arithmetic distinguishes missing and unexpected rows without fractional ro
   assert.equal(r.actualMinusExpectedMinor, '-3');
   assert.throws(() => reconcile({ expected: [{ id: 'a', amountMinor: '1.00' }], actual: [] }));
 });
+
+test('production recovery backend publishes 250 bps and refuses fresh unsigned and signed payments', async () => {
+  const recovery = { load: async () => null, find: async () => null, confirm: async () => false, finish: async () => {} };
+  const handler = createMerchant(recovery, root, () => 1000);
+  const terms = (await (await handler(new Request(root + '/manifest'))).json()).verifiedJobs;
+  assert.equal(terms.feeBps, 250);
+  assert.equal(terms.minimumStakeAtomic, '5000000');
+  assert.equal(terms.costUpperBoundAtomic, null);
+  for (const request of [req(), req(signed())]) {
+    const response = await handler(request);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('Payment-Required'), null);
+    assert.equal((await response.json()).reject, 'wallet_controls_unavailable');
+  }
+});
