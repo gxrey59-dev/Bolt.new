@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const tabs = [
-  ['Overview',/Every position/], ['24h Sprint',/Today's trading report/],
+  ['Overview',/Every position/], ['Pit Lane',/^Pit Lane$/], ['24h Sprint',/Today's trading report/],
   ['Live Terminal',/Live Trading Terminal/], ['Live Execution',/^Live Execution$/],
   ['Command Center',/Faction Grid/], ['Dashboard',/Real Trading Results/],
   ['Performance',/Faction Performance/], ['Table View',/Revenue Collection/],
@@ -37,6 +37,7 @@ async function setup(page) {
     const protectedPath = p.includes('/swarm-wallet') || p.endsWith('/omni-bullish-scan') || /\/functions\/v1\/binance-feed\/(config|positions|dashboard-data|sprint-data|account|intrusions)$/.test(p);
     if(protectedPath && request.method()!=='OPTIONS' && request.headers().authorization!=='Bearer '+jwt) missingAuth.push(p);
     if(p.endsWith('/rpc/is_app_operator')) body=true;
+    else if(p.endsWith('/functions/v1/nitrous')) body={stopped:false,wallet:'0xb4d70fcfe953b9a563dd96ee59d17082db253098',paidPackUnits:0,creditsAvailable:3,revokedPacks:0,pack:null,routerRuns:[],merchant:[]};
     else if(p.endsWith('/rpc/rise_omni_control')) body={action:null,pending:false,nextRunAt:stamp,failures:0,lastSuccessAt:stamp,latestOutcome:'complete',latestEvidence:{listingsChecked:9,reviewCandidates:[]}};
     else if(p.endsWith('/rpc/rise_scanner_heartbeat')) body={checkedAt:stamp,scanned:7,halted:false};
     else if(p.endsWith('/binance-feed/config')) body={paperMode:false,killSwitch:false,liveCapital:12.5,dailyLossAccumulator:0,maxDailyLossPct:5,minWinRateThreshold:50,strategyWinRates:{}};
@@ -100,6 +101,11 @@ async function setup(page) {
             await page.getByText(/No open lending position/).waitFor();
             assert.ok(fx.blockArguments.length>=4);
             assert.ok(fx.blockArguments.every(value=>value==='0x12ab'));
+          }
+          if(label==='Pit Lane') {
+            await page.getByText('Router enabled',{exact:true}).waitFor();
+            await page.getByText('No merchant receipts recorded.',{exact:true}).waitFor();
+            assert.equal(await page.getByRole('button',{name:'Stripe pack not configured'}).isEnabled(),false);
           }
           if(label==='Roadmap') {
             await page.getByText('$10 zillion',{exact:true}).waitFor();

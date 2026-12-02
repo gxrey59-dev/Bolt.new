@@ -31,6 +31,18 @@ Deno.serve(async (req) => {
 async function handleEvent(event: Stripe.Event) {
   if (event.type.startsWith('checkout.session.')) {
     const session = event.data.object as Stripe.Checkout.Session;
+    if (session.metadata?.rise_pit_pack === 'v1') {
+      if (!event.livemode || !isPaidCheckout(event.type, session)) return;
+      const pi = objectId(session.payment_intent);
+      if (!pi || session.currency !== 'usd' || !session.amount_total || !session.metadata.rise_pit_user || !session.metadata.rise_pit_key)
+        throw new Error('Credit pack checkout lacks required references.');
+      const { error } = await supabase.rpc('rise_pit_service', { a:'fulfill_pack', x: {
+        user:session.metadata.rise_pit_user, key:session.metadata.rise_pit_key,
+        session:session.id, pi, amount:session.amount_total,
+      } });
+      if (error) throw error;
+      return;
+    }
     if (isPaidCheckout(event.type, session)) {
       if (!session.metadata?.nft_id) return;
       const customerId = objectId(session.customer);
@@ -80,6 +92,12 @@ async function handleEvent(event: Stripe.Event) {
     const chargeId = event.type === 'charge.refunded' ? object.id : objectId(object.charge);
     if (!chargeId) throw new Error('Risk event has no charge reference.');
     const charge = await stripe.charges.retrieve(chargeId);
+    const pi = objectId(charge.payment_intent);
+    // Pack metadata is set server-side on its PaymentIntent and propagated to its charge.
+    if (event.livemode && pi && charge.metadata?.rise_pit_pack === 'v1') {
+      const {error} = await supabase.rpc('rise_pit_service',{a:'reverse_pack',x:{pi}});
+      if (error) throw error;
+    }
     // Preserve a review task for the operator; refunds/disputes do not silently
     // change subscription contracts or trigger additional charges.
     const { error } = await supabase.rpc('record_billing_review_event', {

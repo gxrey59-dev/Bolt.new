@@ -38,12 +38,14 @@ const BillionRoadmap = lazy(() => import('@/components/BillionRoadmap'));
 const WithdrawalPanel = lazy(() => import('@/components/WithdrawalPanel'));
 const LiveExecutionDashboard = lazy(() => import('@/components/LiveExecutionDashboard'));
 
+const PitLane = lazy(() => import('@/components/PitLane'));
 const SignalsPro = lazy(() => import('@/components/SignalsPro'));
 
 const DATABASE_TABS = new Set<TabId>(['command', 'dashboard', 'performance', 'table', 'operations']);
 
 const TABS: { id: TabId; label: string; icon: typeof Monitor }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'pit-lane', label: 'Pit Lane', icon: Activity },
   { id: 'sprint', label: '24h Sprint', icon: Flame },
   { id: 'live', label: 'Live Terminal', icon: Radio },
   { id: 'execution', label: 'Live Execution', icon: Activity },
@@ -256,6 +258,10 @@ export default function App() {
                 <AuditFeed entries={audit} />
               </div>
             </OperatorGate>
+          )}
+
+          {tab === 'pit-lane' && (
+            <OperatorGate status={operatorStatus}><PitLane /></OperatorGate>
           )}
 
           {tab === 'signals-pro' && <SignalsPro />}
