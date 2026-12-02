@@ -1,4 +1,4 @@
-# Wu-Tang Financial Weapon — revenue workspace
+# RISE Financial Vault — revenue workspace
 
 [![Open in Bolt](https://bolt.new/static/open-in-bolt.svg)](https://bolt.new/~/sb1-gxmkdxh3)
 
@@ -38,3 +38,9 @@ Set `CHROMIUM_PATH` if Chromium is installed elsewhere. Every external browser r
 The existing site is published from `gh-pages`; Supabase functions and PostgreSQL cron jobs run independently of browser sessions. For GitHub Pages, build with `BASE_PATH=/Bolt.new/`.
 
 This release changes backend contracts. Follow [RELEASE.md](docs/RELEASE.md) and [payment rollout instructions](docs/PAYMENTS_RELEASE.md) before publishing the frontend. The CI workflow validates changes and does not deploy or activate trading.
+
+## Revenue Vault and private collectibles
+
+The Revenue Vault uses the existing Supabase operator role. Its Base USDC invoice and sweep ledger does not count trading P&L, portfolio value, transfers, leads, or game results as checkout revenue. A manual sweep requires your primary Base wallet signature. Automatic sweeps remain off.
+
+The dashboard build does not include a storefront, collectible archive route, or legacy art. The separate archive is an operator-only workspace with no purchasing controls. Use `npm run dev:collectibles` to open the local archive on port 4176, or `npm run build:collectibles` to build it separately for restricted hosting. Do not deploy `dist-private-collectibles` as part of the dashboard.

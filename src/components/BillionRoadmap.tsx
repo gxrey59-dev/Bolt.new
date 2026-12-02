@@ -34,7 +34,7 @@ const PHASES: Phase[] = [
     milestones: [
       { label: 'Reconcile exchange holdings and establish an approved capital budget', done: false },
       { label: 'Validate net performance including fees and drawdowns', done: false },
-      { label: 'Get first NFT mints (deploy on-chain)', done: false },
+      { label: 'Review original art and listing terms before launch', done: false },
       { label: 'Verify wallet ownership and funded protocol positions', done: false },
     ],
   },
@@ -49,7 +49,7 @@ const PHASES: Phase[] = [
     glow: 'from-cyan-500/15',
     milestones: [
       { label: 'Launch signal subscription SaaS (Stripe)', done: false },
-      { label: 'List NFTs on OpenSea/Magic Eden', done: false },
+      { label: 'Review marketplace terms for original collectibles', done: false },
       { label: 'Scale DeFi TVL to $1M+', done: false },
       { label: 'Package strategies for licensing', done: false },
     ],
@@ -65,7 +65,7 @@ const PHASES: Phase[] = [
     glow: 'from-amber-500/15',
     milestones: [
       { label: '10K+ SaaS subscribers at $50–100/mo', done: false },
-      { label: 'NFT secondary market royalties', done: false },
+      { label: 'Evaluate collectible rights and resale terms', done: false },
       { label: '$10M+ DeFi TVL across swarms', done: false },
       { label: 'White-label strategy to 50+ funds', done: false },
     ],

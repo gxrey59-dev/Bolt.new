@@ -25,3 +25,9 @@ verify_jwt = false
 
 [functions.stripe-subscription-checkout]
 verify_jwt = true
+
+[functions.vault-finance]
+verify_jwt = false
+
+[functions.collectibles-owner]
+verify_jwt = false

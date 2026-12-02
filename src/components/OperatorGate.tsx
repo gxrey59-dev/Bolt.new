@@ -7,13 +7,14 @@ import { hasDatabaseAccess } from '@/lib/supabase';
 interface Props {
   status: OperatorStatus;
   children: ReactNode;
+  allowSignup?: boolean;
 }
 
 type Mode = 'sign-in' | 'sign-up';
 
 const inputClass = 'w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20';
 
-export default function OperatorGate({ status, children }: Props) {
+export default function OperatorGate({ status, children, allowSignup = true }: Props) {
   if (status === 'operator') return <>{children}</>;
   if (status === 'loading') {
     return (
@@ -22,10 +23,10 @@ export default function OperatorGate({ status, children }: Props) {
       </div>
     );
   }
-  return <OperatorLoginCard signedIn={status === 'signed-in'} />;
+  return <OperatorLoginCard signedIn={status === 'signed-in'} allowSignup={allowSignup} />;
 }
 
-function OperatorLoginCard({ signedIn }: { signedIn: boolean }) {
+function OperatorLoginCard({ signedIn, allowSignup }: { signedIn: boolean; allowSignup: boolean }) {
   const [mode, setMode] = useState<Mode>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,7 +75,7 @@ function OperatorLoginCard({ signedIn }: { signedIn: boolean }) {
         </div>
         <div>
           <h2 className="text-base font-semibold text-zinc-100">Operator access required</h2>
-          <p className="text-xs text-zinc-500">Withdrawals and trading controls are restricted to the operator.</p>
+          <p className="text-xs text-zinc-500">This workspace is restricted to authorized operators.</p>
         </div>
       </div>
 
@@ -94,7 +95,7 @@ function OperatorLoginCard({ signedIn }: { signedIn: boolean }) {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-950 p-1">
+          {allowSignup && <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-950 p-1">
             {(['sign-in', 'sign-up'] as const).map(option => (
               <button
                 key={option}
@@ -107,7 +108,7 @@ function OperatorLoginCard({ signedIn }: { signedIn: boolean }) {
                 {option === 'sign-in' ? 'Sign in' : 'Create account'}
               </button>
             ))}
-          </div>
+          </div>}
 
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-zinc-400">Email</span>

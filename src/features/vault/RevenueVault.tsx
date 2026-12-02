@@ -1,0 +1,16 @@
+import { Fingerprint, Layers3 } from 'lucide-react';
+import { AlwaysWinVaultGame } from './components/AlwaysWinVaultGame';
+import { CheckoutReceipts } from './components/CheckoutReceipts';
+
+export default function RevenueVault() {
+  return <div className="space-y-5">
+    <header className="relative overflow-hidden rounded-2xl border border-pink-400/25 bg-gradient-to-br from-pink-950/35 via-zinc-950 to-emerald-950/30 p-6 sm:p-9">
+      <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-pink-300"><Fingerprint size={16} /> RISE / Operator access</p>
+      <h1 className="mt-2 text-3xl font-black tracking-tight text-zinc-100 sm:text-4xl">Revenue Vault</h1>
+      <p className="mt-2 max-w-xl text-sm text-zinc-300">Real checkout receipts, four watched wallets, and a strategy table. A game win never changes the ledger.</p>
+      <Layers3 aria-hidden className="pointer-events-none absolute -bottom-8 -right-8 h-40 w-40 rotate-12 text-pink-300/10" />
+    </header>
+    <CheckoutReceipts />
+    <AlwaysWinVaultGame />
+  </div>;
+}

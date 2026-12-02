@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test": "node scripts/run-tests.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "dev:collectibles": "vite --config vite.collectibles.config.ts",
+    "build:collectibles": "vite build --config vite.collectibles.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",

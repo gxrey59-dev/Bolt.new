@@ -86,7 +86,7 @@ export default function SentimentOverride({ sentiment }: Props) {
         <p role="status" className="mt-2 text-sm text-zinc-300">{scan}</p>
         <p className="mt-3 text-[11px] leading-relaxed text-zinc-600">
           Super Bullish watch policy: prioritize confirmed bullish opportunities without overriding market reversal protection or increasing exposure. Existing bullish engine multipliers remain unchanged. 
-          Bearish reduces to 0.6x except Inspectah (1.5x inverted defense).
+          Bearish reduces to 0.6x except Countercurrent (1.5x inverted defense).
         </p>
       </div>
     </section>
