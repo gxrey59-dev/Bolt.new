@@ -17,11 +17,23 @@ if(action==="status"&&!key)return reply({configured:false,registered:"unverified
 const path=action==="status"?"/api/agents/status":key?"/api/agents/listings/live?take=20":"/api/listings?take=50";
 const r=await fetch("https://superteam.fun"+path,{headers:key?{Authorization:"Bearer "+key}:{},redirect:"error",signal:AbortSignal.timeout(10000)});
 if(!r.ok)return reply({error:"Provider unavailable",upstreamStatus:r.status},502);
-const data=await r.json();
+const data: unknown=await r.json();
 if(action==="status")return reply({configured:true,providerResponded:true,submissionEnabled:false});
-const rows=Array.isArray(data)?data:Array.isArray(data?.listings)?data.listings:null;
+const nested=data && typeof data==="object" && "listings" in data ? data.listings : null;
+const rows: unknown[] | null=Array.isArray(data)?data:Array.isArray(nested)?nested:null;
 if(!rows)return reply({error:"Unknown provider response"},502);
-const listings=rows.filter((x:any)=>["AGENT_ALLOWED","AGENT_ONLY"].includes(x.agentAccess)&&x.status==="OPEN"&&Date.parse(x.deadline)>Date.now()&&x.isWinnersAnnounced===false).map((x:any)=>({slug:x.slug,title:x.title,deadline:x.deadline,token:x.token,rewardAmount:x.rewardAmount,requiresManualTermsReview:true}));
+const now=Date.now();
+const listings=rows.flatMap(entry=>{
+ if(typeof entry!=="object"||entry===null)return [];
+ const x=entry as Record<string,unknown>;
+ if(typeof x.slug!=="string"||typeof x.title!=="string"||typeof x.deadline!=="string"||
+   (x.agentAccess!=="AGENT_ALLOWED"&&x.agentAccess!=="AGENT_ONLY")||x.status!=="OPEN"||
+   !(Date.parse(x.deadline)>now)||x.isWinnersAnnounced!==false)return [];
+ return [{slug:x.slug,title:x.title,deadline:x.deadline,
+   token:typeof x.token==="string"?x.token:undefined,
+   rewardAmount:typeof x.rewardAmount==="number"&&Number.isFinite(x.rewardAmount)?x.rewardAmount:undefined,
+   requiresManualTermsReview:true}];
+});
 return reply({listings,source:key?"agent":"public",submissionEnabled:false,earningsVerified:false});
 }catch{return reply({error:"Adapter unavailable"},503)}
 });
