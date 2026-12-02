@@ -50,3 +50,6 @@ verify_jwt = false
 
 [functions.nitrous]
 verify_jwt = false
+
+[functions.paysponge-relay]
+verify_jwt = false
