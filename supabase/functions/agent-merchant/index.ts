@@ -77,4 +77,9 @@ Deno.serve(createMerchant({
   load: p => storage('load', p),
   claim: (p, d, b) => storage('claim', p, { d, b }),
   finish: async (p, t) => { await storage('finish', p, { t }); },
+  publicStats: async () => {
+    const { data, error } = await db.rpc('rise_agent_merchant_public_stats').abortSignal(AbortSignal.timeout(4000));
+    if (error) throw Error('Merchant aggregate unavailable');
+    return data;
+  },
 }, 'https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant'));

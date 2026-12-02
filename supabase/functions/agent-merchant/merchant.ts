@@ -2,6 +2,7 @@ export const NETWORK = 'eip155:8453';
 export const ASSET = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 export const PAY_TO = '0xb4d70fcFE953b9a563DD96Ee59D17082Db253098';
 export const AMOUNT = '10000';
+const DISCOVERY = 'https://wu-tang-financial-we-ktxe.bolt.host/.well-known/agent.json';
 export const TERMS = Object.freeze({ scheme: 'exact', network: NETWORK, amount: AMOUNT,
   asset: ASSET, payTo: PAY_TO, maxTimeoutSeconds: 300,
   extra: { name: 'USD Coin', version: '2', assetTransferMethod: 'eip3009' } });
@@ -62,6 +63,24 @@ export interface Backend {
   load(p: Payment): Promise<Receipt | null>;
   claim(p: Payment, digest: string, start: string): Promise<boolean>;
   finish(p: Payment, tx: string): Promise<void>;
+  publicStats?(): Promise<unknown>;
+}
+function publicReputation(value: unknown) {
+  if (!value || typeof value !== 'object') throw Error('Invalid stats');
+  const { verifiedCalls, uniqueBuyerWallets, repeatBuyerWallets, grossUsdcAtomic } =
+    value as Record<string, unknown>;
+  if (typeof verifiedCalls !== 'number' || !Number.isSafeInteger(verifiedCalls) || verifiedCalls < 0 ||
+      typeof uniqueBuyerWallets !== 'number' || !Number.isSafeInteger(uniqueBuyerWallets) || uniqueBuyerWallets < 0 ||
+      typeof repeatBuyerWallets !== 'number' || !Number.isSafeInteger(repeatBuyerWallets) || repeatBuyerWallets < 0 ||
+      uniqueBuyerWallets > verifiedCalls || repeatBuyerWallets > uniqueBuyerWallets ||
+      uniqueBuyerWallets + repeatBuyerWallets > verifiedCalls ||
+      (uniqueBuyerWallets === 0 && verifiedCalls !== 0) ||
+      typeof grossUsdcAtomic !== 'string' || !/^\d{1,30}$/.test(grossUsdcAtomic)) throw Error('Invalid stats');
+  return { scope: 'all_recorded_verified_merchant_receipts', network: NETWORK, asset: 'USDC', assetDecimals: 6,
+    verifiedCalls, uniqueBuyerWallets, repeatBuyerWallets,
+    callsPerUniqueBuyerWallet: uniqueBuyerWallets ? Math.round(100 * verifiedCalls / uniqueBuyerWallets) / 100 : null,
+    grossUsdcAtomic,
+    limitations: 'Gross received, not profit or finality guarantee. Wallets are not verified agent identities; operator or demo wallets are not distinguishable here.' };
 }
 function parsePayment(value: string, now: number): Payment {
   if (value.length > 7168) throw Error('payment too large');
@@ -105,8 +124,18 @@ export function createMerchant(backend: Backend, base: string, clock = () => Mat
   return async (req: Request): Promise<Response> => {
     const path = new URL(req.url).pathname.replace(/\/$/, '');
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    if (path.endsWith('/agent-merchant/reputation')) {
+      if (req.method !== 'GET') return reply({ error: 'Use GET' }, 405, { Allow: 'GET, OPTIONS' });
+      try {
+        const stats = publicReputation(await backend.publicStats?.());
+        return reply(stats, 200, { 'Cache-Control': 'public, max-age=60' });
+      } catch {
+        return reply({ error: 'Verified merchant statistics are unavailable' }, 503, { 'Retry-After': '10' });
+      }
+    }
     if (req.method === 'GET' && (path.endsWith('/agent-merchant') || path.endsWith('/agent-merchant/manifest'))) {
       return reply({ name: 'RISE Agent Merchant', protocol: 'x402', x402Version: 2, resource, method: 'POST',
+        links: { discovery: DISCOVERY, reputation: `${base}/reputation` },
         price: { display: '0.01 USDC', ...TERMS }, limit: { rowsPerList: 100, bodyBytes: 32768 },
         inputExample: { expected: [{ id: 'order-1', amountMinor: '1250' }], actual: [{ id: 'order-1', amountMinor: '1249' }] },
         agentInstructions: 'POST JSON, sign the HTTP 402 terms, then retry with PAYMENT-SIGNATURE. Use one unit/currency for both lists.' });

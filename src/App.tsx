@@ -66,16 +66,17 @@ const TABS: { id: TabId; label: string; icon: typeof Monitor }[] = [
 function tabFromHash(): TabId | 'play' | null {
   const id = window.location.hash.slice(1);
   if (id === 'play') return 'play';
+  if (id === 'maintenance') return 'overview';
   return TABS.find(t => t.id === id)?.id ?? null;
 }
 
 export default function App() {
-  const [tab, setTab] = useState<TabId | 'play'>(() => tabFromHash() ?? 'overview');
+  const [tab, setTab] = useState<TabId | 'play'>(() => tabFromHash() ?? 'pit-lane');
 
   useEffect(() => {
     const sync = () => {
       const fromHash = tabFromHash();
-      setTab(fromHash ?? 'overview');
+      setTab(fromHash ?? 'pit-lane');
     };
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
@@ -135,6 +136,15 @@ export default function App() {
       <div className="mx-auto mt-4 max-w-md text-center">
         <a href="#play" className="inline-block rounded-lg border border-zinc-600 bg-zinc-900 px-4 py-2 text-sm font-semibold text-zinc-100 hover:border-pink-300">Play the strategy table</a>
       </div>
+    </main>;
+  }
+
+  if (tab === 'pit-lane') {
+    return <main id="main-content" className="min-h-screen bg-[#08080a] text-zinc-100">
+      <ErrorBoundary><Suspense fallback={<p role="status" className="p-6">Starting cockpit…</p>}>
+        <PitLane onSignOut={() => { void signOutOperator().then(() => setSessionError('')).catch(() => setSessionError('Sign-out failed. Try again.')); }} />
+      </Suspense></ErrorBoundary>
+      {sessionError && <p role="alert" className="p-4 text-sm text-red-300">{sessionError}</p>}
     </main>;
   }
 
@@ -258,10 +268,6 @@ export default function App() {
                 <AuditFeed entries={audit} />
               </div>
             </OperatorGate>
-          )}
-
-          {tab === 'pit-lane' && (
-            <OperatorGate status={operatorStatus}><PitLane /></OperatorGate>
           )}
 
           {tab === 'signals-pro' && <SignalsPro />}

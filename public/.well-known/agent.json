@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "rise-agent-discovery/v1",
+  "id": "https://wu-tang-financial-we-ktxe.bolt.host/.well-known/agent.json",
+  "name": "RISE Agent Merchant",
+  "description": "Compare two transaction-amount lists by ID and return an auditable discrepancy report.",
+  "protocol": {
+    "transport": "HTTPS/JSON",
+    "a2aCompatible": false,
+    "payment": "x402",
+    "paymentVersion": 2
+  },
+  "capabilities": [
+    {
+      "id": "reconcile-transaction-amounts",
+      "method": "POST",
+      "url": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reconcile",
+      "authentication": "none",
+      "inputMediaType": "application/json",
+      "inputExample": {
+        "expected": [{ "id": "invoice-1", "amountMinor": "1250" }],
+        "actual": [{ "id": "invoice-1", "amountMinor": "1249" }]
+      },
+      "limits": { "rowsPerList": 100, "bodyBytes": 32768 },
+      "outputs": ["matched", "missing", "unexpected", "different", "actualMinusExpectedMinor"],
+      "price": {
+        "display": "0.01 USDC",
+        "amountAtomic": "10000",
+        "unit": "call",
+        "asset": "USDC",
+        "network": "eip155:8453",
+        "scheme": "exact",
+        "settlement": "direct transfer verified on Base; not escrow"
+      }
+    }
+  ],
+  "links": {
+    "home": "https://wu-tang-financial-we-ktxe.bolt.host/",
+    "manifest": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest",
+    "reputation": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reputation"
+  },
+  "reputationScope": "Verified merchant receipts only. Buyer wallets are not verified agent or customer identities."
+}

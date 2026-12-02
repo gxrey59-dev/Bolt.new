@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const tabs = [
-  ['Overview',/Every position/], ['Pit Lane',/^Pit Lane$/], ['24h Sprint',/Today's trading report/],
+  ['Overview',/Every position/], ['24h Sprint',/Today's trading report/],
   ['Live Terminal',/Live Trading Terminal/], ['Live Execution',/^Live Execution$/],
   ['Command Center',/Faction Grid/], ['Dashboard',/Real Trading Results/],
   ['Performance',/Faction Performance/], ['Table View',/Revenue Collection/],
@@ -84,6 +84,10 @@ async function setup(page) {
       page.setDefaultTimeout(10000);
       const fx=await setup(page);
       await page.goto(base);
+      await page.getByRole('heading',{name:'Pit Lane',exact:true}).waitFor();
+      assert.equal(await page.getByRole('navigation',{name:'Workspace'}).count(),0,'cockpit has no legacy workspace navigation');
+      await page.getByRole('button',{name:'Cockpit settings'}).click();
+      await page.getByRole('link',{name:'Legacy maintenance tools'}).click();
       await page.getByRole('navigation',{name:'Workspace'}).waitFor();
       const nav=page.getByRole('navigation',{name:'Workspace'});
       for (const [label,heading] of tabs) {
@@ -101,11 +105,6 @@ async function setup(page) {
             await page.getByText(/No open lending position/).waitFor();
             assert.ok(fx.blockArguments.length>=4);
             assert.ok(fx.blockArguments.every(value=>value==='0x12ab'));
-          }
-          if(label==='Pit Lane') {
-            await page.getByText('Router enabled',{exact:true}).waitFor();
-            await page.getByText('No merchant receipts recorded.',{exact:true}).waitFor();
-            assert.equal(await page.getByRole('button',{name:'Stripe pack not configured'}).isEnabled(),false);
           }
           if(label==='Roadmap') {
             await page.getByText('$10 zillion',{exact:true}).waitFor();

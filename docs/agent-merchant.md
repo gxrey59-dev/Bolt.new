@@ -1,5 +1,9 @@
 # RISE Agent Merchant
 
+Discovery card: https://wu-tang-financial-we-ktxe.bolt.host/.well-known/agent.json
+
+Aggregate reputation: https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reputation
+
 Machine manifest: https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest
 
 Reconcile up to 100 expected and 100 actual entries by ID for **0.01 native USDC on Base mainnet**. Send integer strings in the same currency and minor unit for both lists. This is an arithmetic report, not a bank integration or audit opinion. The service stores a fingerprint and payment receipt, not the original report rows.

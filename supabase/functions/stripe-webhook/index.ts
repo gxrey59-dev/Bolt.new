@@ -31,6 +31,20 @@ Deno.serve(async (req) => {
 async function handleEvent(event: Stripe.Event) {
   if (event.type.startsWith('checkout.session.')) {
     const session = event.data.object as Stripe.Checkout.Session;
+    if (session.metadata?.rise_pit_pack === 'v2-tax') {
+      if (!event.livemode || !isPaidCheckout(event.type, session)) return;
+      const pi=objectId(session.payment_intent);
+      const tax=session.total_details?.amount_tax;
+      if (!pi || session.currency!=='usd' || session.amount_subtotal!==500 || typeof tax!=='number' ||
+          session.amount_total!==500+tax || session.automatic_tax?.status!=='complete' || !session.metadata.rise_pit_user || !session.metadata.rise_pit_key)
+        throw Error('Taxed checkout lacks matching paid receipt references.');
+      const {error}=await supabase.rpc('rise_pit_taxed_pack_paid',{
+        buyer:session.metadata.rise_pit_user,request_id:session.metadata.rise_pit_key,stripe_session:session.id,
+        payment_intent:pi,subtotal:500,tax_cents:tax,
+      });
+      if (error) throw error;
+      return;
+    }
     if (session.metadata?.rise_pit_pack === 'v1') {
       if (!event.livemode || !isPaidCheckout(event.type, session)) return;
       const pi = objectId(session.payment_intent);
@@ -94,7 +108,7 @@ async function handleEvent(event: Stripe.Event) {
     const charge = await stripe.charges.retrieve(chargeId);
     const pi = objectId(charge.payment_intent);
     // Pack metadata is set server-side on its PaymentIntent and propagated to its charge.
-    if (event.livemode && pi && charge.metadata?.rise_pit_pack === 'v1') {
+    if (event.livemode && pi && ['v1','v2-tax'].includes(charge.metadata?.rise_pit_pack ?? '')) {
       const {error} = await supabase.rpc('rise_pit_service',{a:'reverse_pack',x:{pi}});
       if (error) throw error;
     }
