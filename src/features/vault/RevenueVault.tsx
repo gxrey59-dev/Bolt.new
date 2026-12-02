@@ -12,6 +12,7 @@ export default function RevenueVault() {
       <h1 className="mt-2 text-3xl font-black tracking-tight text-zinc-100 sm:text-4xl">Revenue Vault</h1>
       <p className="mt-2 max-w-xl text-sm text-zinc-300">The revenue score comes from finalized buyer payments. The strategy table tracks moves and wins separately.</p>
       <a href="#play" className="relative mt-4 inline-block rounded-lg border border-zinc-600 px-3 py-2 text-sm font-semibold text-zinc-100 hover:border-pink-300">Open standalone strategy table</a>
+      <a href="https://autonomous-income-game.onrender.com/pay" className="relative ml-2 mt-4 inline-block rounded-lg border border-zinc-600 px-3 py-2 text-sm font-semibold text-zinc-100 hover:border-pink-300">Open buyer checkout</a>
       <Layers3 aria-hidden className="pointer-events-none absolute -bottom-8 -right-8 h-40 w-40 rotate-12 text-pink-300/10" />
     </header>
     <RevenueScore revision={ledgerRevision} />

@@ -31,3 +31,6 @@ verify_jwt = false
 
 [functions.collectibles-owner]
 verify_jwt = false
+
+[functions.paid-delivery]
+verify_jwt = false

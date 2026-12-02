@@ -67,3 +67,14 @@ destination. Base USDC checkout goes to the primary EVM wallet. Manual Base
 USDC sweeps use the secondary EVM wallet. Bitcoin and Solana are read-only.
 The legacy exchange and Polygon wallet outflows are also checked against the
 same approved EVM pair without enabling or rerouting either rail.
+
+### Payment-first fulfillment on Render
+
+Render serves the checkout and operator sweep screens. The Supabase
+`paid-delivery` function issues the fixed Lead Engine Kit invoice to the primary
+owner wallet. Only a finalized exact Base USDC transfer can mark the linked
+job fulfilled and unlock its HTML download. The scheduled job retries only
+payment verification, never signing or broadcasting a transfer. Render passes
+wallet-signed sweep preparation and reconciliation to the same operator-only
+`vault-finance` endpoint. Configure only `RISE_SUPABASE_PUBLISHABLE_KEY` in
+Render, never a service-role key or wallet secret.
