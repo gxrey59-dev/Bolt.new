@@ -53,3 +53,7 @@ verify_jwt = false
 
 [functions.paysponge-relay]
 verify_jwt = false
+
+# The function verifies distinct owner-session and resource-bound OAuth callers.
+[functions.rise-wallet-actions]
+verify_jwt = false

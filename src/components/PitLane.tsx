@@ -4,6 +4,7 @@ import {
   CircleDot, Command, Gauge, Grip, Power, Radio, Settings2, ShieldCheck, Zap,
 } from 'lucide-react';
 import { pitRequest, usePitStore, type Job, type RadioAlert, type Run, type Status } from '@/lib/usePitStore';
+import WalletReviewPanel from '@/components/WalletReviewPanel';
 
 const sample = JSON.stringify({ variables: 4, terms: [[0,0,-4],[1,1,-2],[0,1,8],[2,2,-1],[3,3,2]], locks: [[3,0]], targetEnergy: -4 }, null, 2);
 const usd = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount / 100);
@@ -269,10 +270,11 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
       {settings && <div aria-label="Cockpit settings" className={`${zone} flex flex-wrap items-center gap-3 border-b ${divider} text-xs text-zinc-400`}>
         <span className={kicker}>Owner</span>
         <span className="break-all font-mono text-zinc-200">{status?.wallet ?? 'Payee unavailable'}</span>
-        <span>Receiving address only. No wallet access or spend-limit policy is editable here.</span>
+        <span>Receiving address only. Review and manual transfer are separate from the router.</span>
         <a href="#maintenance" className={`${actionStyle} ml-auto`}>Legacy maintenance tools</a>
         {onSignOut && <button type="button" onClick={onSignOut} className={actionStyle}>Sign out</button>}
         <button type="button" className={actionStyle} onClick={() => void command(control('settings'))}>Close settings</button>
+        <WalletReviewPanel />
       </div>}
       {(message || stale) && <p role="alert" className="border-b border-amber-900/70 px-4 py-2 text-sm text-amber-200">{message || 'Refresh failed. Values on screen are from the last successful read.'}</p>}
 
