@@ -1,10 +1,10 @@
+import { operatorFetch } from '@/lib/operatorAuth';
 import { strategyName } from '@/lib/constants';
 import { useCallback, useState } from 'react';
 import { Activity, ArrowUpRight, Clock, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
 import { formatRevenue, isVerifiedClose, summarizeRevenue, utcDayStart, type RevenueTrade } from '@/lib/revenueAccounting';
 
-const SPRINT_DATA_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/binance-feed/sprint-data`;
 interface SprintResponse { trades: RevenueTrade[]; refreshedAt: string; totalCount?: number; truncated?: boolean }
 
 export default function RevenueSprintDashboard() {
@@ -13,10 +13,7 @@ export default function RevenueSprintDashboard() {
   const [error, setError] = useState('');
   const fetchTrades = useCallback(async () => {
     try {
-      const response = await fetch(SPRINT_DATA_URL, {
-        headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
-        signal: AbortSignal.timeout(15_000),
-      });
+      const response = await operatorFetch('binance-feed/sprint-data', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
       if (!response.ok) throw new Error(`Trading report returned HTTP ${response.status}.`);
       const next = await response.json() as SprintResponse;
       if (!Array.isArray(next.trades) || !Number.isFinite(Date.parse(next.refreshedAt))) throw new Error('Trading report is incomplete.');

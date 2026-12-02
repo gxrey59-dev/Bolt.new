@@ -8,7 +8,7 @@ import OperatorStatusCard from '@/components/OperatorStatusCard';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import Overview from '@/components/Overview';
 import { useOperatorSession } from '@/lib/useOperatorSession';
-import { signOutOperator } from '@/lib/operatorAuth';
+import { operatorFetch, signOutOperator } from '@/lib/operatorAuth';
 
 const FactionGrid = lazy(() => import('@/components/FactionGrid'));
 const SignalFeed = lazy(() => import('@/components/SignalFeed'));
@@ -41,7 +41,6 @@ const LiveExecutionDashboard = lazy(() => import('@/components/LiveExecutionDash
 const SignalsPro = lazy(() => import('@/components/SignalsPro'));
 
 const DATABASE_TABS = new Set<TabId>(['command', 'dashboard', 'performance', 'table', 'operations']);
-const DASHBOARD_DATA_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/binance-feed/dashboard-data`;
 
 const TABS: { id: TabId; label: string; icon: typeof Monitor }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -98,12 +97,7 @@ export default function App() {
 
   const fetchAll = useCallback(async () => {
     if (tab === 'play' || !DATABASE_TABS.has(tab)) return;
-    const response = await fetch(DASHBOARD_DATA_URL, {
-      headers: {
-        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-      },
-    });
+    const response = await operatorFetch('binance-feed/dashboard-data', { cache: 'no-store' });
     if (!response.ok) throw new Error(`Dashboard connection returned HTTP ${response.status}.`);
     const data = await response.json() as {
       factions: Faction[]; signals: Signal[]; sweeps: Sweep[];

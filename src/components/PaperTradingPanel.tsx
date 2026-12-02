@@ -29,14 +29,9 @@ interface TradingConfig {
   strategyWinRates: Record<string, { winRate: number; totalTrades: number }>;
 }
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
 async function fetchConfig(): Promise<TradingConfig | null> {
   try {
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/binance-feed/config`, {
-      headers: { Authorization: `Bearer ${ANON_KEY}`, apikey: ANON_KEY },
-    });
+    const res = await operatorFetch('binance-feed/config', {cache:'no-store'});
     if (!res.ok) return null;
     return await res.json();
   } catch { return null; }

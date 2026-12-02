@@ -13,9 +13,6 @@ import type { OpenPosition, PaperTrade } from '@/lib/types';
 import TradingOracle from '@/components/TradingOracle';
 import { describeClosePositions, positionUnrealizedPnl, totalPositionPnl, recordedTradeStats, readTradingResponse } from '@/lib/tradingStatus';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
 interface TradingConfig {
   paperMode: boolean;
   killSwitch: boolean;
@@ -43,10 +40,7 @@ interface PriceTick {
 }
 
 async function fetchConfig(): Promise<TradingConfig> {
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/binance-feed/config`, {
-    headers: { Authorization: `Bearer ${ANON_KEY}`, apikey: ANON_KEY },
-    signal: AbortSignal.timeout(15000),
-  });
+  const res = await operatorFetch('binance-feed/config', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
   const data = await readTradingResponse(res);
   if (typeof data.paperMode !== 'boolean' || typeof data.killSwitch !== 'boolean') {
     throw new Error('Trading configuration is unavailable.');

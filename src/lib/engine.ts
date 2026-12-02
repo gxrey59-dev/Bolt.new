@@ -13,7 +13,7 @@ export async function fetchLivePrices(): Promise<
   Array<{ symbol: string; price: number; change: number; volume: number; high: number; low: number }>
 > {
   const res = await fetch(`${SUPABASE_URL}/functions/v1/binance-feed/prices`, {
-    headers: { Authorization: `Bearer ${ANON_KEY}`, apikey: ANON_KEY },
+    headers: { apikey: ANON_KEY },
     signal: AbortSignal.timeout(15000),
   });
   const data = await readTradingResponse(res);
@@ -31,10 +31,7 @@ export async function fetchLivePrices(): Promise<
 // ─── Open Positions ────────────────────────────────────────────────
 
 export async function fetchOpenPositions(): Promise<OpenPosition[]> {
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/binance-feed/positions`, {
-    headers: { Authorization: `Bearer ${ANON_KEY}`, apikey: ANON_KEY },
-    signal: AbortSignal.timeout(15000),
-  });
+  const res = await operatorFetch('binance-feed/positions', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
   const data = await readTradingResponse(res);
   if (!Array.isArray(data.openPositions)) throw new Error('Open position data is unavailable.');
   return data.openPositions.filter((position: OpenPosition) => position.is_live === true);
