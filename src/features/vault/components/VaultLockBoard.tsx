@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Crown } from 'lucide-react';
 import { LOCK_CELL_LABELS, LockCell } from '../engine/tictactoeSolver';
 
-const MEDALLION_IMAGE = '/src/assets/images/ruflo_emblem_medallion_1796213360542.jpg';
+import MEDALLION_IMAGE from '@/assets/images/vault-medallion.webp';
 
 interface VaultLockBoardProps {
   board: LockCell[];

@@ -58,6 +58,11 @@ function clearJobKey(fallback: { current: { fingerprint: string; key: string } |
 }
 const zone = 'min-w-0 px-4 py-5 sm:px-5';
 const jobTone = (job: Job): Tone => job.state === 'verified' ? 'green' : ['failed','disputed'].includes(job.state) ? 'red' : 'amber';
+function constraintStatus(job: Job): string {
+  if (job.retained !== null) return job.required ? `${job.retained}/${job.required} constraints` : 'No listed constraints';
+  if (job.state === 'failed' || job.state === 'disputed') return 'No verification result';
+  return job.required ? `Verification pending · ${job.required} locked constraints` : 'Verification pending';
+}
 function Lamp({tone}: {tone:Tone}) {
   return <span aria-hidden className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${lamps[tone]}`} />;
 }
@@ -108,7 +113,7 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
   const disputeDialog = useRef<HTMLDialogElement>(null);
   const roles = operation?.roles ?? [];
   const selectedRole = roles.find(role => role.id === agentId);
-  const jobs = (operation?.jobs ?? []).filter(job => !selectedRole || job.sellerId === selectedRole.id || job.verifierId === selectedRole.id);
+  const jobs = (operation?.jobs ?? []).filter(job => !selectedRole || [job.buyerId, job.sellerId, job.verifierId].includes(selectedRole.id));
   const activeJob = jobs.find(job => job.id === jobId) ?? jobs[0];
   const run = !selectedRole ? status?.routerRuns[0]?.result : undefined;
   const messages = activeJob ? operation?.messages?.filter(note=>note.jobId === activeJob.id) ?? [] : [];
@@ -116,7 +121,7 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
   const readOnly = busy || stale || !status;
   const stream: StreamItem[] = [
     ...(filter === 'all' || filter === 'jobs' ? jobs.map(item => ({ when:item.createdAt, kind:'job' as const, item })) : []),
-    ...(!selectedRole && (filter === 'all' || filter === 'receipts') ? (status?.merchant ?? []).map(item => ({ when:item.settled_at || item.created_at, kind:'receipt' as const, item })) : []),
+    ...(!selectedRole && (filter === 'all' || filter === 'receipts') ? (status?.ledger?.merchantReceipts ?? status?.merchant ?? []).map(item => ({ when:item.settled_at || item.created_at, kind:'receipt' as const, item })) : []),
     ...(filter === 'all' || filter === 'alerts' ? (operation?.alerts ?? []).filter(a => !selectedRole || jobs.some(j => j.id === a.jobId))
       .map(item => ({ when:item.createdAt, kind:'alert' as const, item })) : []),
   ].sort((a,b) => Date.parse(b.when) - Date.parse(a.when)).slice(0, 24);
@@ -348,9 +353,9 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
             {stream.map(entry => {
               if (entry.kind === 'receipt') {
                 const row=entry.item;
-                return <div key={`receipt-${row.transaction_hash ?? row.created_at}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-900 py-2.5">
+                return <div key={`receipt-${row.transaction_hash ?? 'pending'}-${row.created_at}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-900 py-2.5">
                   <div><Badge tone={row.settled_at ? 'green' : 'amber'} label={row.settled_at ? 'Transfer verified' : 'Awaiting verification'} />
-                    <p className="mt-1 text-xs text-zinc-400">{date(entry.when)} · payment, not escrow</p></div>
+                    <p className="mt-1 text-xs text-zinc-400">{date(entry.when)} · {row.origin === 'internal_proof' ? 'Internal proof, not external revenue' : 'Buyer origin unclassified'} · payment, not escrow</p></div>
                   <div className="text-right">
                     <p className="font-mono text-sm">{usdc(row.amount_minor)} USDC</p>
                     {row.transaction_hash && /^0x[0-9a-f]{64}$/i.test(row.transaction_hash) && <a href={`https://basescan.org/tx/${row.transaction_hash}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-zinc-300 underline">Receipt <ArrowUpRight size={12} /></a>}
@@ -371,7 +376,7 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
               const job=entry.item;
               return <button type="button" key={`job-${job.id}`} aria-pressed={activeJob?.id === job.id} onClick={() => setJob(job.id)} className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-900 py-2.5 text-left hover:bg-zinc-900/70">
                 <div className="min-w-0"><Badge tone={jobTone(job)} label={title(job.state)} /><p className="mt-1 font-mono text-xs text-zinc-400">{cut(job.id)} · {date(entry.when)}</p></div>
-                <span className="font-mono text-xs text-zinc-300">{job.required === null ? 'Verification pending' : job.required && job.retained !== null ? `${job.retained}/${job.required} constraints` : 'No listed constraints'} <ChevronRight size={13} className="inline-block" /></span>
+                <span className="font-mono text-xs text-zinc-300">{constraintStatus(job)} <ChevronRight size={13} className="inline-block" /></span>
               </button>;
             })}
           </div>
@@ -429,8 +434,10 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
           <p className="text-xs text-zinc-400">{status ? `${status.paidPackUnits} paid credit units · ${status.revokedPacks} revoked packs` : 'Billing status unavailable'}</p>
         </div>
         {status?.ledger && <div className="space-y-1">
-          <p className={kicker}>Recorded gross</p>
-          <p className="font-mono text-xs text-zinc-300">{usdc(status.ledger.baseConfirmedMinor)} USDC · {usd(status.ledger.stripePackGrossCents)} credit packs</p>
+          <p className={kicker}>Recorded receipts, gross</p>
+          <p className="font-mono text-xs text-zinc-300">{usdc(status.ledger.baseConfirmedMinor)} USDC all receipts · {usd(status.ledger.stripePackGrossCents)} credit packs</p>
+          {typeof status.ledger.baseInternalProofMinor === 'number' && typeof status.ledger.baseUnclassifiedMinor === 'number' &&
+            <p className="text-xs text-zinc-400">{usdc(status.ledger.baseInternalProofMinor)} USDC internal proof · {usdc(status.ledger.baseUnclassifiedMinor)} USDC buyer origin unclassified</p>}
         </div>}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <button type="button" disabled={control('pack').disabled} onClick={() => void command(control('pack'))} className={actionStyle}><CircleDot size={12} />{control('pack').label}</button>

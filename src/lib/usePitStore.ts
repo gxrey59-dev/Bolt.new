@@ -24,6 +24,7 @@ export type Role = {
 export type Job = {
   id: string;
   state: 'proposed' | 'queued' | 'leased' | 'delivered' | 'verified' | 'failed' | 'disputed';
+  buyerId: string;
   sellerId: string;
   verifierId: string | null;
   priceMinor: number;
@@ -43,6 +44,10 @@ export type RadioAlert = {
   acknowledgedAt: string | null;
 };
 type RadioMessage = { id: number | string; jobId: string; speaker: string; kind: string; payload: Record<string, unknown>; hash: string; previousHash: string | null; createdAt: string };
+type MerchantReceipt = {
+  created_at: string; settled_at: string | null; transaction_hash: string | null; amount_minor: number;
+  origin?: 'internal_proof' | 'unclassified';
+};
 export type Status = {
   stopped: boolean;
   wallet: string | null;
@@ -51,7 +56,7 @@ export type Status = {
   revokedPacks: number;
   pack: { amount: number; units: number } | null;
   routerRuns: { id: number; at: string; result: Run }[];
-  merchant: { created_at: string; settled_at: string | null; transaction_hash: string | null; amount_minor: number }[];
+  merchant: MerchantReceipt[];
   operations?: {
     alerts: RadioAlert[];
     jobs: Job[];
@@ -59,7 +64,10 @@ export type Status = {
     messages?: RadioMessage[];
     stats: { verified: number; failed: number; disputed: number; constraintsRetained: number; constraintsRequired: number };
   } | null;
-  ledger?: { baseConfirmedMinor: number; stripePackGrossCents: number; refundedOrHeldPacks: number; latestRunAt?: string | null } | null;
+  ledger?: {
+    baseConfirmedMinor: number; baseInternalProofMinor?: number; baseUnclassifiedMinor?: number;
+    merchantReceipts?: MerchantReceipt[]; stripePackGrossCents: number; refundedOrHeldPacks: number; latestRunAt?: string | null;
+  } | null;
 };
 
 export async function pitRequest<T>(mutation?: Record<string, unknown>): Promise<T> {

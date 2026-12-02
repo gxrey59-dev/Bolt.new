@@ -17,6 +17,7 @@ const base=process.env.APP_URL || 'http://127.0.0.1:5174';
 const delay = (ms) => new Promise(resolve => setTimeout(resolve,ms));
 
 async function setup(page) {
+  await page.routeWebSocket('**/*', socket => socket.close());
   const runtimeErrors = [], missingAuth = [], blockArguments = [];
   page.on('pageerror',error=>runtimeErrors.push(error.message));
   let historyRelease;
@@ -37,7 +38,10 @@ async function setup(page) {
     const protectedPath = p.includes('/swarm-wallet') || p.endsWith('/omni-bullish-scan') || /\/functions\/v1\/binance-feed\/(config|positions|dashboard-data|sprint-data|account|intrusions)$/.test(p);
     if(protectedPath && request.method()!=='OPTIONS' && request.headers().authorization!=='Bearer '+jwt) missingAuth.push(p);
     if(p.endsWith('/rpc/is_app_operator')) body=true;
-    else if(p.endsWith('/functions/v1/nitrous')) body={stopped:false,wallet:'0xb4d70fcfe953b9a563dd96ee59d17082db253098',paidPackUnits:0,creditsAvailable:3,revokedPacks:0,pack:null,routerRuns:[],merchant:[]};
+    else if(p.endsWith('/functions/v1/nitrous')) body={stopped:false,wallet:'0xb4d70fcfe953b9a563dd96ee59d17082db253098',paidPackUnits:0,creditsAvailable:3,revokedPacks:0,pack:null,routerRuns:[],merchant:[],operations:{
+      jobs:[{id:'fixture-queued-job',state:'queued',buyerId:'fixture-buyer',sellerId:'fixture-seller',verifierId:'fixture-verifier',priceMinor:10000,asset:'USDC',deadline:stamp,termsHash:'fixture-terms',retained:null,required:3,createdAt:stamp}],
+      roles:[{id:'fixture-buyer',label:'Fixture Buyer',role:'buyer',paused:false,maxQueue:5},{id:'fixture-other',label:'Unrelated Seller',role:'seller',paused:false,maxQueue:5}],alerts:[],stats:{verified:0,failed:0,disputed:0,constraintsRetained:0,constraintsRequired:0},
+    }};
     else if(p.endsWith('/rpc/rise_omni_control')) body={action:null,pending:false,nextRunAt:stamp,failures:0,lastSuccessAt:stamp,latestOutcome:'complete',latestEvidence:{listingsChecked:9,reviewCandidates:[]}};
     else if(p.endsWith('/rpc/rise_scanner_heartbeat')) body={checkedAt:stamp,scanned:7,halted:false};
     else if(p.endsWith('/binance-feed/config')) body={paperMode:false,killSwitch:false,liveCapital:12.5,dailyLossAccumulator:0,maxDailyLossPct:5,minWinRateThreshold:50,strategyWinRates:{}};
@@ -85,6 +89,16 @@ async function setup(page) {
       const fx=await setup(page);
       await page.goto(base);
       await page.getByRole('heading',{name:'Pit Lane',exact:true}).waitFor();
+      const stream = page.getByRole('region',{name:'Live Stream'});
+      await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).waitFor();
+      assert.equal(await stream.getByText('No listed constraints',{exact:true}).count(),0);
+      assert.equal(await stream.getByText('Transfer verified',{exact:true}).count(),0);
+      await page.getByRole('button',{name:'Fixture Buyer',exact:true}).click();
+      await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Unrelated Seller',exact:true}).click();
+      await stream.getByText('No matching entries for this agent.',{exact:true}).waitFor();
+      assert.equal(await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).count(),0);
+      await page.getByRole('button',{name:'All feeds',exact:true}).click();
       assert.equal(await page.getByRole('navigation',{name:'Workspace'}).count(),0,'cockpit has no legacy workspace navigation');
       await page.getByRole('button',{name:'Cockpit settings'}).click();
       await page.getByRole('link',{name:'Legacy maintenance tools'}).click();
@@ -127,6 +141,9 @@ async function setup(page) {
       }
       assert.deepEqual(fx.missingAuth,[]);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'page overflows viewport');
+      await page.goto(base+'/#play');
+      const operatorEntry = page.getByRole('link',{name:'Operator workspace',exact:true});
+      assert.equal(await operatorEntry.getAttribute('href'),'#pit-lane');
       console.log(`PASS ${viewport.width}px: ${tabs.length} tabs render, authenticated reads, balances render before delayed history, Polygon calls use a hex block, no browser errors`);
     } finally {await browser.close();}
   }
