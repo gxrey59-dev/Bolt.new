@@ -34,3 +34,12 @@ verify_jwt = false
 
 [functions.paid-delivery]
 verify_jwt = false
+
+[functions.omni-bullish-scan]
+verify_jwt = false
+
+[functions.omni-superteam]
+verify_jwt = false
+
+[functions.omni-earnings-reconcile]
+verify_jwt = false

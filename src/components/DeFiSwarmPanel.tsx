@@ -1,22 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
-import { callWallet, type SwarmStatus, type Spend } from '@/lib/swarmWallet';
+import { callWallet, type SwarmStatus, OWNER_POLYGON } from '@/lib/swarmWallet';
 import {
   ArrowDownToLine,
-  ArrowUpFromLine,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clock,
   ExternalLink,
   HeartPulse,
-  RefreshCw,
   ShieldCheck,
   Wallet,
-  XCircle,
 } from 'lucide-react';
 
-const DEFAULT_WALLET = '0xb4d70fcFE953b9a563DD96Ee59D17082Db253098';
+const DEFAULT_WALLET = OWNER_POLYGON;
 const AAVE_PROVIDER = '0xa97684ead0e402dC232d5A977953DF7ECBaB3CDb';
 const POLYGON_CHAIN_ID = 137n;
 const POLL_INTERVAL_MS = 30_000;
@@ -176,24 +171,17 @@ async function readNativeBalance(config: Omit<ChainBalance, 'balance' | 'error'>
   throw new Error(failures[failures.length - 1] || 'No provider responded');
 }
 
-function spendStatusChip(spend: Spend) {
-  if (spend.status === 'confirmed') return { icon: CheckCircle2, className: 'bg-emerald-500/15 text-emerald-400', label: 'Confirmed' };
-  if (spend.status === 'failed') return { icon: XCircle, className: 'bg-red-500/15 text-red-300', label: spend.error ?? 'Failed' };
-  if (spend.status === 'submitted') return { icon: Clock, className: 'bg-amber-500/15 text-amber-300', label: 'Confirming' };
-  return { icon: Clock, className: 'bg-amber-500/15 text-amber-300', label: 'Reserved' };
-}
-
 export default function DeFiSwarmPanel() {
   const [status, setStatus] = useState<SwarmStatus | null>(null);
   const [statusError, setStatusError] = useState('');
   const [aave, setAave] = useState<Snapshot | null>(null);
   const [aaveError, setAaveError] = useState('');
   const [chainBalances, setChainBalances] = useState<ChainBalance[]>(CHAINS.map(config => ({ ...config, balance: null, error: null })));
-  const [expanded, setExpanded] = useState<'wallet' | 'sweeps' | 'aave' | 'balances' | null>('wallet');
+  const [expanded, setExpanded] = useState<'wallet' | 'aave' | 'balances' | null>('wallet');
 
   const pullStatus = useCallback(async () => {
     try {
-      const next = await callWallet('status');
+      const next = await callWallet('status?history=1', { signal: AbortSignal.timeout(12_000) });
       setStatus(next);
       setStatusError('');
     } catch (cause) {
@@ -260,7 +248,6 @@ export default function DeFiSwarmPanel() {
   }, [walletAddress, expanded]);
 
   const wallet = status?.wallet ?? null;
-  const spends = status?.spends ?? [];
   const hasPosition = aave && (Number(aave.collateral) > 0 || Number(aave.debt) > 0);
   const explorer = `https://polygonscan.com/address/${walletAddress ?? DEFAULT_WALLET}`;
 
@@ -285,7 +272,7 @@ export default function DeFiSwarmPanel() {
 
       {!wallet && !statusError && (
         <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 text-sm text-amber-200">
-          No swarm wallet has been created yet. Set one up in the wallet setup panel — this monitor will then show its real balance, sweep history, and any lending positions. Nothing below is simulated.
+          No approved Polygon wallet is configured. No wallet will be created automatically.
         </div>
       )}
 
@@ -296,90 +283,15 @@ export default function DeFiSwarmPanel() {
               {expanded === 'wallet' ? <ChevronDown className="h-4 w-4 text-zinc-500" /> : <ChevronRight className="h-4 w-4 text-zinc-500" />}
               <Wallet className="h-5 w-5 text-cyan-400" />
               <div className="flex-1">
-                <h3 className="text-sm font-bold text-zinc-200">Swarm wallet</h3>
+                <h3 className="text-sm font-bold text-zinc-200">Owner Polygon wallet</h3>
                 <p className="break-all font-mono text-[11px] text-zinc-500">{wallet.address}</p>
               </div>
-              <div className="hidden text-right sm:block">
-                <p className="text-[9px] uppercase text-zinc-500">Last sweep run</p>
-                <p className="text-xs text-zinc-300">{wallet.last_run_at ? new Date(wallet.last_run_at).toLocaleTimeString() : 'Never'}</p>
-              </div>
+              <span className="text-xs text-zinc-400">Read-only</span>
             </button>
             {expanded === 'wallet' && (
-              <div className="space-y-4 border-t border-zinc-800 p-5 text-xs text-zinc-400">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">Cold storage</p>
-                    {wallet.cold_address
-                      ? <p className="mt-1 break-all font-mono text-zinc-200">{wallet.cold_address}</p>
-                      : <p className="mt-1 text-amber-300">Not set</p>}
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">Auto-withdraw</p>
-                    <p className={`mt-1 font-bold ${wallet.auto_withdraw_enabled ? 'text-emerald-400' : 'text-zinc-400'}`}>
-                      {wallet.auto_withdraw_enabled ? 'Enabled' : 'Disabled'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">Limits</p>
-                    <p className="mt-1 text-zinc-200">${wallet.max_action_usd} per action · ${wallet.daily_cap_usd} daily</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">Spent (24h)</p>
-                    <p className="mt-1 text-zinc-200">${(status?.spent24h ?? 0).toFixed(2)} of ${wallet.daily_cap_usd}</p>
-                  </div>
-                </div>
-                {wallet.last_run_result && (
-                  <p className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-zinc-300">
-                    <RefreshCw className="h-3.5 w-3.5 text-cyan-400" /> Latest sweep result: {wallet.last_run_result}
-                  </p>
-                )}
-                {wallet.cold_address_set_at && Date.now() - new Date(wallet.cold_address_set_at).getTime() < 24 * 60 * 60 * 1000 && (
-                  <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-amber-300">
-                    New cold address is inside its 24-hour safety delay; sweeps to it are held back.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60">
-            <button aria-expanded={expanded === 'sweeps'} onClick={() => setExpanded(expanded === 'sweeps' ? null : 'sweeps')} className="flex w-full items-center gap-4 p-5 text-left">
-              {expanded === 'sweeps' ? <ChevronDown className="h-4 w-4 text-zinc-500" /> : <ChevronRight className="h-4 w-4 text-zinc-500" />}
-              <ArrowUpFromLine className="h-5 w-5 text-cyan-400" />
-              <div className="flex-1">
-                <h3 className="text-sm font-bold text-zinc-200">Sweep history</h3>
-                <p className="text-[11px] text-zinc-500">Real transfers recorded by the sweep worker · latest 20</p>
-              </div>
-              <span className="rounded-full bg-zinc-800 px-2 py-1 text-[10px] font-bold text-zinc-300">{spends.length}</span>
-            </button>
-            {expanded === 'sweeps' && (
-              <div className="border-t border-zinc-800 p-5">
-                {spends.length === 0 ? (
-                  <p className="text-xs text-zinc-500">No sweeps yet. The worker sweeps automatically once the wallet holds more than the reserve and a cold address is set.</p>
-                ) : (
-                  <ul className="divide-y divide-zinc-800">
-                    {spends.map(spend => {
-                      const chip = spendStatusChip(spend);
-                      return (
-                        <li key={spend.id} className="flex flex-wrap items-center gap-3 py-3 text-xs">
-                          {spend.status === 'confirmed' ? <ArrowUpFromLine className="h-4 w-4 text-emerald-400" /> : <Clock className="h-4 w-4 text-amber-300" />}
-                          <span className="font-mono text-zinc-200">${spend.amount_usd.toFixed(2)} {spend.token}</span>
-                          <span className="text-zinc-500">{new Date(spend.created_at).toLocaleString()}</span>
-                          <span className="break-all text-zinc-500">to {spend.to_address.slice(0, 10)}…{spend.to_address.slice(-8)}</span>
-                          <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${chip.className}`}>
-                            <chip.icon className="h-3 w-3" />{chip.label}
-                          </span>
-                          {spend.tx_hash && (
-                            <a href={`https://polygonscan.com/tx/${spend.tx_hash}`} target="_blank" rel="noopener noreferrer" className="text-cyan-400 hover:text-cyan-300">
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
+              <p className="border-t border-zinc-800 p-5 text-xs text-zinc-400">
+                Only the approved owner Polygon address is monitored here. This panel never signs or moves funds.
+              </p>
             )}
           </div>
 
@@ -434,7 +346,7 @@ export default function DeFiSwarmPanel() {
           </div>
 
           <p className="text-xs text-zinc-500">
-            Everything on this panel is read from PolygonScan's records and public RPC nodes at verified recent blocks — no seeded or simulated values. The sweep worker runs every 10 minutes and never signs a transfer above the configured limits.
+            Everything on this panel is read from PolygonScan's records and public RPC nodes at verified recent blocks — no seeded or simulated values. Managed-wallet sweeps are retired. Use Revenue Sweep for eligible Base revenue.
           </p>
         </>
       )}

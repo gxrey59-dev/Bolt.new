@@ -1,5 +1,18 @@
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 Deno.serve(async(req:Request)=>{
-if(req.method!=="GET")return Response.json({error:"Read only"},{status:405});
+const headers = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, OPTIONS","Cache-Control":"no-store"};
+const reply = (data: unknown, status = 200) => Response.json(data, { status, headers });
+if (req.method === "OPTIONS") return new Response(null, { headers });
+if (req.method !== "GET") return reply({ error: "Read only" }, 405);
+try {
+const token = req.headers.get("Authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
+if (!token) return reply({ error: "Operator sign-in required" }, 401);
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const {data: {user}, error} = await db.auth.getUser(token);
+if (error || !user) return reply({ error: "Operator sign-in required" }, 401);
+const op = await db.from("app_operators").select("user_id").eq("user_id", user.id).maybeSingle();
+if (op.error || !op.data) return reply({ error: "Forbidden" }, 403);
+
 const symbols=["BTCUSDT","ETHUSDT"];
 function ema(a:number[],n:number){return a.reduce((v,x,i)=>i===0?x:v+(x-v)*2/(n+1),0)}
 const results=await Promise.all(symbols.map(async symbol=>{
@@ -19,5 +32,6 @@ const ratio=avg>0?v.at(-1)!/avg:0;
 return {symbol,price:last,ema20:fast,ema50:slow,rsi,volumeRatio:ratio,signal:last>fast&&fast>slow&&rsi>=55&&rsi<=70&&ratio>=1.2?"bullish_watch":"wait",asOf:new Date(Number(rows.at(-1)[6])).toISOString()};
 }catch{return {symbol,signal:"unavailable"}}
 }));
-return Response.json({mode:"read_only",ordersEnabled:false,results});
+return reply({mode:"read_only",ordersEnabled:false,results});
+} catch { return reply({error:"Scanner unavailable"}, 503); }
 });

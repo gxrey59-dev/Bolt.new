@@ -1,4 +1,39 @@
 import { useState } from 'react';
+import { operatorFetch } from '@/lib/operatorAuth';
+import { supabase } from '@/lib/supabase';
+import { callWallet } from '@/lib/swarmWallet';
+import { vaultCall } from '@/features/vault/api';
+
+const checkDeadline = () => AbortSignal.timeout(12_000);
+type Check = { name: string; run: () => Promise<string> };
+const phaseOneChecks: Check[] = [
+  { name: 'Scheduled market scan', run: async () => {
+    const { data, error } = await supabase.rpc('rise_scanner_heartbeat').abortSignal(checkDeadline());
+    if (error || !Number.isSafeInteger(data?.scanned) || typeof data?.halted !== 'boolean') throw new Error();
+    const age = Date.now() - Date.parse(data.checkedAt);
+    if (!Number.isFinite(age) || age < -60_000 || age > 5 * 60_000) return 'No recent scanner heartbeat';
+    return data.halted ? 'Halted' : `${data.scanned} pairs in the latest run`;
+  } },
+  { name: 'Bullish signal check', run: async () => {
+    const response = await operatorFetch('omni-bullish-scan', { signal: checkDeadline() });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (data.ordersEnabled !== false || !Array.isArray(data.results)) throw new Error();
+    const quotes = data.results.filter((row: {signal: string}) => ['wait', 'bullish_watch'].includes(row.signal));
+    return quotes.length ? `${quotes.length} of ${data.results.length} feeds responded · no orders` : 'No current candle feeds';
+  } },
+  { name: 'Approved Polygon address', run: async () => {
+    const data = await callWallet('status', { signal: checkDeadline() });
+    if (!data.wallet) return 'Not configured';
+    return data.balances ? 'Address matched · balance data loaded' : 'Address matched · balances unavailable';
+  } },
+  { name: 'Verified order revenue', run: async () => {
+    const data = await vaultCall<{verifiedOrdersCount: number; verifiedOrdersRevenueUsd: number}>('revenue-score', undefined, checkDeadline());
+    if (!Number.isSafeInteger(data?.verifiedOrdersCount) || data.verifiedOrdersCount < 0 || !Number.isFinite(data.verifiedOrdersRevenueUsd) || data.verifiedOrdersRevenueUsd < 0) throw new Error();
+    const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+    return `${usd.format(data.verifiedOrdersRevenueUsd)} · ${data.verifiedOrdersCount} verified paid orders`;
+  } },
+];
 import {
   Crown, Rocket, TrendingUp, Building2, Globe, CheckCircle2,
   Circle, ArrowRight, ChevronDown, Target,
@@ -90,6 +125,19 @@ const PHASES: Phase[] = [
 
 export default function BillionRoadmap() {
   const [expanded, setExpanded] = useState<number | null>(1);
+  const [checks, setChecks] = useState<Record<string, string>>({});
+  const [running, setRunning] = useState(false);
+  const runChecks = async () => {
+    if (running) return;
+    setRunning(true);
+    setChecks(Object.fromEntries(phaseOneChecks.map(({ name }) => [name, 'Checking…'])));
+    await Promise.all(phaseOneChecks.map(async ({ name, run }) => {
+      let result = 'Unavailable';
+      try { result = await run(); } catch { /* Do not infer zero from a failed read. */ }
+      setChecks(previous => ({ ...previous, [name]: result }));
+    }));
+    setRunning(false);
+  };
 
   return (
     <section className="space-y-5">
@@ -130,6 +178,20 @@ export default function BillionRoadmap() {
           </div>
         </div>
       </div>
+
+      <section className="space-y-3 rounded-xl border border-zinc-800 p-5">
+        <h3 className="font-semibold text-zinc-100">Phase 1 live checks</h3>
+        <p className="text-sm text-zinc-400">Read-only validation. No orders, payouts, or claims of profit from scanner signals.</p>
+        <button type="button" disabled={running} onClick={() => void runChecks()} className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-100 disabled:opacity-50">
+          {running ? 'Checking…' : 'Run live checks'}
+        </button>
+        <dl aria-live="polite" className="grid gap-2 sm:grid-cols-2">
+          {phaseOneChecks.map(({ name }) => <div key={name} className="rounded-lg bg-zinc-950 p-3">
+            <dt className="text-xs text-zinc-400">{name}</dt>
+            <dd className="text-sm text-zinc-100">{checks[name] ?? 'Not run'}</dd>
+          </div>)}
+        </dl>
+      </section>
 
       {/* Phase cards */}
       <div className="space-y-3">

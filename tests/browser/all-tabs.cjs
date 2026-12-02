@@ -34,7 +34,7 @@ async function setup(page) {
     if(u.hostname==='127.0.0.1'||u.hostname==='localhost') return route.continue();
     let body=[];
     const stamp = new Date().toISOString();
-    const protectedPath = /\/functions\/v1\/binance-feed\/(config|positions|dashboard-data|sprint-data|account|intrusions)$/.test(p);
+    const protectedPath = p.includes('/swarm-wallet') || p.endsWith('/omni-bullish-scan') || /\/functions\/v1\/binance-feed\/(config|positions|dashboard-data|sprint-data|account|intrusions)$/.test(p);
     if(protectedPath && request.method()!=='OPTIONS' && request.headers().authorization!=='Bearer '+jwt) missingAuth.push(p);
     if(p.endsWith('/rpc/is_app_operator')) body=true;
     else if(p.endsWith('/rpc/rise_scanner_heartbeat')) body={checkedAt:stamp,scanned:7,halted:false};
@@ -49,7 +49,7 @@ async function setup(page) {
       body={ok:true,symbols:[{symbol:'BTCUSDT',orders:[],trades:[]}],errors:[],fetchedAt:stamp};
     }
     else if(p.endsWith('/binance-feed/prices')) body={tickers:[{symbol:'BTCUSDT',price:100,priceChangePercent:0,volume:5,high:101,low:99}]};
-    else if(p.includes('/swarm-wallet')) body={wallet:{address:'0x'+'1'.repeat(40),chain:'polygon',max_action_usd:10,daily_cap_usd:50,auto_withdraw_enabled:false,cold_address:null},spends:[],spent24h:0};
+    else if(p.includes('/swarm-wallet')) body={wallet:{address:'0xb4d70fcfe953b9a563dd96ee59d17082db253098',chain:'polygon',read_only:true},balances:[{symbol:'POL',amount:'0'}]};
     else if(u.hostname==='gateway.tenderly.co' && request.method()==='POST') {
       const payload=request.postDataJSON();
       const {method,params}=payload;
@@ -66,6 +66,7 @@ async function setup(page) {
       }
       body={jsonrpc:'2.0',id:payload.id,result:value};
     }
+    else if(p.endsWith('/omni-bullish-scan')) body={mode:'read_only',ordersEnabled:false,results:[{symbol:'BTCUSDT',signal:'wait'},{symbol:'ETHUSDT',signal:'wait'}]};
     else if(p.endsWith('/vault-finance')) body={estimatedUsd:null,wallets:[],observedAt:stamp,verifiedOrdersCount:0,verifiedOrdersRevenueUsd:0};
     else if(p.endsWith('/binance-feed/intrusions')) body={events:[],totals:{last7Days:0,uniqueIps:0,byReason:{}}};
     await route.fulfill({contentType:'application/json',status:200,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Expose-Headers':'Content-Range','Content-Range':'*/0'},body:JSON.stringify(body)});
@@ -98,6 +99,12 @@ async function setup(page) {
             await page.getByText(/No open lending position/).waitFor();
             assert.ok(fx.blockArguments.length>=4);
             assert.ok(fx.blockArguments.every(value=>value==='0x12ab'));
+          }
+          if(label==='Roadmap') {
+            await page.getByRole('button',{name:'Run live checks'}).click();
+            await page.getByText('2 of 2 feeds responded · no orders').waitFor();
+            await page.getByText('Address matched · balance data loaded').waitFor();
+            await page.getByText('$0.00 · 0 verified paid orders').waitFor();
           }
           if(label==='Live Execution') {
             await page.getByText('Balances are ready. Loading exchange order history…',{exact:true}).waitFor();
