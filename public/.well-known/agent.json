@@ -17,11 +17,30 @@
       "authentication": "none",
       "inputMediaType": "application/json",
       "inputExample": {
-        "expected": [{ "id": "invoice-1", "amountMinor": "1250" }],
-        "actual": [{ "id": "invoice-1", "amountMinor": "1249" }]
+        "expected": [
+          {
+            "id": "invoice-1",
+            "amountMinor": "1250"
+          }
+        ],
+        "actual": [
+          {
+            "id": "invoice-1",
+            "amountMinor": "1249"
+          }
+        ]
       },
-      "limits": { "rowsPerList": 100, "bodyBytes": 32768 },
-      "outputs": ["matched", "missing", "unexpected", "different", "actualMinusExpectedMinor"],
+      "limits": {
+        "rowsPerList": 100,
+        "bodyBytes": 32768
+      },
+      "outputs": [
+        "matched",
+        "missing",
+        "unexpected",
+        "different",
+        "actualMinusExpectedMinor"
+      ],
       "price": {
         "display": "0.01 USDC",
         "amountAtomic": "10000",
@@ -38,5 +57,14 @@
     "manifest": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest",
     "reputation": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reputation"
   },
-  "reputationScope": "Verified merchant receipts only. Buyer wallets are not verified agent or customer identities."
+  "reputationScope": "Verified merchant receipts only. Buyer wallets are not verified agent or customer identities.",
+  "paymentPolicy": {
+    "appliesTo": "Public reconciliation API only",
+    "mode": "direct Base USDC transfer; no escrow",
+    "verification": "Inputs and report are computed before settlement is attempted. The report is returned after a matching transfer is verified.",
+    "pending": "Reuse the exact request body and signed authorization. Do not sign a new payment for the same job.",
+    "refunds": "No automated on-chain refunds. If a transfer was verified but delivery failed, seek recovery using the original request. If recovery fails, the operator reviews a manual refund to the original payer.",
+    "disputes": "Manual review target is 48 hours once received. There is not yet a public dispute intake endpoint.",
+    "buyerSpending": "This API does not sign for or cap buyer wallets."
+  }
 }
