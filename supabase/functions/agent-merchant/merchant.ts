@@ -27,8 +27,9 @@ const identifier = /^[A-Za-z0-9_.:-]{1,80}$/;
 const cents = /^-?(?:0|[1-9][0-9]{0,14})$/;
 function rows(data: unknown): Row[] {
   if (!Array.isArray(data) || data.length > 100) throw Error('Each list must contain at most 100 rows.');
-  const ids = new Set();
-  return data.map(row => {
+  const ids = new Set<string>();
+  return data.map((entry: unknown): Row => {
+    const row = entry && typeof entry === 'object' ? entry as Record<string, unknown> : null;
     if (!row || typeof row.id !== 'string' || !identifier.test(row.id) ||
         typeof row.amountMinor !== 'string' || !cents.test(row.amountMinor) || ids.has(row.id)) {
       throw Error('Each list needs unique entry IDs and integer-string amountMinor values.');

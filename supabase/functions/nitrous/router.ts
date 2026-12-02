@@ -32,7 +32,7 @@ export function solve(j: Job, random = Math.random) {
   if (exact) {
     const x = initial.slice();
     for (let mask = 1; mask < 2 ** free.length; mask++) {
-      free.forEach((i, k) => x[i] = (mask >> k) & 1);
+      free.forEach((i, k) => x[i] = ((mask >> k) & 1) === 0 ? 0 : 1);
       const next = energy(x, j.terms);
       if (next < best) { bits = x.slice(); best = next; }
       evaluations++;
