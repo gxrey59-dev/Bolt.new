@@ -1,0 +1,25 @@
+name: RISE opportunity soldiers
+on:
+  schedule:
+    - cron: '17 9 * * *'
+      timezone: 'America/Los_Angeles'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rise-soldiers.yml', 'scripts/rise-soldiers*.mjs']
+permissions:
+  contents: read
+concurrency:
+  group: rise-opportunity-soldiers
+  cancel-in-progress: false
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test scripts/rise-soldiers.test.mjs
+      - name: Run 100 logical scouting workers
+        run: node scripts/rise-soldiers.mjs
