@@ -6,7 +6,7 @@ type Invoice = { id: string; recipient: string; amount: string };
 const field = 'mt-1 block w-full rounded bg-zinc-950 px-3 py-2 text-zinc-100 ring-1 ring-zinc-800';
 const button = 'rounded bg-pink-300 px-3 py-2 font-semibold text-zinc-950 disabled:opacity-50';
 
-export function CheckoutReceipts() {
+export function CheckoutReceipts({ onSettlement }: { onSettlement: () => void }) {
   const [payer, setPayer] = useState('');
   const [price, setPrice] = useState('');
   const [title, setTitle] = useState('');
@@ -44,6 +44,7 @@ export function CheckoutReceipts() {
         run(async () => {
           const result = await vaultCall<{ message: string }>('settle', { id, txHash: hash });
           setStatus(result.message);
+          onSettlement();
         });
       }}>
         <label className="block text-xs">Invoice ID<input className={field} maxLength={36} value={id} onChange={e => setId(e.target.value)} required /></label>

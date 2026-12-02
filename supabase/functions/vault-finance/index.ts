@@ -60,6 +60,8 @@ Deno.serve(async (req: Request) => {
       if (rpc.error) throw new Error('Persistent ledger unavailable');
       return rpc.data as T;
     }
+    const summary = () => run<{ verifiedOrdersCount: number; verifiedOrdersRevenueUsd: number }>('summary');
+    if (input.action === 'revenue-score') return reply(await summary());
     const configured = await db.rpc('rise_vault_wallet_settings');
     if (configured.error) return reply({ message: 'Vault wallet settings are unavailable.' }, 503);
     const settings = (configured.data ?? {}) as WalletSettings;
@@ -73,7 +75,6 @@ Deno.serve(async (req: Request) => {
       { id: 'solana-squads', address: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(solana) ? solana : '' },
       { id: 'evm-secondary', address: validRecipient(secondary) ? secondary : '' },
     ].filter(vault => vault.address !== '');
-    const summary = () => run<{ verifiedOrdersCount: number; verifiedOrdersRevenueUsd: number }>('summary');
     if (input.action === 'wallet-stats') {
       if (!vaults.length) return reply({ message: 'Treasury watch addresses are not configured.' }, 503);
       const [walletData, receipts] = await Promise.all([wallets(vaults), summary().catch(() => null)]);

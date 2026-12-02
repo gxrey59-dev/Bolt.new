@@ -22,8 +22,7 @@ export type TerminalModeId = 'vault-game' | 'swarm' | 'crypto-earn';
 
 export interface ArenaSessionBase {
   turn: TurnOwner;
-  tablePot: number;
-  multiplier: number;
+
   lastRawRoll: number;
   lastBiasedRoll: number;
   history: MoveRecord[];
@@ -104,8 +103,7 @@ function createFreshGridSession(seed: number): { session: VaultGridSession; next
       heights: createInitialChompBoard(),
       lastMove: null,
       turn: 'PLAYER',
-      tablePot: 0,
-      multiplier: roll.multiplier,
+
       lastRawRoll: roll.rawUnit,
       lastBiasedRoll: roll.biasedUnit,
       history: [],
@@ -123,8 +121,7 @@ function createFreshNimSession(seed: number): { session: BullionStacksSession; n
     session: {
       piles: vault.piles,
       turn: 'PLAYER',
-      tablePot: 0,
-      multiplier: roll.multiplier,
+
       lastRawRoll: roll.rawUnit,
       lastBiasedRoll: roll.biasedUnit,
       history: [],
@@ -142,8 +139,7 @@ function createFreshLockSession(seed: number): { session: VaultLockSession; next
       board: createInitialLockBoard(),
       winningLine: null,
       turn: 'PLAYER',
-      tablePot: 0,
-      multiplier: roll.multiplier,
+
       lastRawRoll: roll.rawUnit,
       lastBiasedRoll: roll.biasedUnit,
       history: [],
@@ -170,7 +166,7 @@ function buildDefaultState(): PersistedVaultState {
         migratedStats = enforceMonotonicStats(
           {
             ...INITIAL_VAULT_STATS,
-            bankroll: Number(src.bankroll) || INITIAL_VAULT_STATS.bankroll,
+
             playerWins: Number(src.playerWins) || 0,
             playerCashouts: Number(src.playerCashouts) || 0,
             playerLosses: 0,
@@ -210,13 +206,13 @@ function buildDefaultState(): PersistedVaultState {
 }
 
 /**
- * Monotonic anti-reset guard: ensures player progress, bankroll, wins, cycles, and winning streak
+ * Monotonic anti-reset guard: ensures player progress, wins, cycles, and winning streak
  * can NEVER regress or be wiped across snapshots, merges, or restarts.
  */
 function enforceMonotonicStats(candidate: VaultStats, floor: VaultStats): VaultStats {
   const nextStreak = Math.max(candidate.currentStreak, floor.currentStreak);
   return {
-    bankroll: Math.max(INITIAL_VAULT_STATS.bankroll, candidate.bankroll, floor.bankroll),
+
     playerWins: Math.max(candidate.playerWins, floor.playerWins),
     playerCashouts: Math.max(candidate.playerCashouts, floor.playerCashouts),
     playerLosses: 0,
@@ -355,7 +351,6 @@ class ResilientVaultStore {
 
       const idbHasMoreProgress =
         idbSnapshot.saveSequence > this.state.saveSequence ||
-        idbSnapshot.stats.bankroll > this.state.stats.bankroll ||
         idbSnapshot.stats.currentStreak > this.state.stats.currentStreak;
 
       if (idbHasMoreProgress) {

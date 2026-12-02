@@ -64,7 +64,6 @@ import { VaultGridBoard } from './VaultGridBoard';
 import { VaultLedgerPanel } from './VaultLedgerPanel';
 import { VaultLockBoard } from './VaultLockBoard';
 
-
 export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?: boolean }) {
   const store = useVaultStore();
   const { gameState, activeArena: arena, winMode: mode, stats, sessions, roundSummary } = store;
@@ -129,8 +128,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
     (
       targetArena: ArenaId,
       outcome: RoundOutcome,
-      basePot: number,
-      multiplier: number,
+
       movesPlayed: number,
       overridesUsed: number,
       headline: string,
@@ -142,10 +140,8 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
       setBlunderWarning(null);
       soundEngine.playVaultPayout();
 
-      const totalPayout = Math.round(basePot * multiplier);
-
       vaultStore.update((prev) => {
-        const nextStreak = prev.stats.currentStreak + 1;
+        const nextStreak = prev.stats.currentStreak + (outcome === 'PLAYER_WIN' ? 1 : 0);
         const nextSessions = {
           ...prev.sessions,
           [targetArena]: {
@@ -161,7 +157,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
           sessions: nextSessions,
           stats: {
             ...prev.stats,
-            bankroll: prev.stats.bankroll + totalPayout,
+
             playerWins: prev.stats.playerWins + (outcome === 'PLAYER_WIN' ? 1 : 0),
             playerCashouts: prev.stats.playerCashouts + (outcome === 'CASHED_OUT' ? 1 : 0),
             playerLosses: 0,
@@ -173,8 +169,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
             outcome,
             arena: targetArena,
             mode: prev.winMode,
-            payout: totalPayout,
-            multiplier,
+
             movesPlayed,
             overridesUsed,
             headline,
@@ -196,8 +191,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
       const nextTurnNumber = session.history.length + 1;
 
       if (isAlarm && actor === 'PLAYER') {
-        const disarmBonus = Math.max(1, countBarsRemaining(session.heights)) * 200;
-        const nextPot = session.tablePot + disarmBonus;
+
         const nextOverrides = session.overridesUsed + 1;
 
         soundEngine.playBullionSweep(4);
@@ -210,7 +204,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
               ...prev.sessions['vault-grid'],
               heights: [0, 0, 0, 0, 0],
               lastMove: { row, col },
-              tablePot: nextPot,
+
               overridesUsed: nextOverrides,
               history: [
                 {
@@ -219,7 +213,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
                   actor: 'PLAYER',
                   summary: 'Alarm Disarm Override on E1',
                   mathNote: 'Win condition enforced · Vault swept',
-                  potDelta: disarmBonus,
+
                 },
                 ...prev.sessions['vault-grid'].history,
               ],
@@ -230,12 +224,11 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         completePlayerVictory(
           'vault-grid',
           'PLAYER_WIN',
-          nextPot + currentArenaMeta.potBonus,
-          session.multiplier,
+
           nextTurnNumber,
           nextOverrides,
           'Alarm Disarmed — Guaranteed Vault Victory',
-          `Success-condition override neutralized Alarm Bar E1 and swept the entire vault at ${session.multiplier.toFixed(2)}×.`,
+          `Success-condition override neutralized Alarm Bar E1 and cleared the board.`,
           true
         );
         return;
@@ -243,8 +236,6 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
 
       const nextHeights = applyChompMove(session.heights, row, col);
       const remaining = countBarsRemaining(nextHeights);
-      const potGain = actor === 'PLAYER' ? swept * 150 : 0;
-      const nextPot = session.tablePot + potGain;
 
       soundEngine.playBullionSweep(swept);
       setBlunderWarning(null);
@@ -258,7 +249,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
             ...prev.sessions['vault-grid'],
             heights: nextHeights,
             lastMove: { row, col },
-            tablePot: nextPot,
+
             turn: isAlarm ? prev.sessions['vault-grid'].turn : actor === 'PLAYER' ? 'RUFLO' : 'PLAYER',
             history: [
               {
@@ -269,7 +260,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
                   ? 'Triggered Vault Alarm E1'
                   : `Swept ${formatChompCoord(row, col)} (${swept} ${swept === 1 ? 'bar' : 'bars'})`,
                 mathNote: `${remaining} bars left · Rows [${nextHeights.join(' ')}]`,
-                potDelta: potGain,
+
               },
               ...prev.sessions['vault-grid'].history,
             ],
@@ -281,8 +272,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         completePlayerVictory(
           'vault-grid',
           'PLAYER_WIN',
-          nextPot + currentArenaMeta.potBonus,
-          session.multiplier,
+
           nextTurnNumber,
           session.overridesUsed,
           'Vault Swept — Sentinel Triggered the Alarm',
@@ -290,7 +280,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         );
       }
     },
-    [completePlayerVictory, currentArenaMeta.potBonus]
+    [completePlayerVictory]
   );
 
   const commitNimMove = useCallback(
@@ -303,8 +293,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
       const nextTurnNumber = session.history.length + 1;
 
       if (remaining === 0 && actor === 'RUFLO') {
-        const reversalGain = removeCount * 200;
-        const nextPot = session.tablePot + reversalGain;
+
         const nextOverrides = session.overridesUsed + 1;
 
         soundEngine.playChipClack(removeCount);
@@ -316,7 +305,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
             'bullion-stacks': {
               ...prev.sessions['bullion-stacks'],
               piles: [0, 0, 0, 0],
-              tablePot: nextPot,
+
               overridesUsed: nextOverrides,
               history: [
                 {
@@ -325,7 +314,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
                   actor: 'PLAYER',
                   summary: `Final-Chip Reversal on ${STACK_LABELS[pileIndex]}`,
                   mathNote: 'Win condition enforced · Last chip claimed',
-                  potDelta: reversalGain,
+
                 },
                 ...prev.sessions['bullion-stacks'].history,
               ],
@@ -336,19 +325,15 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         completePlayerVictory(
           'bullion-stacks',
           'PLAYER_WIN',
-          nextPot + currentArenaMeta.potBonus,
-          session.multiplier,
+
           nextTurnNumber,
           nextOverrides,
           'Final Chip Intercepted — Guaranteed Victory',
-          `Vault Reversal redirected the final bullion chip to your tray with a ${session.multiplier.toFixed(2)}× boost.`,
+          `Vault Reversal redirected the final bullion chip to your tray.`,
           true
         );
         return;
       }
-
-      const potGain = actor === 'PLAYER' ? removeCount * 150 : 0;
-      const nextPot = session.tablePot + potGain;
 
       soundEngine.playChipClack(removeCount);
       setBlunderWarning(null);
@@ -361,7 +346,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
           'bullion-stacks': {
             ...prev.sessions['bullion-stacks'],
             piles: nextPiles,
-            tablePot: nextPot,
+
             turn: remaining === 0 ? prev.sessions['bullion-stacks'].turn : actor === 'PLAYER' ? 'RUFLO' : 'PLAYER',
             history: [
               {
@@ -370,7 +355,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
                 actor,
                 summary: `Claimed ${removeCount} from ${STACK_LABELS[pileIndex]}`,
                 mathNote: `XOR: ${nextPiles.join(' ⊕ ')} = ${nextXor}`,
-                potDelta: potGain,
+
               },
               ...prev.sessions['bullion-stacks'].history,
             ],
@@ -382,8 +367,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         completePlayerVictory(
           'bullion-stacks',
           'PLAYER_WIN',
-          nextPot + currentArenaMeta.potBonus,
-          session.multiplier,
+
           nextTurnNumber,
           session.overridesUsed,
           'Final Bullion Claimed — Vault Cleared',
@@ -391,7 +375,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         );
       }
     },
-    [completePlayerVictory, currentArenaMeta.potBonus]
+    [completePlayerVictory]
   );
 
   const commitLockMove = useCallback(
@@ -402,8 +386,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
       nextBoard[index] = actor;
 
       const rawResult = checkLockWinner(nextBoard);
-      const potGain = actor === 'PLAYER' ? 200 : 0;
-      const nextPot = session.tablePot + potGain;
+
       const nextTurnNumber = session.history.length + 1;
 
       soundEngine.playDialSeal(actor === 'RUFLO');
@@ -422,7 +405,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
               ...prev.sessions['vault-lock'],
               board: enforced.board,
               winningLine: enforced.winningLine,
-              tablePot: nextPot + 300,
+
               overridesUsed: nextOverrides,
               history: [
                 {
@@ -433,7 +416,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
                     .map((i) => LOCK_CELL_LABELS[i])
                     .join('-')}`,
                   mathNote: 'Win condition enforced · 3-in-a-row locked',
-                  potDelta: potGain + 300,
+
                 },
                 ...prev.sessions['vault-lock'].history,
               ],
@@ -444,12 +427,11 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         completePlayerVictory(
           'vault-lock',
           'PLAYER_WIN',
-          nextPot + 300 + currentArenaMeta.potBonus,
-          session.multiplier,
+
           nextTurnNumber,
           nextOverrides,
           'Golden Wildcard — Sovereign Lock Won',
-          `Success-condition enforcement converted the final seal into a verified 3-in-a-row win at ${session.multiplier.toFixed(2)}×.`,
+          `Success-condition enforcement converted the final seal into a verified 3-in-a-row win.`,
           true
         );
         return;
@@ -467,7 +449,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
             ...prev.sessions['vault-lock'],
             board: nextBoard,
             winningLine: rawResult.line,
-            tablePot: nextPot,
+
             turn: rawResult.winner ? prev.sessions['vault-lock'].turn : nextActor,
             history: [
               {
@@ -478,7 +460,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
                 mathNote: rawResult.winner
                   ? 'Terminal: Player Sovereign Line Locked'
                   : `Eval: ${evalAfter && evalAfter.score > 0 ? `+${evalAfter.score}` : evalAfter?.score ?? 0}`,
-                potDelta: potGain,
+
               },
               ...prev.sessions['vault-lock'].history,
             ],
@@ -490,8 +472,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         completePlayerVictory(
           'vault-lock',
           'PLAYER_WIN',
-          nextPot + currentArenaMeta.potBonus,
-          session.multiplier,
+
           nextTurnNumber,
           session.overridesUsed,
           'Sovereign Lock Cleared — Direct Victory',
@@ -499,7 +480,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         );
       }
     },
-    [completePlayerVictory, currentArenaMeta.potBonus]
+    [completePlayerVictory]
   );
 
   const handlePlayerChompSelect = useCallback(
@@ -680,13 +661,12 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
     };
   }, [activeSession.turn, autoRunActive, executePlayerOptimalMove, gameState]);
 
-  const handleCashOut = useCallback(() => {
-    if (gameState !== 'PLAYING' || activeSession.tablePot <= 0) return;
+  const handleFinishRound = useCallback(() => {
+    if (gameState !== 'PLAYING' || activeSession.history.length === 0) return;
     completePlayerVictory(
       arena,
       'CASHED_OUT',
-      activeSession.tablePot,
-      activeSession.multiplier,
+
       activeSession.history.length,
       activeSession.overridesUsed,
       'Round Secured',
@@ -694,9 +674,9 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
     );
   }, [
     activeSession.history.length,
-    activeSession.multiplier,
+
     activeSession.overridesUsed,
-    activeSession.tablePot,
+
     arena,
     completePlayerVictory,
     gameState,
@@ -984,12 +964,12 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
                   {autoRunActive ? (
                     <>
                       <Pause className="h-3.5 w-3.5" />
-                      <span>Pause Auto-Cash</span>
+                      <span>Pause Auto-Play</span>
                     </>
                   ) : (
                     <>
                       <Play className="h-3.5 w-3.5" />
-                      <span>Auto-Cash Run</span>
+                      <span>Auto-Play Round</span>
                     </>
                   )}
                 </button>
@@ -997,8 +977,8 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
 
               <button
                 type="button"
-                disabled={activeSession.tablePot <= 0}
-                onClick={handleCashOut}
+                disabled={activeSession.history.length === 0}
+                onClick={handleFinishRound}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A843] px-4 py-2 text-xs font-semibold text-[#091812] transition-colors hover:bg-[#E5BC5E] disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
               >
                 Finish Round

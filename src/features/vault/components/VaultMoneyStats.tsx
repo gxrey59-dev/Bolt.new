@@ -10,8 +10,6 @@ interface Wallet {
 }
 interface MoneyStats {
   observedAt: string;
-  verifiedOrdersRevenueUsd: number | null;
-  verifiedOrdersCount: number | null;
   estimatedUsd: number | null;
   wallets: Wallet[];
 }
@@ -54,19 +52,12 @@ export function VaultMoneyStats() {
         <p className="mt-1 text-xs text-[#9AB0A4]">Read-only. Playing does not earn or move money.</p>
       </div>
       {!stats ? <p role="status" className="text-xs text-[#9AB0A4]">
-        {unavailable ? 'Money stats unavailable. Retrying automatically.' : 'Checking the ledger and wallets…'}
+        {unavailable ? 'Money stats unavailable. Retrying automatically.' : 'Checking the wallets…'}
       </p> : <>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-          <div>
-            <div className="text-xs text-[#9AB0A4]">Settled checkout receipts</div>
-            <div className="font-mono text-xl text-[#34D399]">{dollars(stats.verifiedOrdersRevenueUsd)}</div>
-            <div className="text-xs text-[#9AB0A4]">{stats.verifiedOrdersCount === null ? 'Ledger unavailable' : stats.verifiedOrdersCount + ' paid orders · gross'}</div>
-          </div>
-          <div>
-            <div className="text-xs text-[#9AB0A4]">Tracked wallet value</div>
-            <div className="font-mono text-xl text-[#E5C17B]">{dollars(stats.estimatedUsd)}</div>
-            <div className="text-xs text-[#9AB0A4]">Estimate · not revenue</div>
-          </div>
+        <div>
+          <div className="text-xs text-[#9AB0A4]">Tracked wallet value</div>
+          <div className="font-mono text-xl text-[#E5C17B]">{dollars(stats.estimatedUsd)}</div>
+          <div className="text-xs text-[#9AB0A4]">Estimate · not revenue</div>
         </div>
         <div className="space-y-2">
           {stats.wallets.map(wallet => (
