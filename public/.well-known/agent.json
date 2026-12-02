@@ -49,6 +49,205 @@
         "network": "eip155:8453",
         "scheme": "exact",
         "settlement": "direct transfer verified on Base; not escrow"
+      },
+      "contract": {
+        "version": "rise-reconcile-contract/v1",
+        "rail": {
+          "protocol": "x402",
+          "version": 2,
+          "network": "eip155:8453",
+          "assetContract": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "assetDecimals": 6,
+          "amountAtomic": "10000",
+          "unit": "reconciliation-report",
+          "payTo": "0xb4d70fcFE953b9a563DD96Ee59D17082Db253098",
+          "authorization": "eip3009-transfer-with-authorization",
+          "challengeHeader": "PAYMENT-REQUIRED",
+          "authorizationHeader": "PAYMENT-SIGNATURE",
+          "receiptHeader": "PAYMENT-RESPONSE",
+          "headerEncoding": "base64-json",
+          "advertisedAuthorizationTimeoutSeconds": 300
+        },
+        "settlement": {
+          "mode": "direct_after_report_validation",
+          "escrow": {
+            "supported": false,
+            "mode": "none"
+          },
+          "refund": {
+            "automatic": false,
+            "verifierFail": "do_not_submit_transfer",
+            "afterTransfer": "manual_review_only"
+          }
+        },
+        "verification": {
+          "inputSchema": {
+            "type": "object",
+            "required": [
+              "expected",
+              "actual"
+            ],
+            "properties": {
+              "expected": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "amountMinor"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,80}$"
+                    },
+                    "amountMinor": {
+                      "type": "string",
+                      "pattern": "^-?(?:0|[1-9][0-9]{0,14})$"
+                    }
+                  }
+                }
+              },
+              "actual": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "amountMinor"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,80}$"
+                    },
+                    "amountMinor": {
+                      "type": "string",
+                      "pattern": "^-?(?:0|[1-9][0-9]{0,14})$"
+                    }
+                  }
+                }
+              }
+            },
+            "anyOf": [
+              {
+                "properties": {
+                  "expected": {
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "actual": {
+                    "minItems": 1
+                  }
+                }
+              }
+            ]
+          },
+          "inputSemantics": {
+            "idsUniqueWithinEachList": true,
+            "sameCurrencyAndMinorUnitRequiredOfCaller": true,
+            "sameCurrencyAndMinorUnitServerVerified": false
+          },
+          "pass": {
+            "operator": "all",
+            "predicates": [
+              "input_json_and_required_fields_valid",
+              "ids_unique_within_each_list",
+              "at_least_one_row_total",
+              "full_report_computed",
+              "payment_authorization_valid",
+              "authorized_exact_transfer_confirmed_in_base_receipt",
+              "merchant_receipt_recorded"
+            ],
+            "reportDiscrepanciesAreValid": true
+          },
+          "chainEvidence": {
+            "receiptStatus": "0x1",
+            "events": [
+              "AuthorizationUsed: same payer and nonce",
+              "Transfer: same payer, payTo, native USDC, and amountAtomic"
+            ],
+            "irreversibleFinalityGuaranteed": false
+          }
+        },
+        "limits": {
+          "rowsPerList": 100,
+          "bodyBytes": 32768,
+          "paymentSignatureHeaderCharacters": 7168,
+          "priceCeilingAtomicPerSuccessfulAuthorization": "10000",
+          "merchantEnforcedRequestsPerCallerPerMinute": null,
+          "merchantEnforcedRollingSpendCapAtomicPerCaller": null
+        },
+        "idempotency": {
+          "key": [
+            "payer_address",
+            "eip3009_nonce"
+          ],
+          "conflictStatus": 409,
+          "clientIdempotencyHeader": null,
+          "retryRequiresSameBodyAndSignature": true,
+          "replayReturnsOriginalReceipt": true
+        },
+        "outcomes": {
+          "200": {
+            "code": "report_delivered",
+            "paymentState": "matching_transfer_verified",
+            "action": "read_report_and_payment_response"
+          },
+          "202": {
+            "code": "payment_pending",
+            "paymentState": "unknown",
+            "action": "retry_same_body_and_signature",
+            "retryAfterSeconds": 3
+          },
+          "400": {
+            "code": "invalid_report_input",
+            "paymentState": "no_new_settlement_submitted",
+            "action": "fix_input"
+          },
+          "402": {
+            "code": "authorization_required_or_rejected",
+            "paymentState": "no_new_settlement_submitted",
+            "action": "read_payment_required",
+            "doNotReplaceAnAlreadyPendingAuthorization": true
+          },
+          "409": {
+            "code": "authorization_bound_to_different_request",
+            "paymentState": "existing_authorization_unchanged",
+            "action": "retry_original_body_and_signature"
+          },
+          "415": {
+            "code": "unsupported_media_type",
+            "paymentState": "no_new_settlement_submitted",
+            "action": "use_application_json"
+          },
+          "503": {
+            "code": "payment_service_unavailable",
+            "paymentState": "unknown",
+            "action": "retry_same_body_and_signature",
+            "retryAfterSeconds": 5
+          },
+          "networkTimeout": {
+            "paymentState": "unknown",
+            "action": "retry_same_body_and_signature",
+            "replacementAuthorizationSafe": false
+          },
+          "partialResult": {
+            "supported": false,
+            "action": "do_not_treat_partial_output_as_success"
+          }
+        },
+        "reputation": {
+          "url": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reputation",
+          "method": "GET",
+          "scope": "aggregate_verified_merchant_receipts",
+          "includesInternalReceipts": true
+        }
       }
     }
   ],
