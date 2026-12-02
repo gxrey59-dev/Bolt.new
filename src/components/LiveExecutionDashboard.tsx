@@ -60,6 +60,7 @@ export default function LiveExecutionDashboard() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [clock, setClock] = useState(Date.now());
   const busy = useRef(false);
 
@@ -74,6 +75,15 @@ export default function LiveExecutionDashboard() {
         throw new Error('Exchange overview was incomplete. Refresh or check the deployed account service.');
       }
       const warnings = [...(overview.warnings ?? [])];
+      setSnapshot({ overview, histories: [], factions: new Map(), warnings: [...warnings] });
+      setError('');
+      setClock(Date.now());
+      setHistoryLoading(overview.symbols.length > 0);
+      setLoading(false);
+      const factionsResult = fetchFactionByOrderId().then(
+        value => ({ value, error: '' }),
+        cause => ({ value: new Map<string,string>(), error: cause instanceof Error ? cause.message : 'Faction labels unavailable.' }),
+      );
       const histories: SymbolHistory[] = [];
       const batches: string[][] = [];
       for (let index = 0; index < overview.symbols.length; index += 5) batches.push(overview.symbols.slice(index, index + 5));
@@ -99,15 +109,16 @@ export default function LiveExecutionDashboard() {
         const history = histories.find(item => item.symbol === order.symbol);
         if (history && !history.orders.some(item => item.orderId === order.orderId)) history.orders.push(order);
       }
-      let factions = new Map<string, string>();
-      try { factions = await fetchFactionByOrderId(); } catch (cause) { warnings.push(cause instanceof Error ? cause.message : 'Faction labels unavailable.'); }
-      setSnapshot({ overview, histories, factions, warnings });
+      const factions = await factionsResult;
+      if (factions.error) warnings.push(factions.error);
+      setSnapshot({ overview, histories, factions: factions.value, warnings });
       setError('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Exchange data is unavailable.');
     } finally {
       busy.current = false;
       setLoading(false);
+      setHistoryLoading(false);
       setClock(Date.now());
     }
   }, []);
@@ -121,11 +132,11 @@ export default function LiveExecutionDashboard() {
   const stale = !!error || isSnapshotStale(overview?.fetchedAt ?? null, clock, 120_000);
   const usdt = overview?.balances.find(balance => balance.asset === 'USDT');
   const holdings = overview?.balances.filter(balance => balance.asset !== 'USDT') ?? [];
-  const historyIncomplete = !!snapshot && (snapshot.histories.length < snapshot.overview.symbols.length || snapshot.overview.omittedSymbols.length > 0);
+  const historyIncomplete = !historyLoading && !!snapshot && (snapshot.histories.length < snapshot.overview.symbols.length || snapshot.overview.omittedSymbols.length > 0);
   const pnlAvailable = !!snapshot && snapshot.histories.length > 0 && (summary.incompleteSells === 0 || summary.matchedSells > 0);
 
   function exportCsv() {
-    if (!snapshot || stale) return;
+    if (!snapshot || stale || historyLoading) return;
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     downloadCsv(`live-execution-${stamp}.csv`, buildExecutionCsv(overview!.balances, orders, snapshot.histories, new Date().toISOString()));
   }
@@ -139,10 +150,10 @@ export default function LiveExecutionDashboard() {
           {overview ? `${stale ? 'Last known snapshot' : 'Exchange snapshot'} · ${time(overview.fetchedAt)}` : loading ? 'Connecting to exchange…' : 'Exchange unavailable'}
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
-          <button onClick={() => void refresh()} disabled={loading} className="flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-200 disabled:opacity-50">
+          <button onClick={() => void refresh()} disabled={loading || historyLoading} className="flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-200 disabled:opacity-50">
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />{loading ? 'Refreshing…' : 'Refresh'}
           </button>
-          <button onClick={exportCsv} disabled={loading || stale || orders.length === 0} className="flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-200 disabled:opacity-40"><Download className="h-3.5 w-3.5" />Export CSV</button>
+          <button onClick={exportCsv} disabled={loading || historyLoading || stale || orders.length === 0} className="flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-200 disabled:opacity-40"><Download className="h-3.5 w-3.5" />Export CSV</button>
         </div>
       </div>
       {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">{error}{snapshot ? ' Values below are from the last successful refresh.' : ' Balances and positions have not been verified.'}</div>}
@@ -153,7 +164,8 @@ export default function LiveExecutionDashboard() {
         <Metric label="Filled orders in loaded history" value={snapshot && (snapshot.histories.length > 0 || overview?.symbols.length === 0) ? String(summary.filledOrders) : '—'} />
         <Metric label="Open orders on exchange" value={overview?.openOrders ? String(overview.openOrders.length) : '—'} />
       </div>
-      {snapshot && <p className="text-xs text-zinc-500">Loaded {snapshot.histories.length} of {overview!.symbols.length} requested USDT pairs. History contains up to 50 recent orders and 1,000 fills per pair; it is not lifetime P&amp;L. {summary.incompleteSells > 0 ? `${summary.incompleteSells} sell orders lack complete cost or fee data and are excluded from P&L.` : ''} {historyIncomplete ? 'Pair coverage is incomplete.' : ''}</p>}
+      {historyLoading && <p role="status" className="text-xs text-cyan-300">Balances are ready. Loading exchange order history…</p>}
+      {snapshot && !historyLoading && <p className="text-xs text-zinc-500">Loaded {snapshot.histories.length} of {overview!.symbols.length} requested USDT pairs. History contains up to 50 recent orders and 1,000 fills per pair; it is not lifetime P&amp;L. {summary.incompleteSells > 0 ? `${summary.incompleteSells} sell orders lack complete cost or fee data and are excluded from P&L.` : ''} {historyIncomplete ? 'Pair coverage is incomplete.' : ''}</p>}
       {!!snapshot?.warnings.length && <details className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-xs text-amber-300"><summary className="cursor-pointer font-semibold">{snapshot.warnings.length} data coverage notice{snapshot.warnings.length === 1 ? '' : 's'}</summary><ul className="mt-3 list-disc space-y-1 pl-5">{snapshot.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></details>}
       <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-200"><Wallet className="h-4 w-4 text-cyan-400" />Exchange holdings</h3>
@@ -166,7 +178,7 @@ export default function LiveExecutionDashboard() {
         <div className="mt-3 space-y-2">{overview.reconciliationCandidates.map(candidate => <div key={candidate.id} className="flex flex-wrap justify-between gap-2 border-t border-amber-500/15 pt-2 text-xs text-zinc-300"><span>{candidate.symbol} · buy #{candidate.buyOrderId}</span><span>Recorded {candidate.quantity} · exchange {candidate.exchangeBalance ?? 'unverified'}</span></div>)}</div>
       </div>}
       <PairAllowlistPanel />
-      <ExecutionOrdersTable orders={orders} loading={loading} available={!!snapshot} partial={historyIncomplete} />
+      <ExecutionOrdersTable orders={orders} loading={loading || historyLoading} available={!!snapshot} partial={historyIncomplete} />
     </section>
   );
 }

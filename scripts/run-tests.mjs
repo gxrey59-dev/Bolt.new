@@ -10,6 +10,6 @@ function discover(directory) {
 }
 const files = ['src', 'supabase/functions', 'tests'].flatMap(discover).sort();
 if (!files.length) throw new Error('No tests discovered');
-const result = spawnSync(process.execPath, ['--experimental-strip-types', '--test', ...files], { stdio: 'inherit' });
+const result = spawnSync(process.execPath, ['--experimental-strip-types', '--test', '--test-concurrency=3', ...files], { stdio: 'inherit' });
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);

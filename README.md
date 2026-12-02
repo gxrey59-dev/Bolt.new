@@ -23,15 +23,19 @@ npm run check
 
 This runs frontend TypeScript, ESLint, unit and PostgreSQL transaction tests, and the production build. The test runner requires Node 24 and makes no live exchange or Stripe calls.
 
-With Playwright and Chromium installed, start the dev server, then run the mocked browser checks:
+With Playwright and Chromium installed, build and serve the app with a test-only public key, then run the mocked all-tab browser check:
 
 ```bash
-APP_URL=http://127.0.0.1:5173 node scripts/browser-smoke.cjs
-APP_URL=http://127.0.0.1:5173 node tests/browser/execution.cjs
-APP_URL=http://127.0.0.1:5173 node tests/browser/live-trading.cjs
+VITE_SUPABASE_ANON_KEY=fixture-key npm run build
+npm run preview -- --host 127.0.0.1 --port 5174
+APP_URL=http://127.0.0.1:5174 CHROMIUM_PATH=/path/to/chromium node tests/browser/all-tabs.cjs
 ```
 
-Set `CHROMIUM_PATH` if Chromium is installed elsewhere. Every external browser request is mocked. These checks cover layout, navigation, operator gating, missing quotes, failed closes, stale exchange data, and incomplete P&L; they do not establish live account balances or payment acceptance.
+The all-tab check replaces all external traffic with fixtures. It checks
+desktop/mobile navigation, operator authorization headers, early balance
+rendering while order history is delayed, and Polygon block arguments. It
+does not place orders or establish real account balances or payment acceptance.
+
 
 ## Production
 

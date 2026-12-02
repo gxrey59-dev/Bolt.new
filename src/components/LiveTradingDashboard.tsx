@@ -88,37 +88,38 @@ export default function LiveTradingDashboard() {
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null);
   const [factionFilter, setFactionFilter] = useState<string>('all');
   const fetchData = useCallback(async () => {
-    const [pos, hist, cfg, pr] = await Promise.allSettled([
-      fetchOpenPositions(),
-      (async () => {
-        if (!hasDatabaseAccess) throw new Error('Sign-in configuration is required to read trade history.');
-        const result = await supabase.from('paper_trades').select('*').eq('is_live', true).eq('status', 'closed').order('closed_at', { ascending: false }).limit(100);
-        if (result.error) throw new Error(result.error.message);
-        return (result.data ?? []) as PaperTrade[];
-      })(),
-      fetchConfig(),
-      fetchLivePrices(),
-    ]);
     const reason = (cause: unknown) => cause instanceof Error ? cause.message : 'Connection unavailable.';
-    if (pos.status === 'fulfilled') {
-      setPositions(pos.value); setPositionsLoaded(true); setPositionsError('');
-      setRefreshedAt(new Date().toISOString());
-    } else setPositionsError(reason(pos.reason));
-    if (hist.status === 'fulfilled') {
-      setHistory(hist.value); setHistoryLoaded(true); setHistoryError('');
-      // This is recorded trade P&L for the fetched window, not account equity.
-      let cumulativePnl = 0;
-      const points: EquityPoint[] = [{ time: 'start', capital: 0, pnl: 0 }];
-      for (const trade of [...hist.value].reverse()) {
-        cumulativePnl += Number(trade.pnl);
-        points.push({ time: trade.closed_at ?? trade.opened_at, capital: cumulativePnl, pnl: Number(trade.pnl) });
-      }
-      setEquityCurve(points);
-    } else setHistoryError(reason(hist.reason));
-    if (cfg.status === 'fulfilled') { setConfig(cfg.value); setConfigError(''); }
-    else { setConfig(null); setConfigError(reason(cfg.reason)); }
-    if (pr.status === 'fulfilled') { setPrices(pr.value); setMarketError(''); }
-    else { setPrices([]); setMarketError(reason(pr.reason)); }
+    await Promise.all([
+      fetchOpenPositions().then(value => {
+        setPositions(value); setPositionsLoaded(true); setPositionsError('');
+        setRefreshedAt(new Date().toISOString());
+      }, cause => setPositionsError(reason(cause))),
+      (async () => {
+        try {
+          if (!hasDatabaseAccess) throw new Error('Sign-in configuration is required to read trade history.');
+          const result = await supabase.from('paper_trades').select('*').eq('is_live', true).eq('status', 'closed')
+            .order('closed_at', { ascending: false }).limit(100).abortSignal(AbortSignal.timeout(15_000));
+          if (result.error) throw new Error(result.error.message);
+          const trades = (result.data ?? []) as PaperTrade[];
+          setHistory(trades); setHistoryLoaded(true); setHistoryError('');
+          // Recorded P&L over the fetched window, not account equity.
+          let cumulativePnl = 0;
+          const points: EquityPoint[] = [{ time: 'start', capital: 0, pnl: 0 }];
+          for (const trade of [...trades].reverse()) {
+            const pnl = Number(trade.pnl);
+            cumulativePnl += pnl;
+            points.push({ time: trade.closed_at ?? trade.opened_at, capital: cumulativePnl, pnl });
+          }
+          setEquityCurve(points);
+        } catch (cause) { setHistoryError(reason(cause)); }
+      })(),
+      fetchConfig().then(value => { setConfig(value); setConfigError(''); }, cause => {
+        setConfig(null); setConfigError(reason(cause));
+      }),
+      fetchLivePrices().then(value => { setPrices(value); setMarketError(''); }, cause => {
+        setPrices([]); setMarketError(reason(cause));
+      }),
+    ]);
   }, []);
 
   useVisibilityPolling(fetchData, 10_000);

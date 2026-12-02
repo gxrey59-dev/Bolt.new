@@ -41,29 +41,37 @@ export default function Overview({ operator, onNavigate }: { operator: boolean; 
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const inFlight = useRef(false);
+  const lastSnapshot = useRef<Snapshot | null>(null);
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     setLoading(true);
     try {
-      const [configResult, positionsResult, auditResult, heartbeatResult, quotesResult] = await Promise.allSettled([
-        readFeed('config'), readFeed('positions'), readFeed('dashboard-data'), readHeartbeat(), fetchLivePrices(),
+      const fresh: Snapshot = { config: null, positions: null, audit: null, heartbeat: null, quotes: null, ...lastSnapshot.current, errors: [], checkedAt: new Date().toISOString() };
+      const collect = async (field: 'config' | 'positions' | 'audit' | 'heartbeat' | 'quotes', read: () => Promise<void>, failure: string) => {
+        try { await read(); } catch { fresh.errors.push(failure); fresh[field] = null; }
+        setSnapshot({ ...fresh, errors: [...fresh.errors], checkedAt: new Date().toISOString() });
+      };
+      await Promise.all([
+        collect('config', async () => {
+          const value = await readFeed('config') as FeedConfig | null;
+          if (typeof value?.paperMode !== 'boolean' || typeof value.killSwitch !== 'boolean') throw new Error();
+          fresh.config = value;
+        }, 'Trading configuration could not be verified.'),
+        collect('positions', async () => {
+          const value = await readFeed('positions') as { openPositions?: Position[] } | null;
+          if (!Array.isArray(value?.openPositions)) throw new Error();
+          fresh.positions = value.openPositions;
+        }, 'Recorded positions could not be refreshed.'),
+        collect('audit', async () => {
+          const value = await readFeed('dashboard-data') as { audit?: Audit[] } | null;
+          if (!Array.isArray(value?.audit)) throw new Error();
+          fresh.audit = value.audit;
+        }, 'Scanner activity could not be refreshed.'),
+        collect('heartbeat', async () => { fresh.heartbeat = await readHeartbeat(); }, 'Scanner heartbeat could not be refreshed.'),
+        collect('quotes', async () => { fresh.quotes = await fetchLivePrices(); }, 'Live quotes could not be refreshed.'),
       ]);
-      const next: Snapshot = { config: null, positions: null, audit: null, heartbeat: null, quotes: null, errors: [], checkedAt: new Date().toISOString() };
-      const config = configResult.status === 'fulfilled' ? configResult.value as FeedConfig : null;
-      if (config && typeof config.paperMode === 'boolean' && typeof config.killSwitch === 'boolean') next.config = config;
-      else next.errors.push('Trading configuration could not be verified.');
-      const positions = positionsResult.status === 'fulfilled' ? positionsResult.value as { openPositions?: Position[] } : null;
-      if (Array.isArray(positions?.openPositions)) next.positions = positions.openPositions;
-      else next.errors.push('Recorded positions could not be refreshed.');
-      const audit = auditResult.status === 'fulfilled' ? auditResult.value as { audit?: Audit[] } : null;
-      if (Array.isArray(audit?.audit)) next.audit = audit.audit;
-      else next.errors.push('Scanner activity could not be refreshed.');
-      if (heartbeatResult.status === 'fulfilled') next.heartbeat = heartbeatResult.value;
-      else next.errors.push('Scanner heartbeat could not be refreshed.');
-      if (quotesResult.status === 'fulfilled') next.quotes = quotesResult.value;
-      else next.errors.push('Live quotes could not be refreshed.');
-      setSnapshot(next);
+      lastSnapshot.current = { ...fresh, errors: [...fresh.errors] };
     } finally { setLoading(false); inFlight.current = false; }
   }, []);
   useVisibilityPolling(refresh, 30_000);

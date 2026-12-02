@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { Send, AlertTriangle, CheckCircle2, XCircle, Radio, RefreshCw, Coins } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
 import { operatorFetch } from '@/lib/operatorAuth';
 import type { Collection, CollectionRoute } from '@/lib/types';
 
@@ -10,15 +11,13 @@ export default function RevenueSweepPanel() {
   const [usdtBalance, setUsdtBalance] = useState<number | null>(null);
   const [nonUsdtBalances, setNonUsdtBalances] = useState<{ coin: string; free: string }[]>([]);
 
-  useEffect(() => {
-    let cancelled = false;
+  const load = useCallback(async () => {
 
     async function fetchData() {
       const [withdrawalRes, routesRes] = await Promise.all([
         supabase.from('withdrawals').select('*').order('created_at', { ascending: false }).limit(15),
         supabase.from('withdrawal_routes').select('*').order('created_at', { ascending: false }).limit(20),
       ]);
-      if (cancelled) return;
       setCollections(withdrawalRes.data ?? []);
       setRoutes(routesRes.data ?? []);
     }
@@ -26,21 +25,19 @@ export default function RevenueSweepPanel() {
     async function fetchBalances() {
       try {
         const res = await operatorFetch('binance-withdraw/balance');
-        if (!res.ok || cancelled) throw new Error("Balances could not be refreshed.");
+        if (!res.ok) throw new Error("Balances could not be refreshed.");
         const data = await res.json();
         if (data.ok && Array.isArray(data.nonZeroBalances)) {
           const usdt = data.nonZeroBalances.find((b: { coin: string }) => b.coin === 'USDT');
           setUsdtBalance(usdt ? parseFloat(usdt.free) : 0);
           setNonUsdtBalances(data.nonZeroBalances.filter((b: { coin: string }) => b.coin !== 'USDT'));
         } else throw new Error("Balance response incomplete.");
-      } catch { if (!cancelled) { setUsdtBalance(null); setNonUsdtBalances([]); } }
+      } catch { setUsdtBalance(null); setNonUsdtBalances([]); }
     }
 
-    fetchData();
-    fetchBalances();
-    const id = setInterval(() => { fetchData(); fetchBalances(); }, 10000);
-    return () => { cancelled = true; clearInterval(id); };
+    await Promise.allSettled([fetchData(), fetchBalances()]);
   }, []);
+  useVisibilityPolling(load, 30_000);
 
   const statusIcon: Record<string, JSX.Element> = {
     completed: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />,

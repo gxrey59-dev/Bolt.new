@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
 import { callWallet, type SwarmStatus, type Spend } from '@/lib/swarmWallet';
 import {
   ArrowDownToLine,
@@ -80,6 +81,7 @@ type Rpc = (method: string, params: unknown[], signal: AbortSignal) => Promise<u
 async function endpointRpc(endpoint: string, method: string, params: unknown[], outerSignal: AbortSignal): Promise<unknown> {
   const controller = new AbortController();
   const abort = () => controller.abort();
+  if (outerSignal.aborted) throw outerSignal.reason;
   outerSignal.addEventListener('abort', abort, { once: true });
   const timeout = window.setTimeout(abort, REQUEST_TIMEOUT_MS);
   try {
@@ -107,28 +109,26 @@ function rpcFor(endpoint: string): Rpc {
 }
 
 async function requireFreshBlock(request: Rpc, chainId: bigint, chain: string, signal: AbortSignal): Promise<string> {
-  if (quantity(await request('eth_chainId', [], signal)) !== chainId) {
-    throw new Error(`This provider is not connected to ${chain}.`);
-  }
-  const blockInfo = await request('eth_getBlockByNumber', ['latest', false], signal) as { timestamp?: unknown; number?: unknown } | null;
+  const [actualChain, result] = await Promise.all([request('eth_chainId', [], signal), request('eth_getBlockByNumber', ['latest', false], signal)]);
+  if (quantity(actualChain) !== chainId) throw new Error(`This provider is not connected to ${chain}.`);
+  const blockInfo = result as { timestamp?: unknown; number?: unknown } | null;
   if (!blockInfo) throw new Error(`${chain} did not return a block.`);
   const blockTime = Number(quantity(blockInfo.timestamp)) * 1000;
   if (Date.now() - blockTime > 180_000 || blockTime - Date.now() > 30_000) {
     throw new Error(`${chain} returned a stale block.`);
   }
-  return quantity(blockInfo.number).toString();
+  return `0x${quantity(blockInfo.number).toString(16)}`;
 }
 
 async function readAavePosition(wallet: string, signal: AbortSignal): Promise<Snapshot> {
   const failures: string[] = [];
   for (const endpoint of RPC_ENDPOINTS) {
-    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    if (signal.aborted) throw signal.reason;
     try {
       const request = rpcFor(endpoint);
       const block = await requireFreshBlock(request, POLYGON_CHAIN_ID, 'Polygon', signal);
       const call = (to: string, data: string) => request('eth_call', [{ to, data }, block], signal);
-      const pool = decodeAddress(await call(AAVE_PROVIDER, '0x026b1d5f'));
-      const oracle = decodeAddress(await call(AAVE_PROVIDER, '0xfca513a8'));
+      const [pool, oracle] = (await Promise.all([call(AAVE_PROVIDER, '0x026b1d5f'), call(AAVE_PROVIDER, '0xfca513a8')])).map(decodeAddress);
       const [account, balance, unit, base] = await Promise.all([
         call(pool, `0xbf92857c${wallet.slice(2).toLowerCase().padStart(64, '0')}`),
         request('eth_getBalance', [wallet, block], signal),
@@ -163,11 +163,11 @@ async function readAavePosition(wallet: string, signal: AbortSignal): Promise<Sn
 async function readNativeBalance(config: Omit<ChainBalance, 'balance' | 'error'>, wallet: string, signal: AbortSignal): Promise<string> {
   const failures: string[] = [];
   for (const endpoint of config.endpoints) {
-    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    if (signal.aborted) throw signal.reason;
     try {
       const request = rpcFor(endpoint);
-      await requireFreshBlock(request, config.chainId, config.chain, signal);
-      const balance = await request('eth_getBalance', [wallet, 'latest'], signal);
+      const block = await requireFreshBlock(request, config.chainId, config.chain, signal);
+      const balance = await request('eth_getBalance', [wallet, block], signal);
       return decimal(quantity(balance), 10n ** 18n);
     } catch (error) {
       failures.push(error instanceof Error ? error.message : 'Unknown RPC failure');
@@ -201,23 +201,19 @@ export default function DeFiSwarmPanel() {
     }
   }, []);
 
-  useEffect(() => {
-    void pullStatus();
-    const timer = setInterval(() => void pullStatus(), POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [pullStatus]);
+  useVisibilityPolling(pullStatus, POLL_INTERVAL_MS);
 
   const walletAddress = status?.wallet?.address ?? null;
 
   useEffect(() => {
-    if (!walletAddress) return;
+    if (!walletAddress || expanded !== 'aave') return;
     let disposed = false;
     let controller: AbortController | undefined;
 
     const poll = async () => {
       controller = new AbortController();
       try {
-        const next = await readAavePosition(walletAddress, controller.signal);
+        const next = await readAavePosition(walletAddress, AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]));
         if (disposed) return;
         setAave(next);
         setAaveError('');
@@ -235,18 +231,17 @@ export default function DeFiSwarmPanel() {
       disposed = true;
       controller?.abort();
     };
-  }, [walletAddress]);
+  }, [walletAddress, expanded]);
 
   useEffect(() => {
-    if (!walletAddress) return;
+    if (!walletAddress || expanded !== 'balances') return;
     let disposed = false;
     let controller: AbortController | undefined;
 
     const poll = async () => {
       controller = new AbortController();
-      const results = await Promise.allSettled(
-        CHAINS.map(config => readNativeBalance(config, walletAddress, controller!.signal)),
-      );
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
+      const results = await Promise.allSettled(CHAINS.map(config => readNativeBalance(config, walletAddress, signal)));
       if (disposed) return;
       setChainBalances(previous => previous.map((entry, index) => {
         const result = results[index];
@@ -262,7 +257,7 @@ export default function DeFiSwarmPanel() {
       disposed = true;
       controller?.abort();
     };
-  }, [walletAddress]);
+  }, [walletAddress, expanded]);
 
   const wallet = status?.wallet ?? null;
   const spends = status?.spends ?? [];
@@ -397,7 +392,7 @@ export default function DeFiSwarmPanel() {
                 <p className="text-[11px] text-zinc-500">Read directly from Polygon mainnet · block {aave?.block ?? '…'}</p>
               </div>
               <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${aaveError ? 'bg-red-500/15 text-red-300' : aave ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-300'}`}>
-                {aaveError ? 'UNAVAILABLE' : aave ? 'VERIFIED' : 'CHECKING'}
+                {aaveError ? 'UNAVAILABLE' : aave ? 'VERIFIED' : expanded === 'aave' ? 'CHECKING' : 'ON DEMAND'}
               </span>
             </button>
             {expanded === 'aave' && (
