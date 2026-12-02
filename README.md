@@ -82,3 +82,12 @@ payment verification, never signing or broadcasting a transfer. Render passes
 wallet-signed sweep preparation and reconciliation to the same operator-only
 `vault-finance` endpoint. Configure only `RISE_SUPABASE_PUBLISHABLE_KEY` in
 Render, never a service-role key or wallet secret.
+
+### Omni controller
+
+The Roadmap shows a symbolic $10 zillion goal separately from real ledger revenue.
+The Supabase controller snapshots verified order revenue alongside completed opportunity scans without creating revenue.
+A minute-level watchdog finalizes one outstanding request at a time and retries failed public-feed reads using durable backoff capped at 30 minutes.
+A healthy feed is scanned hourly. The operator can also request a scan, with a five-minute minimum interval and no override of backoff.
+Candidates are deduplicated within a run and shortlisted for terms review. They are not offers, applications, or payments.
+Cron failures and successes leave an append-only run history. This does not protect against provider-wide outages or replace database backups and restore drills.

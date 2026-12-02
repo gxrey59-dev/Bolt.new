@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import OmniController from './OmniController';
 import { operatorFetch } from '@/lib/operatorAuth';
 import { supabase } from '@/lib/supabase';
 import { callWallet } from '@/lib/swarmWallet';
@@ -59,18 +60,18 @@ interface Phase {
 const PHASES: Phase[] = [
   {
     id: 1,
-    name: 'Prove the Engine',
-    target: '$10K/mo',
+    name: 'Prove the first paid delivery',
+    target: 'First verified sale',
     timeline: 'Validation phase',
     icon: Rocket,
     accent: 'text-emerald-400',
     bar: 'bg-emerald-400',
     glow: 'from-emerald-500/15',
     milestones: [
-      { label: 'Reconcile exchange holdings and establish an approved capital budget', done: false },
-      { label: 'Validate net performance including fees and drawdowns', done: false },
-      { label: 'Review original art and listing terms before launch', done: false },
-      { label: 'Verify wallet ownership and funded protocol positions', done: false },
+      { label: 'Collect and verify payment for one real order', done: false },
+      { label: 'Create the delivery job only after payment clears', done: false },
+      { label: 'Fulfill the order and record its actual margin', done: false },
+      { label: 'Compare fee-free leads with a fixed-price app audit or a RISE artwork license', done: false },
     ],
   },
   {
@@ -152,12 +153,16 @@ export default function BillionRoadmap() {
             <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-400">PLANNING SCENARIO</span>
           </div>
           <p className="text-sm text-zinc-400 max-w-2xl">
-            Four planning phases from operational validation to larger distribution. Targets below are
-            ambitions, not forecasts or current earnings. Each milestone needs evidence before
-            moving to the next phase; no completion dates are assumed.
+            Four planning phases from operational validation to larger distribution. Each milestone needs evidence before advancing. The long-range goal is aspirational, not a forecast or current earnings.
           </p>
 
-          {/* Cumulative revenue axis */}
+          <div className="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3">
+            <div className="text-xs text-amber-300">North-star target</div>
+            <div className="text-2xl font-bold text-zinc-100">$10 zillion</div>
+            <p className="mt-1 text-xs text-zinc-400">A stretch goal, not a measurable dollar balance or payout threshold.</p>
+          </div>
+
+          {/* Phase markers */}
           <div className="mt-5 flex items-center gap-1">
             {PHASES.map((p, i) => (
               <div key={p.id} className="flex-1">
@@ -192,6 +197,8 @@ export default function BillionRoadmap() {
           </div>)}
         </dl>
       </section>
+
+      <OmniController />
 
       {/* Phase cards */}
       <div className="space-y-3">

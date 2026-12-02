@@ -37,6 +37,7 @@ async function setup(page) {
     const protectedPath = p.includes('/swarm-wallet') || p.endsWith('/omni-bullish-scan') || /\/functions\/v1\/binance-feed\/(config|positions|dashboard-data|sprint-data|account|intrusions)$/.test(p);
     if(protectedPath && request.method()!=='OPTIONS' && request.headers().authorization!=='Bearer '+jwt) missingAuth.push(p);
     if(p.endsWith('/rpc/is_app_operator')) body=true;
+    else if(p.endsWith('/rpc/rise_omni_control')) body={action:null,pending:false,nextRunAt:stamp,failures:0,lastSuccessAt:stamp,latestOutcome:'complete',latestEvidence:{listingsChecked:9,reviewCandidates:[]}};
     else if(p.endsWith('/rpc/rise_scanner_heartbeat')) body={checkedAt:stamp,scanned:7,halted:false};
     else if(p.endsWith('/binance-feed/config')) body={paperMode:false,killSwitch:false,liveCapital:12.5,dailyLossAccumulator:0,maxDailyLossPct:5,minWinRateThreshold:50,strategyWinRates:{}};
     else if(p.endsWith('/binance-feed/positions')) body={openPositions:[]};
@@ -101,6 +102,9 @@ async function setup(page) {
             assert.ok(fx.blockArguments.every(value=>value==='0x12ab'));
           }
           if(label==='Roadmap') {
+            await page.getByText('$10 zillion',{exact:true}).waitFor();
+            await page.getByRole('heading',{name:'Omni controller'}).waitFor();
+            await page.getByText(/Last completed scan checked 9 listings/).waitFor();
             await page.getByRole('button',{name:'Run live checks'}).click();
             await page.getByText('2 of 2 feeds responded · no orders').waitFor();
             await page.getByText('Address matched · balance data loaded').waitFor();
