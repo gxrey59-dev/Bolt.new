@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { oracleName, parseDirection } from './commands';
 import { VoiceInput } from './VoiceInput';
-import { currentGame } from './gameBridge';
+import { currentGame, waitForGame } from './gameBridge';
 
 const edge = import.meta.env.VITE_SUPABASE_URL + '/functions/v1/';
 type ChatLine = { speaker: string; text: string };
@@ -9,7 +9,7 @@ type Room = { host: string; code: string };
 type Ack = { ack: number; result: string };
 type Props = { screens: Record<string, string>; home: string };
 const help =
-  'Try “list tabs”, “open Performance”, “show public revenue”, “play all three arenas”, “open Vault Lock”, “play B2”, “take 2 from stack A”, “hint” or “pause”. Pair ChatGPT for free-form coaching.';
+  'Try “list tabs”, “open Performance”, “show public revenue”, “God mode”, “play all three arenas”, “open Vault Lock”, “play B2”, “take 2 from stack A”, “hint” or “pause”. Pair ChatGPT for free-form coaching.';
 
 async function hostCall(path: string, host = '', body = {}) {
   const response = await fetch(edge + 'oracle-workspace/' + path, {
@@ -36,7 +36,8 @@ export function OracleDock({ screens, home }: Props) {
   const [connection, setConnection] = useState('');
   const log = useRef<HTMLDivElement>(null);
   const active = useRef<Room | null>(null);
-  const question = useRef({ question: '', questionId: '' });
+  const questions = useRef<Array<{ question: string; questionId: string }>>([]);
+  const wake = useRef<() => void>(() => {});
   const ack = useRef<Ack | null>(null);
   const generation = useRef(0);
   const add = (speaker: string, text: string) => setLines((prev) => [...prev.slice(-39), { speaker, text }]);
@@ -48,8 +49,12 @@ export function OracleDock({ screens, home }: Props) {
     if (!action) {
       if (remote) return 'Unrecognized command. No action taken.';
       if (active.current) {
-        question.current = { question: text.slice(0, 1200), questionId: crypto.randomUUID() };
-        return 'Sent to the paired session. An active ChatGPT coaching conversation can read this and reply here.';
+        if (questions.current.length >= 20) {
+          return 'Your chat queue is full. Wait for a reply before sending another question.';
+        }
+        questions.current.push({ question: text.slice(0, 1200), questionId: crypto.randomUUID() });
+        wake.current();
+        return 'Queued for your Oracle chat. Replies appear here while ChatGPT is listening.';
       }
       return help;
     }
@@ -78,10 +83,8 @@ export function OracleDock({ screens, home }: Props) {
     if (action.kind === 'pause' && !currentGame()) return 'No game is running on this screen.';
     if (!currentGame()) {
       location.hash = 'play';
-      for (let n = 0; n < 50 && !currentGame(); n++) {
-        if (epoch !== generation.current || location.hash !== '#play') return 'Direction canceled.';
-        await new Promise((r) => setTimeout(r, 80));
-      }
+      await waitForGame();
+      if (location.hash !== '#play') return 'Direction canceled.';
     }
     if (epoch !== generation.current) return 'Direction canceled.';
     return currentGame()?.run(action) ?? 'The strategy table is still loading. Try again.';
@@ -97,16 +100,30 @@ export function OracleDock({ screens, home }: Props) {
     if (!room) return;
     let canceled = false;
     let timer: ReturnType<typeof setTimeout>;
+    let busy = false;
+    let urgent = false;
+    let confirmed = false;
+    function requestSync() {
+      urgent = true;
+      clearTimeout(timer);
+      if (!busy && !canceled) void sync();
+    }
+    wake.current = requestSync;
     async function sync() {
-      if (canceled || active.current !== room) return;
+      if (busy || canceled || active.current !== room) return;
+      busy = true;
+      urgent = false;
+      const sentAck = ack.current;
       try {
         const data = await hostCall('sync', room!.host, {
           board: live.current.board().slice(0, 900),
-          ...question.current,
-          ...ack.current,
+          ...(questions.current[0] ?? { question: '', questionId: '' }),
+          ...sentAck,
         });
         if (canceled || active.current !== room) return;
-        setConnection('Paired');
+        if (sentAck && ack.current === sentAck) ack.current = null;
+        setConnection(confirmed ? 'ChatGPT connected' : 'Waiting for ChatGPT');
+
         if (data.pending && data.step !== ack.current?.ack) {
           const answer = data.pending.reply;
           const direction = data.pending.direction;
@@ -117,6 +134,12 @@ export function OracleDock({ screens, home }: Props) {
             : 'Reply delivered.';
           if (canceled || active.current !== room) return;
           ack.current = { ack: data.step, result: outcome };
+          confirmed = true;
+          setConnection('ChatGPT connected');
+          if (
+            answer && data.pending.questionId && questions.current[0]?.questionId === data.pending.questionId
+          ) questions.current.shift();
+          urgent = true;
           if (answer) add('ChatGPT', answer);
           if (direction) add('Oracle', direction + ' → ' + outcome);
         }
@@ -130,10 +153,14 @@ export function OracleDock({ screens, home }: Props) {
         }
         setConnection('Connection interrupted · retrying');
       }
-      if (!canceled) timer = setTimeout(() => void sync(), 2700);
+      busy = false;
+      if (!canceled) timer = setTimeout(() => void sync(), urgent ? 0 : document.hidden ? 2400 : 850);
     }
+    document.addEventListener('visibilitychange', requestSync);
     void sync();
     return () => {
+      wake.current = () => {};
+      document.removeEventListener('visibilitychange', requestSync);
       canceled = true;
       clearTimeout(timer);
     };
@@ -149,7 +176,7 @@ export function OracleDock({ screens, home }: Props) {
         return;
       }
       ack.current = null;
-      question.current = { question: '', questionId: '' };
+      questions.current = [];
       active.current = next;
       setRoom(next);
       setConnection('Connecting…');
@@ -164,7 +191,7 @@ export function OracleDock({ screens, home }: Props) {
     const old = active.current;
     active.current = null;
     setRoom(null);
-    question.current = { question: '', questionId: '' };
+    questions.current = [];
     ack.current = null;
     if (old) void hostCall('end', old.host).catch(() => {});
     currentGame()?.run({ kind: 'pause' });
@@ -191,7 +218,7 @@ export function OracleDock({ screens, home }: Props) {
   const prompt = room
     ? 'Connect to my Bolt board using pairing code ' + room.code +
       '. Read my workspace and latest question. Coach me as ' + oracleName +
-      '. Use direct_workspace for replies and supported directions, then verify the result. When I ask you to listen, use wait_for_direction while this chat is active.'
+      '. Use direct_workspace for replies and supported directions, then verify the result. Send a short greeting into the app to confirm pairing. Use wait_for_direction to listen while this chat is active. Answer each queued question in the app, then check for the next.'
     : '';
   return (
     <aside
@@ -221,7 +248,7 @@ export function OracleDock({ screens, home }: Props) {
           >
             {!lines.length && (
               <p className='text-zinc-300'>
-                Give me a direction. Try “open Revenue” or “play all three arenas”.
+                Give me a direction. Try “God mode” or “play all three arenas”.
               </p>
             )}
             {lines.map((line, i) => (

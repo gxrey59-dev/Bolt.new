@@ -635,7 +635,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
           commitLockMove(reply.index, 'RUFLO', reply.nextSeed);
         }
       }
-    }, 480);
+    }, mode === 'guaranteed-win' ? 130 : 480);
 
     return () => {
       if (aiTimerRef.current !== null) {
@@ -644,7 +644,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
       }
     };
   }, [
-    paused, activeSession.completed,
+    mode, paused, activeSession.completed,
     activeSession.turn,
     arena,
     commitChompMove,
@@ -661,7 +661,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
     autoRunTimerRef.current = window.setTimeout(() => {
       autoRunTimerRef.current = null;
       executePlayerOptimalMove();
-    }, 440);
+    }, mode === 'guaranteed-win' ? 120 : 440);
 
     return () => {
       if (autoRunTimerRef.current !== null) {
@@ -669,7 +669,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         autoRunTimerRef.current = null;
       }
     };
-  }, [paused, activeSession.turn, autoRunActive, executePlayerOptimalMove, gameState]);
+  }, [mode, paused, activeSession.turn, autoRunActive, executePlayerOptimalMove, gameState]);
 
   const handleFinishRound = useCallback(() => {
     if (gameState !== 'PLAYING' || activeSession.history.length === 0) return;
@@ -738,7 +738,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
       const board = s.activeArena === 'vault-grid' ? 'row lengths ' + s.sessions['vault-grid'].heights.join(', ') :
         s.activeArena === 'bullion-stacks' ? 'stack sizes ' + s.sessions['bullion-stacks'].piles.join(', ') :
         s.sessions['vault-lock'].board.map(cell => cell === null ? '.' : cell === 'PLAYER' ? 'X' : 'O').join('');
-      return `${s.activeArena} · ${s.gameState} · ${active.turn} · ${board} · ${active.history.length} moves · ${s.stats.playerWins} practice wins.`;
+      return `${s.activeArena} · ${s.winMode === 'guaranteed-win' ? 'God mode' : 'Guided Mastery'} · ${s.gameState} · ${active.turn} · ${board} · ${active.history.length} moves · ${s.stats.playerWins} practice wins.`;
     };
     return bindGame({status, run(action) {
       if (action.kind === 'status') return status();
@@ -755,7 +755,11 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         return 'Playing Vault Grid, Bullion Stacks, then Vault Lock. Say “pause” to take over.';
       }
       if (action.kind === 'arena') { handleOpenArena(action.arena); return 'Opened ' + action.arena + '.'; }
-      if (action.kind === 'mode') { vaultStore.update(s => ({...s, winMode:action.mode})); return 'Mode set to ' + action.mode + '.'; }
+      if (action.kind === 'mode') {
+        setBlunderWarning(null);
+        vaultStore.update(s => ({...s, winMode:action.mode}));
+        return action.mode === 'guaranteed-win' ? 'God mode enabled for all three practice arenas.' : 'Guided Mastery enabled.';
+      }
       if (action.kind === 'round') { tour.current = []; handleDealNextRound(arena); return 'Dealt a new practice board.'; }
       if (action.kind === 'auto') {
         if (activeSession.completed) handleDealNextRound(arena);
@@ -829,6 +833,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
           >
             <button
               type="button"
+              aria-pressed={mode === 'guaranteed-win'}
               onClick={() => {
                 setBlunderWarning(null);
                 vaultStore.update((prev) => ({ ...prev, winMode: 'guaranteed-win' }));
@@ -840,10 +845,11 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
               }`}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Always-Win</span>
+              <span>God mode</span>
             </button>
             <button
               type="button"
+              aria-pressed={mode === 'guided-mastery'}
               onClick={() => {
                 setBlunderWarning(null);
                 vaultStore.update((prev) => ({ ...prev, winMode: 'guided-mastery' }));
@@ -910,7 +916,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
               </div>
               <div className="text-xs text-[#C2D1C8]">
                 {mode === 'guaranteed-win'
-                  ? `Controlled RNG · Win Condition Enforced`
+                  ? `God mode · Practice win protection active`
                   : 'Guided Mastery · Blunder Guard Active'}
               </div>
             </div>

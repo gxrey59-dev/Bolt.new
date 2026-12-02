@@ -27,7 +27,7 @@ export function ProofRulesModal({ open, onClose }: ProofRulesModalProps) {
               id="proof-modal-title"
               className="mt-1 font-display text-2xl font-semibold text-[#F5F1E6]"
             >
-              Always-Win Game Loop & Persistent Vault Store
+              God mode rules and saved progress
             </h2>
           </div>
           <button

@@ -34,8 +34,11 @@ async function play() {
       assert.match(await send('open ' + screen), /^Opened /);
       assert.ok((await send('status')).startsWith(screen));
     }
-    for (const mode of ['guided mastery', 'always win']) {
-      await send(mode);
+    for (const mode of ['guided mastery', 'God mode']) {
+      const modeReply = await send(mode);
+      assert.match(modeReply, mode === 'God mode' ? /God mode enabled/ : /Guided Mastery enabled/);
+      assert.ok((await send('status')).includes(mode === 'God mode' ? 'God mode' : 'Guided Mastery'));
+      const start = performance.now();
       const previous = await page.evaluate(() =>
         JSON.parse(localStorage.getItem('autocash_ruflo_persistent_vault_v3')).stats.playerWins
       );
@@ -51,7 +54,16 @@ async function play() {
         previous,
         { timeout: 90000 },
       );
+      console.log(mode + ' three-arena tour ' + Math.round(performance.now() - start) + 'ms');
     }
+    await page.reload();
+    await page.getByRole('button', { name: 'Open Oracle' }).click();
+    assert.match(await send('status'), /God mode/);
+    await send('open Vault Grid');
+    await send('next round');
+    assert.match(await send('play E1'), /ROUND_SUMMARY/);
+    assert.match(await send('status'), /God mode.*ROUND_SUMMARY/);
+    await send('open Vault Lock');
     await send('next round');
     await send('autoplay');
     await page.getByRole('button', { name: 'Take control' }).click();

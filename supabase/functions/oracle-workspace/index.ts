@@ -41,7 +41,7 @@ const toolDefs = [
   {
     name: 'direct_workspace',
     description:
-      'Send one instruction or conversational answer to the paired app. Copy the current step from read_workspace. Actions are local game moves or navigation. Supported directions include open <screen>, play all three arenas, open Vault Lock, play B2, take 2 from stack A, guided mastery, step, hint, next round, autoplay, pause and status. Use an empty direction for an answer only. Read back the board to confirm execution. Never queue payments, code, arbitrary URLs, or private-data requests.',
+      'Send one instruction or conversational answer to the paired app. Copy the current step from read_workspace. Actions are local game moves or navigation. Supported directions include open <screen>, play all three arenas, open Vault Lock, play B2, take 2 from stack A, God mode, guided mastery, step, hint, next round, autoplay, pause and status. Use an empty direction for an answer only. Read back the board to confirm execution. Never queue payments, code, arbitrary URLs, or private-data requests.',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -104,23 +104,29 @@ async function runTool({ params }: CallToolRequest) {
       if (!bounded(a.previousQuestionId, 40) || !Number.isSafeInteger(a.afterStep)) {
         return result('Invalid wait cursor.', true);
       }
-      for (let n = 0;; n++) {
+      const deadline = Date.now() + 12_000;
+      for (;;) {
         const room = await readRoom(pair);
         if (
-          n >= 6 || room.questionId !== a.previousQuestionId || (!room.pending && room.step !== a.afterStep)
+          Date.now() >= deadline || (room.questionId && room.questionId !== a.previousQuestionId) ||
+          (!room.pending && room.step !== a.afterStep)
         ) return result(room);
-        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(750, Math.max(0, deadline - Date.now())))
+        );
       }
     }
     if (
       params.name !== 'direct_workspace' || !Number.isSafeInteger(a.step) || !bounded(a.direction, 120) ||
       !bounded(a.reply, 1200) || (!a.direction.trim() && !a.reply.trim())
     ) return result('Invalid direction.', true);
+    const current = await readRoom(pair);
     const { data, error } = await table().update({
       step: Number(a.step) + 1,
-      pending: { direction: a.direction.trim(), reply: a.reply.trim() },
+      pending: { direction: a.direction.trim(), reply: a.reply.trim(), questionId: current.questionId },
     })
-      .eq('pair_hash', pair).gt('expires_at', now()).eq('step', a.step).is('pending', null).select('step')
+      .eq('pair_hash', pair).gt('expires_at', now()).eq('step', a.step).eq('question_id', current.questionId)
+      .is('pending', null).select('step')
       .maybeSingle();
     if (error || !data) {
       return result('Pairing expired, busy, or changed. Read the board before trying again.', true);
@@ -190,22 +196,23 @@ Deno.serve(async (req) => {
     if (!bounded(body.board, 900) || !bounded(body.question, 1200) || !bounded(body.questionId, 40)) {
       return json({ error: 'Invalid board' }, 400);
     }
-    if (body.ack != null) {
-      if (!Number.isSafeInteger(body.ack) || !bounded(body.result, 1200)) {
-        return json({ error: 'Invalid acknowledgement' }, 400);
-      }
-      const { error } = await room().update({ pending: null, result: body.result }).eq('host_hash', key).eq(
-        'step',
-        body.ack,
-      ).gt('expires_at', now());
-      if (error) return json({ error: 'Could not record result' }, 503);
-    }
-    const { data, error } = await room().update({
+    const snapshot = {
       board: body.board,
       question: body.question,
       question_id: body.questionId,
       seen_at: now(),
-    })
+    };
+    if (body.ack != null) {
+      if (!Number.isSafeInteger(body.ack) || !bounded(body.result, 1200)) {
+        return json({ error: 'Invalid acknowledgement' }, 400);
+      }
+      const { data, error } = await room().update({ ...snapshot, pending: null, result: body.result })
+        .eq('host_hash', key).eq('step', body.ack).gt('expires_at', now()).select('step,pending')
+        .maybeSingle();
+      if (error) return json({ error: 'Could not record result' }, 503);
+      if (data) return json(data);
+    }
+    const { data, error } = await room().update(snapshot)
       .eq('host_hash', key).gt('expires_at', now()).select('step,pending').maybeSingle();
     return error
       ? json({ error: 'Board unavailable' }, 503)

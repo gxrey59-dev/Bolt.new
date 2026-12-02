@@ -39,7 +39,7 @@ export function parseDirection(text: string, screens: Record<string, string>): D
     /^(metrics|merchant metrics|show (public |merchant )?revenue|what did i earn|how much did (i|we) earn)$/
       .test(s)
   ) return { kind: 'metrics' };
-  if (/^(guided mastery|always.win)$/.test(s)) {
+  if (/^(guided mastery|always[- ]win|(?:(?:enable|activate|turn on|use) )?god[- ]mode(?: on)?)$/.test(s)) {
     return { kind: 'mode', mode: s === 'guided mastery' ? 'guided-mastery' : 'guaranteed-win' };
   }
   const cell = /^(?:(?:play|cut|seal|select) )?([a-e][1-7])$/.exec(s);
