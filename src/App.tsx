@@ -1,3 +1,4 @@
+import { OracleDock } from './features/oracle/OracleDock';
 import { lazy, Suspense, useState, useCallback, useEffect } from 'react';
 import { LayoutDashboard, Monitor, Table, Settings, Radio, Network, Crown, Flame, Target, BarChart3, ArrowUpFromLine, Activity, Wallet, LockKeyhole, Rss } from 'lucide-react';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
@@ -70,7 +71,7 @@ function tabFromHash(): TabId | 'play' | null {
   return TABS.find(t => t.id === id)?.id ?? null;
 }
 
-export default function App() {
+function Workspace() {
   const [tab, setTab] = useState<TabId | 'play'>(() => tabFromHash() ?? 'pit-lane');
 
   useEffect(() => {
@@ -317,4 +318,9 @@ export default function App() {
       </footer>
     </div>
   );
+}
+
+const oracleScreens = { ...Object.fromEntries(TABS.map(tab => [tab.id, tab.label])), play: 'Strategy Table' };
+export default function App() {
+  return <><Workspace /><OracleDock screens={oracleScreens} home='pit-lane' /></>;
 }

@@ -1,0 +1,54 @@
+export const oracleName = 'oracle999x-smx210-8core';
+export const arenas = ['vault-grid', 'bullion-stacks', 'vault-lock'] as const;
+export type Arena = typeof arenas[number];
+
+export type GameAction =
+  | { kind: 'status' | 'hint' | 'step' | 'auto' | 'pause' | 'round' | 'tour' }
+  | { kind: 'arena'; arena: Arena }
+  | { kind: 'cell'; cell: string }
+  | { kind: 'take'; pile: number; count: number }
+  | { kind: 'mode'; mode: 'guided-mastery' | 'guaranteed-win' };
+export type Direction = GameAction | { kind: 'navigate'; screen: string } | { kind: 'metrics' } | {
+  kind: 'help';
+} | { kind: 'screens' };
+
+export function parseDirection(text: string, screens: Record<string, string>): Direction | null {
+  const s = text.trim().toLowerCase().replace(/[.!?]+$/, '').replace(/^(?:please |can you |could you )/, '')
+    .replace(/\s+/g, ' ');
+  if (
+    /^(pause|stop|take over|take control|my turn|give me control|let me play)( autoplay| the game| the bot)?$/
+      .test(s)
+  ) return { kind: 'pause' };
+  if (/^(play|run|autoplay) (all( three| 3)? (arenas|games)|the (full|whole) game)$/.test(s)) {
+    return { kind: 'tour' };
+  }
+  if (
+    /^(autoplay|auto-play|play automatically|play this round|play the round|resume|start autoplay)$/.test(s)
+  ) return { kind: 'auto' };
+  if (/^(step|best move|play (the |your )?best move|make (a|one) move|play one move)$/.test(s)) {
+    return { kind: 'step' };
+  }
+  if (/^(hint|give me a hint|explain( the board| this move)?|what should i play)$/.test(s)) {
+    return { kind: 'hint' };
+  }
+  if (/^(status|where am i|what.s the score|show (the )?board)$/.test(s)) return { kind: 'status' };
+  if (/^(new round|next round|deal( a)? new board)$/.test(s)) return { kind: 'round' };
+  if (/^(list (screens|tabs)|show (all )?tabs)$/.test(s)) return { kind: 'screens' };
+  if (/^(help|commands|what can you do)$/.test(s)) return { kind: 'help' };
+  if (
+    /^(metrics|merchant metrics|show (public |merchant )?revenue|what did i earn|how much did (i|we) earn)$/
+      .test(s)
+  ) return { kind: 'metrics' };
+  if (/^(guided mastery|always.win)$/.test(s)) {
+    return { kind: 'mode', mode: s === 'guided mastery' ? 'guided-mastery' : 'guaranteed-win' };
+  }
+  const cell = /^(?:(?:play|cut|seal|select) )?([a-e][1-7])$/.exec(s);
+  if (cell) return { kind: 'cell', cell: cell[1].toUpperCase() };
+  const take = /^take ([1-9]\d?) (?:chips? )?from (?:stack |vault )?([a-d])$/.exec(s);
+  if (take) return { kind: 'take', pile: take[2].charCodeAt(0) - 97, count: Number(take[1]) };
+  const target = s.replace(/^(?:open|switch to|show me|go to|show|play) (?:the )?/, '');
+  const arena = arenas.find((a) => a.replace(/-/g, ' ') === target);
+  if (arena) return { kind: 'arena', arena };
+  const screen = Object.entries(screens).find(([id, name]) => id === target || name.toLowerCase() === target);
+  return screen ? { kind: 'navigate', screen: screen[0] } : null;
+}

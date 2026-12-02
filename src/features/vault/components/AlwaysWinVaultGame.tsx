@@ -12,6 +12,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { bindGame } from '../../oracle/gameBridge';
+import { arenas } from '../../oracle/commands';
 import { soundEngine } from '../audio/soundEngine';
 import {
   CHOMP_ALARM_COL,
@@ -75,6 +77,8 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
 
   const [blunderWarning, setBlunderWarning] = useState<BlunderWarning | null>(null);
   const [autoRunActive, setAutoRunActive] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const tour = useRef<ArenaId[]>([]);
   const [proofModalOpen, setProofModalOpen] = useState(false);
 
   const aiTimerRef = useRef<number | null>(null);
@@ -109,6 +113,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
       clearScheduledTimers();
       setAutoRunActive(false);
       setBlunderWarning(null);
+      setPaused(false);
       vaultStore.dealNextRound(targetArena, targetMode);
     },
     [clearScheduledTimers]
@@ -119,6 +124,8 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
       clearScheduledTimers();
       setAutoRunActive(false);
       setBlunderWarning(null);
+      tour.current = [];
+      setPaused(false);
       vaultStore.openArenaPreservingProgress(targetArena);
     },
     [clearScheduledTimers]
@@ -509,6 +516,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         return;
       }
 
+      setPaused(false);
       commitChompMove(row, col, 'PLAYER');
     },
     [autoRunActive, commitChompMove, gameState, gridSession.heights, gridSession.turn, mode]
@@ -537,6 +545,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         return;
       }
 
+      setPaused(false);
       commitNimMove(pileIndex, removeCount, 'PLAYER');
     },
     [autoRunActive, commitNimMove, gameState, mode, nimSession.piles, nimSession.turn]
@@ -565,6 +574,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         return;
       }
 
+      setPaused(false);
       commitLockMove(index, 'PLAYER');
     },
     [autoRunActive, commitLockMove, gameState, lockSession.board, lockSession.turn, mode]
@@ -599,7 +609,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
   ]);
 
   useEffect(() => {
-    if (gameState !== 'PLAYING' || activeSession.completed || activeSession.turn !== 'RUFLO') {
+    if (paused || gameState !== 'PLAYING' || activeSession.completed || activeSession.turn !== 'RUFLO') {
       return;
     }
 
@@ -634,7 +644,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
       }
     };
   }, [
-    activeSession.completed,
+    paused, activeSession.completed,
     activeSession.turn,
     arena,
     commitChompMove,
@@ -644,7 +654,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
   ]);
 
   useEffect(() => {
-    if (!autoRunActive || gameState !== 'PLAYING' || activeSession.turn !== 'PLAYER') {
+    if (paused || !autoRunActive || gameState !== 'PLAYING' || activeSession.turn !== 'PLAYER') {
       return;
     }
 
@@ -659,7 +669,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
         autoRunTimerRef.current = null;
       }
     };
-  }, [activeSession.turn, autoRunActive, executePlayerOptimalMove, gameState]);
+  }, [paused, activeSession.turn, autoRunActive, executePlayerOptimalMove, gameState]);
 
   const handleFinishRound = useCallback(() => {
     if (gameState !== 'PLAYING' || activeSession.history.length === 0) return;
@@ -711,6 +721,65 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
     const move = solveLock(lockSession.board, 'PLAYER').bestMove;
     return move >= 0 ? move : null;
   }, [arena, lockSession.board, lockSession.turn, store.showHint]);
+
+  useEffect(() => {
+    if (gameState !== 'ROUND_SUMMARY' || paused || !tour.current.length) return;
+    const timer = window.setTimeout(() => {
+      const next = tour.current.shift();
+      if (next) { handleDealNextRound(next); setAutoRunActive(true); }
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [gameState, paused, handleDealNextRound]);
+
+  useEffect(() => {
+    const status = () => {
+      const s = vaultStore.getSnapshot();
+      const active = s.sessions[s.activeArena];
+      const board = s.activeArena === 'vault-grid' ? 'row lengths ' + s.sessions['vault-grid'].heights.join(', ') :
+        s.activeArena === 'bullion-stacks' ? 'stack sizes ' + s.sessions['bullion-stacks'].piles.join(', ') :
+        s.sessions['vault-lock'].board.map(cell => cell === null ? '.' : cell === 'PLAYER' ? 'X' : 'O').join('');
+      return `${s.activeArena} · ${s.gameState} · ${active.turn} · ${board} · ${active.history.length} moves · ${s.stats.playerWins} practice wins.`;
+    };
+    return bindGame({status, run(action) {
+      if (action.kind === 'status') return status();
+      if (action.kind === 'pause') {
+        tour.current = []; clearScheduledTimers(); setAutoRunActive(false); setPaused(true);
+        return 'Autoplay paused. You have control.';
+      }
+      if (action.kind === 'hint') {
+        vaultStore.update(s => ({...s, showHint:true}));
+        return solverInsight.explanation;
+      }
+      if (action.kind === 'tour') {
+        tour.current = arenas.slice(1); handleDealNextRound(arenas[0]); setAutoRunActive(true);
+        return 'Playing Vault Grid, Bullion Stacks, then Vault Lock. Say “pause” to take over.';
+      }
+      if (action.kind === 'arena') { handleOpenArena(action.arena); return 'Opened ' + action.arena + '.'; }
+      if (action.kind === 'mode') { vaultStore.update(s => ({...s, winMode:action.mode})); return 'Mode set to ' + action.mode + '.'; }
+      if (action.kind === 'round') { tour.current = []; handleDealNextRound(arena); return 'Dealt a new practice board.'; }
+      if (action.kind === 'auto') {
+        if (activeSession.completed) handleDealNextRound(arena);
+        setPaused(false); setAutoRunActive(true); return 'Autoplay is running.';
+      }
+      if (activeSession.completed) return 'This round is complete. Say “next round”.';
+      setPaused(false);
+      if (activeSession.turn !== 'PLAYER') return 'The opponent has the turn. Its move will finish first.';
+      if (autoRunActive) return 'Pause autoplay before giving an individual move.';
+      if (action.kind === 'step') { executePlayerOptimalMove(); return status(); }
+      const previous = activeSession.history.length;
+      if (action.kind === 'cell') {
+        const row = action.cell.charCodeAt(0)-65, col = Number(action.cell.slice(1))-1;
+        if (arena === 'vault-grid' && row >= 0 && row < gridSession.heights.length && col >= 0 && col < gridSession.heights[row]) handlePlayerChompSelect(row,col);
+        else if (arena === 'vault-lock' && row >= 0 && row < 3 && col >= 0 && col < 3 && lockSession.board[row*3+col] === null) handlePlayerLockSelect(row*3+col);
+        else return 'That cell is unavailable on this board.';
+      }
+      if (action.kind === 'take') {
+        if (arena !== 'bullion-stacks' || action.count > nimSession.piles[action.pile]) return 'That stack move is unavailable.';
+        handlePlayerNimSelect(action.pile,action.count);
+      }
+      return vaultStore.getSnapshot().sessions[arena].history.length > previous ? status() : 'Guided Mastery intercepted the move. Ask for a hint.';
+    }});
+  });
 
   return (
     <div className="space-y-6">
@@ -792,7 +861,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
 
           <button
             type="button"
-            onClick={() => handleDealNextRound(arena)}
+            onClick={() => { tour.current = []; handleDealNextRound(arena); }}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5C17B]/20 bg-[#0D2119] px-3 text-xs font-medium text-[#E8DFC8] transition-colors hover:border-[#D4A843] hover:text-[#F5F1E6] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -954,7 +1023,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
 
                 <button
                   type="button"
-                  onClick={() => setAutoRunActive((active) => !active)}
+                  onClick={() => { tour.current = []; setPaused(false); setAutoRunActive((active) => !active); }}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     autoRunActive
                       ? 'border-[#34D399] bg-[#34D399]/15 text-[#A7F3D0]'
