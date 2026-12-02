@@ -1,6 +1,7 @@
 // Run against the local Vite dev server: APP_URL=http://127.0.0.1:5176 node tests/browser/live-trading.cjs
 // Every external request is intercepted; order requests never reach an exchange.
 const { chromium } = require('playwright');
+const { setOperatorSession } = require('./operator-session.cjs');
 const assert = require('node:assert/strict');
 const appUrl = process.env.APP_URL || 'http://127.0.0.1:5176';
 
@@ -12,13 +13,8 @@ const appUrl = process.env.APP_URL || 'http://127.0.0.1:5176';
     page.on('pageerror', error => errors.push(error.message));
     let positionsFailed = false;
     let closeCalls = 0;
-    await page.addInitScript(() => {
-      localStorage.setItem('sb-bydbweyercozwdxcbase-auth-token', JSON.stringify({
-        access_token: 'test-token', refresh_token: 'test-refresh', token_type: 'bearer',
-        expires_at: Math.floor(Date.now() / 1000) + 3600,
-        user: { id: '00000000-0000-0000-0000-000000000001', email: 'operator@example.invalid' },
-      }));
-    });
+    await page.addInitScript(setOperatorSession);
+    await page.routeWebSocket('**/*', socket => socket.close());
     await page.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());

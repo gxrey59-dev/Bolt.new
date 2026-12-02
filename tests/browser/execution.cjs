@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { setOperatorSession } = require('./operator-session.cjs');
 const assert = require('node:assert/strict');
 (async () => {
  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args:['--no-sandbox'] });
@@ -6,7 +7,8 @@ const assert = require('node:assert/strict');
  page.setDefaultTimeout(15000);
  const errors=[]; page.on('pageerror',e=>errors.push(e.message));
  let failed = false;
- await page.addInitScript(() => localStorage.setItem('sb-bydbweyercozwdxcbase-auth-token', JSON.stringify({ access_token:'test-token',refresh_token:'test-refresh',token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'00000000-0000-0000-0000-000000000001',email:'operator@example.invalid'} })));
+ await page.addInitScript(setOperatorSession);
+ await page.routeWebSocket('**/*', socket => socket.close());
  await page.route('**/*', async route => {
   const u=new URL(route.request().url());
   if(u.hostname==='127.0.0.1') return route.continue();

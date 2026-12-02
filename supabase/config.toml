@@ -53,3 +53,6 @@ verify_jwt = false
 
 [functions.paysponge-relay]
 verify_jwt = false
+
+[functions.rise-merchant-metrics]
+verify_jwt = false

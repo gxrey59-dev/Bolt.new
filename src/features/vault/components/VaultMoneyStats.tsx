@@ -14,6 +14,20 @@ interface MoneyStats {
   wallets: Wallet[];
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isAmount = (value: unknown) =>
+  value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
+
+function isMoneyStats(value: unknown): value is MoneyStats {
+  return isRecord(value) && typeof value.observedAt === 'string' && Number.isFinite(Date.parse(value.observedAt)) &&
+    isAmount(value.estimatedUsd) && Array.isArray(value.wallets) && value.wallets.every((wallet: unknown) =>
+      isRecord(wallet) && typeof wallet.id === 'string' && typeof wallet.address === 'string' &&
+      isAmount(wallet.estimatedUsd) && Array.isArray(wallet.assets) && wallet.assets.every((asset: unknown) =>
+        isRecord(asset) && typeof asset.network === 'string' && typeof asset.symbol === 'string' &&
+        isAmount(asset.quantity) && isAmount(asset.estimatedUsd)));
+}
+
 const names: Record<string, string> = {
   'evm-primary': 'Primary EVM',
   'evm-secondary': 'Secondary EVM',
@@ -33,7 +47,8 @@ export function VaultMoneyStats() {
     const abort = new AbortController();
     async function refresh() {
       try {
-        const next = await vaultCall<MoneyStats>('wallet-stats', {}, AbortSignal.any([abort.signal, AbortSignal.timeout(22_000)]));
+        const next = await vaultCall<unknown>('wallet-stats', {}, AbortSignal.any([abort.signal, AbortSignal.timeout(22_000)]));
+        if (!isMoneyStats(next)) throw new Error('Malformed wallet stats');
         if (!stopped) { setStats(next); setUnavailable(false); }
       } catch {
         if (!stopped) { setStats(null); setUnavailable(true); }
