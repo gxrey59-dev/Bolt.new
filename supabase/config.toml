@@ -43,3 +43,7 @@ verify_jwt = false
 
 [functions.omni-earnings-reconcile]
 verify_jwt = false
+
+# The merchant has no Supabase sign-in. x402 validates payment on the paid route.
+[functions.agent-merchant]
+verify_jwt = false
