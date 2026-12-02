@@ -61,8 +61,9 @@ private archive, and wallet settings), then deploy `vault-finance` and, only for
 Edge Functions. Do not reapply old migrations or enable scheduled trading or
 sweeps as part of the frontend rollout.
 
-The operator-only wallet settings are server-side. Alternatively, set `RISE_VAULT_PRIMARY_EVM` and `RISE_VAULT_SECONDARY_EVM` to the verified
-Base sender and sweep destination in the Edge Function environment. Set
-`RISE_VAULT_BTC` and `RISE_VAULT_SOLANA` if those wallets should be monitored.
-These are addresses only. Do not enter private keys. Missing Base configuration
-disables invoicing and sweeps.
+The wallet profile is operator-only and server-side. Configure it in the
+private wallet settings table. A missing profile fails closed, with no default
+destination. Base USDC checkout goes to the primary EVM wallet. Manual Base
+USDC sweeps use the secondary EVM wallet. Bitcoin and Solana are read-only.
+The legacy exchange and Polygon wallet outflows are also checked against the
+same approved EVM pair without enabling or rerouting either rail.

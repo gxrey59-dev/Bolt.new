@@ -64,11 +64,12 @@ Deno.serve(async (req: Request) => {
     if (input.action === 'revenue-score') return reply(await summary());
     const configured = await db.rpc('rise_vault_wallet_settings');
     if (configured.error) return reply({ message: 'Vault wallet settings are unavailable.' }, 503);
-    const settings = (configured.data ?? {}) as WalletSettings;
-    const primary = (settings.primary_evm ?? Deno.env.get('RISE_VAULT_PRIMARY_EVM') ?? '').trim().toLowerCase();
-    const secondary = (settings.secondary_evm ?? Deno.env.get('RISE_VAULT_SECONDARY_EVM') ?? '').trim().toLowerCase();
-    const btc = (settings.btc ?? Deno.env.get('RISE_VAULT_BTC') ?? '').trim().toLowerCase();
-    const solana = (settings.solana ?? Deno.env.get('RISE_VAULT_SOLANA') ?? '').trim();
+    const settings = configured.data as WalletSettings | null;
+    if (!settings) return reply({ message: 'No owner treasury profile is configured.' }, 503);
+    const primary = (settings.primary_evm ?? '').trim().toLowerCase();
+    const secondary = (settings.secondary_evm ?? '').trim().toLowerCase();
+    const btc = (settings.btc ?? '').trim().toLowerCase();
+    const solana = (settings.solana ?? '').trim();
     const vaults = [
       { id: 'evm-primary', address: validRecipient(primary) ? primary : '' },
       { id: 'btc-segwit', address: /^bc1[a-z0-9]{11,87}$/.test(btc) ? btc : '' },
@@ -136,6 +137,9 @@ Deno.serve(async (req: Request) => {
     const args = { id: input.id, payer: primary, hash };
     const item = await run<Item | null>(payout ? 'get_sweep' : 'invoice', args);
     if (!item) return reply({ message: 'Record not found.' }, 404);
+    if (payout ? item.payer !== primary || item.recipient !== secondary : item.recipient !== primary) {
+      return reply({ message: 'That record does not match the owner treasury profile.' }, 409);
+    }
     if (item.tx_hash && item.tx_hash !== hash) return reply({ message: 'A different transaction is already associated with this record.' }, 409);
     if (payout ? item.finalized_at : item.tx_hash) return reply({ message: 'Already finalized.' });
     const failure = await verifyPayment(baseRpc, item, hash, payout ? [] : [primary, secondary]);

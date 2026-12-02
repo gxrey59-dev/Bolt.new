@@ -210,6 +210,11 @@ async function updateSettings(req: Request, userId: string) {
   if (!current) return json({ error: "Create the swarm wallet first" }, 404);
   const cold = rawCold ? getAddress(rawCold) : null;
   if (cold && cold.toLowerCase() === current.address.toLowerCase()) return json({ error: "Cold storage must be a different wallet" }, 400);
+  if (cold) {
+    const allowedDestination = await supabase.rpc("rise_is_owner_evm_destination", { p_address: cold });
+    if (allowedDestination.error) return json({ error: "Owner treasury allowlist unavailable." }, 503);
+    if (allowedDestination.data !== true) return json({ error: "Cold storage must be an approved owner wallet." }, 403);
+  }
 
   const coldChanged = (cold ?? "").toLowerCase() !== (current.cold_address ?? "").toLowerCase();
   const now = new Date().toISOString();

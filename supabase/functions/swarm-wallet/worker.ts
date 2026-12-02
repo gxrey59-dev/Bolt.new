@@ -99,6 +99,10 @@ export async function runSweepWorker(supabase: SupabaseClient) {
   if (await reconcile(supabase) > 0) return finishRun(supabase, "Waiting for the previous transfer to confirm");
   if (!wallet.auto_withdraw_enabled) return finishRun(supabase, "Auto-withdraw is off");
   if (!wallet.cold_address) return finishRun(supabase, "No cold storage address set");
+  const allowedDestination = await supabase.rpc("rise_is_owner_evm_destination", { p_address: wallet.cold_address });
+  if (allowedDestination.error || allowedDestination.data !== true) {
+    return finishRun(supabase, "Cold storage destination not verified against owner treasury.");
+  }
   if (wallet.cold_address.toLowerCase() === wallet.address.toLowerCase()) return finishRun(supabase, "Cold address cannot be the swarm wallet");
   const setAt = wallet.cold_address_set_at ? new Date(wallet.cold_address_set_at).getTime() : Date.now();
   if (Date.now() - setAt < COLD_ADDRESS_DELAY_MS) return finishRun(supabase, "New cold address is in its 24-hour safety delay");
