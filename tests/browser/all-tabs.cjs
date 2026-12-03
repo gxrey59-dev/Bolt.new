@@ -110,11 +110,19 @@ async function setup(page) {
           const r=button.getBoundingClientRect();
           return r.top>=0 && r.bottom<=innerHeight && r.height>=44;
         })),true,'all tablet controls fit and are touch-sized');
+        // Bolt Hosting overlays its own 42px badge after the app mounts.
+        await page.evaluate(()=>{
+          const badge=document.createElement('div');
+          badge.setAttribute('data-host-badge','');
+          Object.assign(badge.style,{position:'fixed',right:'16px',bottom:'16px',height:'42px',width:'194px',zIndex:'2147483647'});
+          document.body.append(badge);
+        });
         await page.getByRole('button',{name:'Open Oracle'}).tap();
         await page.getByRole('textbox',{name:'Your direction'}).fill('status');
         await page.getByRole('button',{name:'Send',exact:true}).tap();
         await page.getByRole('log').getByText('Oracle Pit Lane',{exact:true}).waitFor();
         await page.getByRole('button',{name:'Hide Oracle'}).tap();
+        await page.locator('[data-host-badge]').evaluate(badge=>badge.remove());
       }
       for (const [label,heading] of tabs) {
         if(label==='Live Execution') fx.delayHistory();

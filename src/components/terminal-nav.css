@@ -13,8 +13,8 @@
 .pit-access{position:relative;margin:auto;max-width:38rem;padding:18px 20px 6rem}
 .pit-access-title{display:flex;align-items:center;justify-content:space-between;gap:1rem;color:#dae5e8}
 .pit-access-title h2{font-size:1.15rem;font-weight:600}.pit-access-title a{font-size:.78rem}
-.oracle-dock{position:fixed;z-index:65;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));max-width:calc(100vw - 32px);font-family:ui-monospace,monospace}
-.oracle-dialog{max-width:100%;overscroll-behavior:contain}
+.oracle-dock{position:fixed;z-index:65;right:max(16px,env(safe-area-inset-right));bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);font-family:ui-monospace,monospace}
+.oracle-dialog{max-width:100%;max-height:min(74dvh,calc(100dvh - 142px - env(safe-area-inset-bottom,0px)));overscroll-behavior:contain}
 .oracle-bubble{min-height:48px;display:flex;align-items:center;gap:.65rem;margin-left:auto;padding:.65rem 1.1rem;border:1px solid #f5abc9;border-radius:2rem;background:linear-gradient(145deg,#37212f,#17141d);color:#ffdfed;box-shadow:0 3px 20px #08080dd9,0 0 11px #ff82b72b;font-size:.9rem;font-weight:650}
 .oracle-bubble:focus-visible{outline:2px solid white;outline-offset:3px}
 @media (min-width:600px) and (max-width:1400px){
