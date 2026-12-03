@@ -113,7 +113,15 @@ async function fingerprint(input: unknown, signature: unknown) {
 }
 export function createMerchant(backend: RecoveryBackend | Backend, base: string, clock = () => Math.floor(Date.now() / 1000)) {
   const direct = 'settle' in backend ? backend : null;
-  const closed = () => reply({ reject: 'wallet_controls_unavailable', admission: 'closed', terms: base + '/manifest' }, 503);
+  const recoveryPolicy = {
+    status: 'receipt_recovery_only',
+    admission: jobTerms.admission,
+    reason: jobTerms.reason,
+    terms: base + '/manifest',
+    paymentInstructions: null,
+    instruction: 'Retry only an existing paid request with the original body and authorization.',
+  };
+  const closed = () => reply({ reject: jobTerms.reason, ...recoveryPolicy }, 403);
   const resource = { url: `${base}/reconcile`, description: 'Reconcile two sets of transaction amounts by ID. One paid call.', mimeType: 'application/json' };
   const challenge = (error = 'Payment required') => {
     if (!direct) return closed();
@@ -141,7 +149,7 @@ export function createMerchant(backend: RecoveryBackend | Backend, base: string,
       if (!direct) return reply({name: 'RISE Agent Merchant', verifiedJobs: jobTerms,
         links: {reputation: base + '/reputation', discovery: base + '/discovery'},
         legacy: {status: 'receipt_recovery_only', method: 'POST', url: base + '/reconcile',
-          instruction: 'Retry only an existing paid request with the original body and authorization.'}});
+          instruction: recoveryPolicy.instruction}});
       return reply({ name: 'RISE Agent Merchant', protocol: 'x402', x402Version: 2, resource, method: 'POST',
         links: { discovery: base + '/discovery', reputation: `${base}/reputation` },
         price: { display: '0.01 USDC', ...TERMS }, limit: { rowsPerList: 100, bodyBytes: 32768 },
@@ -149,7 +157,10 @@ export function createMerchant(backend: RecoveryBackend | Backend, base: string,
         agentInstructions: 'POST JSON, sign the HTTP 402 terms, then retry with PAYMENT-SIGNATURE. Use one unit/currency for both lists.' });
     }
     if (!path.endsWith('/agent-merchant/reconcile')) return reply({ error: 'Not found' }, 404);
-    if (req.method !== 'POST') return reply({ error: 'Use POST' }, 405, { Allow: 'POST, OPTIONS' });
+    if (!direct && req.method === 'GET') return reply(recoveryPolicy);
+    if (req.method !== 'POST') return direct
+      ? reply({ error: 'Use POST' }, 405, { Allow: 'POST, OPTIONS' })
+      : reply({ error: 'Use GET for status or POST for receipt recovery' }, 405, { Allow: 'GET, POST, OPTIONS' });
     const sig = req.headers.get('Payment-Signature');
     // Discovery works without a body. No funds are submitted before validation and report generation.
     if (!sig) return challenge();

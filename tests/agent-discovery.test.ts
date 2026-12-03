@@ -40,10 +40,15 @@ test('live discovery matches the static card and the recovery-only handler', asy
   assert.equal((await handler(get('/discovery', {method:'POST'}))).status, 405);
   assert.equal(card.capabilities[0].availability, manifest.legacy.status);
   assert.equal(contract.outcomes['402'], undefined);
+  assert.equal(card.capabilities[0].statusCheck.url, card.capabilities[0].url);
+  assert.equal(new URL(card.capabilities[0].statusCheck.url).pathname, new URL(manifest.legacy.url).pathname);
+  const status = await handler(get('/reconcile'));
+  assert.equal(status.status, 200);
+  assert.equal((await status.json()).status, card.capabilities[0].statusCheck.mode);
   const response = await handler(get('/reconcile', {method:'POST'}));
-  assert.equal(response.status, 503);
+  assert.equal(response.status, 403);
   assert.equal(response.headers.get('Payment-Required'), null);
-  assert.deepEqual(contract.outcomes['503'].variants[0].match, {reject:(await response.json()).reject});
+  assert.deepEqual(contract.outcomes['403'].match, {reject:(await response.json()).reject});
 });
 
 test('public reputation validates and selects fields, publishes null zero-state ratios, and never charges', async () => {

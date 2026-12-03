@@ -14,6 +14,11 @@
       "id": "reconcile-transaction-amounts",
       "method": "POST",
       "url": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reconcile",
+      "statusCheck": {
+        "method": "GET",
+        "url": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reconcile",
+        "mode": "receipt_recovery_only"
+      },
       "authentication": "none",
       "inputMediaType": "application/json",
       "inputExample": {
@@ -222,16 +227,16 @@
             "paymentState": "no_new_settlement_submitted",
             "action": "use_application_json"
           },
+          "403": {
+            "match": {
+              "reject": "wallet_controls_unavailable"
+            },
+            "paymentState": "no_new_settlement_submitted",
+            "action": "stop_new_request",
+            "retryAfterSeconds": null
+          },
           "503": {
             "variants": [
-              {
-                "match": {
-                  "reject": "wallet_controls_unavailable"
-                },
-                "paymentState": "no_new_settlement_submitted",
-                "action": "stop_new_request",
-                "retryAfterSeconds": null
-              },
               {
                 "match": {
                   "error": "Payment service unavailable. Retry with the same authorization."

@@ -88,12 +88,23 @@ test('production recovery backend publishes 250 bps and refuses fresh unsigned a
   assert.equal(BigInt(terms.starterProfile.minimumReserveAtomic), BigInt(terms.minimumStakeAtomic) * BigInt(terms.reserveMultiple));
   assert.equal(terms.starterProfile.status, 'planned');
   assert.equal(terms.costUpperBoundAtomic, null);
+  const status = await handler(new Request(root + '/reconcile'));
+  assert.equal(status.status, 200);
+  assert.equal(status.headers.get('Cache-Control'), 'no-store');
+  assert.equal(status.headers.get('Payment-Response'), null);
+  assert.deepEqual(await status.json(), {
+    status: 'receipt_recovery_only', admission: 'closed', reason: 'wallet_controls_unavailable',
+    terms: root + '/manifest', paymentInstructions: null,
+    instruction: 'Retry only an existing paid request with the original body and authorization.',
+  });
   for (const request of [req(), req(signed())]) {
     const response = await handler(request);
-    assert.equal(response.status, 503);
+    assert.equal(response.status, 403);
     assert.equal(response.headers.get('Payment-Required'), null);
     assert.equal((await response.json()).reject, 'wallet_controls_unavailable');
   }
+  const unavailable = createMerchant({ ...recovery, load: async () => { throw Error('Recovery storage down'); } }, root, () => 1000);
+  assert.equal((await unavailable(req(signed()))).status, 503);
 });
 
 test('recovery-only handler delivers an existing receipt after authorization expiry', async () => {

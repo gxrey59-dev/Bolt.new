@@ -1,6 +1,6 @@
 # Verified-job wallet risk policy
 
-**The RISE Agent Merchant HTTP service is live and serves Base mainnet receipts. Verified-job admission is closed.** The live manifest reports `escrowWallet: null`, `costUpperBoundAtomic: null`, and `receipt_recovery_only` for the legacy endpoint. An unsigned reconciliation request returns HTTP 503 with `wallet_controls_unavailable`. [Live merchant manifest](https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest)
+**The RISE Agent Merchant HTTP service is live and serves Base mainnet receipts. Verified-job admission is closed.** The live manifest reports `escrowWallet: null`, `costUpperBoundAtomic: null`, and `receipt_recovery_only` for the legacy endpoint. A reconciliation status check (`GET /reconcile`) returns HTTP 200 with `receipt_recovery_only`. New payment requests are refused with HTTP 403 and `wallet_controls_unavailable`. Existing receipt recovery returns 503 only when its backend is unavailable. [Live merchant manifest](https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest)
 
 BaseJobEscrow implements the abstract wallet policy for Base mainnet. Its constructor creates the reserve cage and starts paused. The harness under `test/` can mint fixture tokens and seed fixture history and must never custody real funds. The standalone cage is created by the inheriting wallet during deployment.
 
