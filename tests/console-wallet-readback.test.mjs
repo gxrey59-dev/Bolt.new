@@ -10,11 +10,14 @@ test('unbound reports two router gates, withholds financial stops and amounts',(
   const s=reconcileWalletReadback(router,{status:'unbound'},now);
   assert.deepEqual(names.map(l=>s.lanes[l].state),['paused','unknown','paused','unknown']);
   assert.equal(s.house,undefined);
+  assert.equal(s.verification.costQuote,"no_bound_escrow");
+  assert.equal(s.escrowAddress,null);
 });
 test('recent wallet observations must agree with each router gate',()=>{
   const confirmed=reconcileWalletReadback(router,bound,now);
   assert.ok(names.every(l=>confirmed.lanes[l].state==='paused'));
   assert.equal(confirmed.house.reserveAtomic,0);
+  assert.equal(confirmed.escrowAddress,bound.address);
   const mixed=reconcileWalletReadback(router,{...bound,paused:{...bound.paused,payouts:false}},now);
   assert.equal(mixed.lanes.payouts.state,'unknown');
 });
@@ -24,5 +27,6 @@ test('missing, stale, malformed or failed wallet readbacks never confirm a stop'
     const result=reconcileWalletReadback(router,response,now);
     assert.ok(names.every(l=>result.lanes[l].state==='unknown'));
     assert.equal(result.house,undefined);
+    assert.equal(result.verification,undefined);
   }
 });

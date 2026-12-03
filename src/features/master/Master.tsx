@@ -257,11 +257,18 @@ export default function Master() {
         .querySelector(".mc-palette li.current")
         ?.scrollIntoView({ block: "nearest" });
   }, [palette, cursor]);
+  const escrow = s.stale ? null : snap?.escrowAddress;
+  const evidence = s.stale ? undefined : snap?.verification;
+  const noEscrow = evidence?.reserve === "no_bound_escrow";
+  const quoteLabels = {
+    no_bound_escrow: "NO ESCROW", unsigned: "AWAITING SIGNATURE", expired: "QUOTE EXPIRED",
+    terms_mismatch: "TERMS MISMATCH", issuer_mismatch: "ISSUER MISMATCH", signed: "NO DATA",
+  };
   const publishedCost = !s.stale ? house?.costAtomic : null;
   let priceWarning =
     "Live changes require wallet authorization. This form records an audited proposal.";
   if (
-    !s.terms?.escrowWallet ||
+    !escrow ||
     publishedCost == null ||
     house?.reserveAtomic == null
   )
@@ -363,7 +370,7 @@ export default function Master() {
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   }, [close]);
-  const wallet = s.terms?.escrowWallet ?? snap?.ownerWallet ?? null;
+  const wallet = escrow ?? snap?.ownerWallet ?? null;
   const actions: Action[] = [];
   function add(
     id: string,
@@ -409,14 +416,14 @@ export default function Master() {
     "verify-receipt",
     "Verify receipt signature",
     async () => {
-      if (!job || !s.terms?.escrowWallet) return;
-      await verifyReceipt(job, s.terms.escrowWallet);
+      if (!job || !escrow) return;
+      await verifyReceipt(job, escrow);
       setNotice(
         "Verified signed escrow receipt on finalized Base transaction " +
           job.txHash,
       );
     },
-    s.terms?.escrowWallet &&
+    escrow &&
       job?.receiptSignature &&
       job.txHash &&
       job.executionHash
@@ -770,7 +777,7 @@ export default function Master() {
         </h1>
         <div className="mc-k-data">
           <label>
-            {s.terms?.escrowWallet ? "ESCROW" : "OWNER"}{" "}
+            {escrow ? "ESCROW" : "OWNER"}{" "}
             {button(
               "wallet",
               wallet ? short(wallet) + "…" + wallet.slice(-4) : "—",
@@ -1152,11 +1159,11 @@ export default function Master() {
                     </>,
                   ),
                 )}
-                {dt("Reserve", money(house?.reserveAtomic))}
-                {dt("Reserve ratio", ratioText)}
+                {dt("Reserve", noEscrow ? "NO ESCROW" : evidence?.reserve === "custody_unverified" ? "CUSTODY UNVERIFIED" : money(house?.reserveAtomic))}
+                {dt("Reserve ratio", evidence?.reserve === "shortfall" ? <span className="mc-danger">{ratioText} · SHORTFALL</span> : ratioText)}
                 {dt(
                   "Fail → auto-refund",
-                  house?.autoRefundEnabled == null
+                  noEscrow ? "UNAVAILABLE · NO ESCROW" : house?.autoRefundEnabled == null
                     ? "UNCONFIRMED"
                     : house.autoRefundEnabled
                       ? "ENABLED"
@@ -1166,7 +1173,7 @@ export default function Master() {
                   "Cost bound",
                   publishedCost != null
                     ? money(publishedCost) + " USDC"
-                    : "NO DATA",
+                    : evidence?.costQuote ? quoteLabels[evidence.costQuote] ?? "NO DATA" : "NO DATA",
                 )}
                 {dt("Job intake", s.terms?.admission.toUpperCase())}
               </dl>

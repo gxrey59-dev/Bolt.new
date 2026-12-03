@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { pitRequest, type Status } from "@/lib/usePitStore";
 
 import { operatorFetch } from "@/lib/operatorAuth";
-import { reconcileWalletReadback } from "./walletReadback";
+import { reconcileWalletReadback, type WalletEvidence } from "./walletReadback";
 
 export const lanes = ["intake", "settlement", "queue", "payouts"] as const;
 export type Lane = (typeof lanes)[number];
@@ -70,6 +70,8 @@ interface House {
 }
 interface Snapshot {
   walletStatus?: string;
+  verification?: WalletEvidence;
+  escrowAddress: string | null;
   house?: House;
   ownerWallet: string | null;
   lanes: Record<Lane, LaneState>;

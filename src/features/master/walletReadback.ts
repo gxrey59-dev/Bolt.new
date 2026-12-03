@@ -1,8 +1,13 @@
 import type { Lane, LaneState } from "./store";
 
+export type WalletEvidence = {
+  reserve: "no_bound_escrow" | "covered" | "shortfall" | "custody_unverified";
+  costQuote: "no_bound_escrow" | "signed" | "unsigned" | "expired" | "terms_mismatch" | "issuer_mismatch";
+};
 type Lanes = Record<Lane, LaneState>;
 type Reading = { status: "unbound" | "unverified" } | {
   status: "bound"; address: string; observedAt: string; blockHash: string;
+  verification?: WalletEvidence;
   paused: Record<Lane, boolean>;
   house: { tableLimitAtomic: number | null; walletLimitAtomic: number | null; reserveAtomic: number | null;
     costAtomic: number | null; exposureAtomic: number | null; remainingAtomic: null; autoRefundEnabled: null };
@@ -19,12 +24,12 @@ export function reconcileWalletReadback(router: Lanes, response: Reading | null,
     for (const l of names) {
       if (!unbound || l === "settlement" || l === "payouts") lanes[l] = { ...router[l], state: "unknown" };
     }
-    return { lanes, walletStatus: unbound ? "No escrow configured" : "Wallet readback unavailable", house: undefined };
+    return { lanes, escrowAddress: null, verification: unbound ? {reserve: "no_bound_escrow", costQuote: "no_bound_escrow"} as const : undefined, walletStatus: unbound ? "No escrow configured" : "Wallet readback unavailable", house: undefined };
   }
   for (const l of names) {
     const walletState = response.paused[l] ? "paused" : "running";
     const routerState = l === "intake" || l === "queue" ? router[l].state : router[l].held ? "paused" : "running";
     lanes[l] = { ...router[l], state: walletState === routerState ? walletState : "unknown" };
   }
-  return { lanes, house: response.house, walletStatus: "Base block " + response.blockHash.slice(0, 10) };
+  return { lanes, escrowAddress: response.address, verification: response.verification, house: response.house, walletStatus: "Base block " + response.blockHash.slice(0, 10) };
 }
