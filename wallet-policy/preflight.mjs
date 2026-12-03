@@ -9,8 +9,8 @@ export async function openWalletPreflight(wallet, expected) {
   ]);
   if (BigInt(network.chainId) !== 8453n || address.toLowerCase() !== expected.address.toLowerCase() ||
       code.toLowerCase() !== expected.runtimeCode.toLowerCase()) throw Error('wallet_unverified');
-  const table = await wallet.tableLimit();
-  if (typeof table !== 'bigint' || table < 5_000_000n || table >= 2n**96n) throw Error('invalid_table_limit');
+  const [table, minimum] = await Promise.all([wallet.tableLimit(), wallet.MINIMUM_STAKE()]);
+  if (typeof minimum !== 'bigint' || minimum <= 0n || typeof table !== 'bigint' || table < minimum || table >= 2n**96n) throw Error('invalid_table_limit');
 
   return async function check(buyer, stake) {
     if (typeof stake !== 'bigint' || stake < 0n || stake >= 2n**96n) return {reject:'invalid_amount'};

@@ -8,7 +8,7 @@ test('SANDBOX bound wallet returns structured over-limit refusals before any net
   const runtimeCode='0x6010';
   let calls=0;
   const wallet={
-    getAddress:async()=>address,tableLimit:async()=>5_000_000n,
+    getAddress:async()=>address,tableLimit:async()=>200_000n,MINIMUM_STAKE:async()=>200_000n,
     runner:{provider:{getNetwork:async()=>({chainId:8453n}),getCode:async()=>runtimeCode}},
     checkAdmission:async()=>{calls++;throw Error('network unavailable');},
   };
@@ -17,12 +17,12 @@ test('SANDBOX bound wallet returns structured over-limit refusals before any net
   const times=[];
   for(let i=0;i<200;i++){
     const started=performance.now();
-    const result=await check(address,5_000_001n);
+    const result=await check(address,200_001n);
     times.push(performance.now()-started);
-    assert.deepEqual(result,{reject:'over_table_limit',max:'5000000',requested:'5000001'});
+    assert.deepEqual(result,{reject:'over_table_limit',max:'200000',requested:'200001'});
   }
   assert.equal(calls,0);
-  assert.deepEqual(await check(address,5_000_000n),{reject:'wallet_unavailable'});
+  assert.deepEqual(await check(address,200_000n),{reject:'wallet_unavailable'});
   assert.equal(calls,1);
   times.sort((a,b)=>a-b);
   t.diagnostic('SANDBOX signer-local refusals n=200 p99='+times[197].toFixed(3)+'ms max='+times[199].toFixed(3)+'ms networkCalls=0');

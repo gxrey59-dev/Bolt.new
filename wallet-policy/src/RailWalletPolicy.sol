@@ -33,7 +33,7 @@ contract RailReserveCage {
 /// Integrators must route every money-moving entry point through these controls in the same transaction.
 abstract contract RailWalletPolicy {
     uint256 public constant FEE_BPS = 250;
-    uint256 public constant MINIMUM_STAKE = 5_000_000;
+    uint256 public constant MINIMUM_STAKE = 200_000;
     uint256 public immutable tableLimit;
     uint256 public immutable dailyWalletLimit;
     IBaseUSDC public immutable asset;

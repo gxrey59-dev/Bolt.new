@@ -82,7 +82,11 @@ test('production recovery backend publishes 250 bps and refuses fresh unsigned a
   const handler = createMerchant(recovery, root, () => 1000);
   const terms = (await (await handler(new Request(root + '/manifest'))).json()).verifiedJobs;
   assert.equal(terms.feeBps, 250);
-  assert.equal(terms.minimumStakeAtomic, '5000000');
+  assert.equal(terms.minimumStakeAtomic, '200000');
+  assert.equal(terms.starterProfile.tableLimitAtomic, terms.minimumStakeAtomic);
+  assert.equal(terms.starterProfile.rolling24hPerBuyerAtomic, terms.minimumStakeAtomic);
+  assert.equal(BigInt(terms.starterProfile.minimumReserveAtomic), BigInt(terms.minimumStakeAtomic) * BigInt(terms.reserveMultiple));
+  assert.equal(terms.starterProfile.status, 'planned');
   assert.equal(terms.costUpperBoundAtomic, null);
   for (const request of [req(), req(signed())]) {
     const response = await handler(request);

@@ -84,7 +84,7 @@ contract RailWalletPolicyTest {
 
     function testPriceFloorStrictMarginAndExpiredCost() public {
         require(wallet.fee(5e6) == 125000);
-        expectCode(BUYER, 4_999_999, "below_stake_floor");
+        expectCode(BUYER, 199_999, "below_stake_floor");
         expectCode(BUYER, 5e6, "cost_unverified");
         cost(125000);
         expectCode(BUYER, 5e6, "nonpositive_margin");

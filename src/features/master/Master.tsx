@@ -264,6 +264,10 @@ export default function Master() {
     no_bound_escrow: "NO ESCROW", unsigned: "AWAITING SIGNATURE", expired: "QUOTE EXPIRED",
     terms_mismatch: "TERMS MISMATCH", issuer_mismatch: "ISSUER MISMATCH", signed: "NO DATA",
   };
+  const starter = s.terms?.starterProfile;
+  const starterAmount = (value: string) => /^\d{1,15}$/.test(value) ? money(Number(value)) : null;
+  const starterLimit = starter && starterAmount(starter.tableLimitAtomic);
+  const starterReserve = starter && starterAmount(starter.minimumReserveAtomic);
   const publishedCost = !s.stale ? house?.costAtomic : null;
   let priceWarning =
     "Live changes require wallet authorization. This form records an audited proposal.";
@@ -1176,6 +1180,8 @@ export default function Master() {
                     : evidence?.costQuote ? quoteLabels[evidence.costQuote] ?? "NO DATA" : "NO DATA",
                 )}
                 {dt("Job intake", s.terms?.admission.toUpperCase())}
+                {s.terms?.admission === "closed" && starter?.status === "planned" && starterLimit && starterReserve &&
+                  dt("Planned starter terms", starterLimit + " USDC/job · " + starterReserve + " USDC reserve required")}
               </dl>
               {field && (
                 <form

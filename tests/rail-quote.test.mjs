@@ -17,6 +17,8 @@ test('proposed all-in costs sum to 4000 atomic with zero operator debit',()=>{
   const p=JSON.parse(bytes);
   assert.equal(Object.values(p.perAcceptedJobAtomic).reduce((s,v)=>s+BigInt(v),0n),4000n);
   assert.equal(p.maximumOperatorDebitAtomic,'0');
+  const noMargin={...p,maximumTotalAtomic:'5000',perAcceptedJobAtomic:{...p.perAcceptedJobAtomic,refund:'2000'}};
+  assert.throws(()=>prepareQuote(JSON.stringify(noMargin),contract,'1',1001,1000),/nonpositive margin/);
   assert.throws(()=>prepareQuote(JSON.stringify({...p,maximumTotalAtomic:'1'}),contract,'1',1001,1000));
 });
 test('signing request rejects the token contract, zero address, expired or overlong offers and sequence overflow',()=>{

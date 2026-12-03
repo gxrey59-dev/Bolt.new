@@ -86,6 +86,7 @@ interface Terms {
   escrowWallet: string | null;
   admission: string;
   minimumStakeAtomic: string;
+  starterProfile?: { status: string; tableLimitAtomic: string; minimumReserveAtomic: string };
 }
 interface State {
   snapshot: Snapshot | null;

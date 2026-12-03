@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
+const starterFeeAtomic = 200_000n * 250n / 10_000n;
 const fields = ['execution','verification','network','refund'];
 const maxUint64 = 2n ** 64n - 1n;
 
@@ -18,7 +19,7 @@ export function prepareQuote(bytes, escrow, sequence, expires, now = Math.floor(
       proposal.asset.toLowerCase() !== '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' ||
       fields.some(k=>!/^\d+$/.test(caps[k]) || BigInt(caps[k]) >= 2n**96n) ||
       fields.reduce((total,k)=>total+BigInt(caps[k]),0n) !== BigInt(proposal.maximumTotalAtomic) ||
-      BigInt(proposal.maximumTotalAtomic) >= 125000n || proposal.maximumOperatorDebitAtomic !== '0') {
+      BigInt(proposal.maximumTotalAtomic) >= starterFeeAtomic || proposal.maximumOperatorDebitAtomic !== '0') {
     throw Error('Invalid Base USDC proposal or nonpositive margin at the minimum stake');
   }
   return {

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import "./BaseJobEscrow.t.sol";
-import "../src/BaseCohortEscrow.sol";
+import "../src/BaseStarterEscrow.sol";
 
 contract BaseCohortEscrowTest {
     EscrowVm constant vm = EscrowVm(address(uint160(uint256(keccak256("hevm cheat code")))));
     EscrowTestToken constant token = EscrowTestToken(0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913);
-    uint96 constant stake = 5e6;
+    uint96 constant stake = 200_000;
     bytes32 constant evidence = keccak256("fixture eligibility evidence");
     bytes32 constant reportType = keccak256(
         "Report(bytes32 job,address buyer,address seller,uint96 stake,bytes32 terms,bool passed,bytes32 executionHash)"
@@ -19,7 +19,7 @@ contract BaseCohortEscrowTest {
         vm.chainId(8453);
         vm.warp(40 days);
         vm.etch(address(token), type(EscrowTestToken).runtimeCode);
-        wallet = new BaseCohortEscrow(address(this), address(this), vm.addr(42), vm.addr(43), stake, stake);
+        wallet = new BaseStarterEscrow(address(this), address(this), vm.addr(42), vm.addr(43));
         expiry = uint64(block.timestamp + 3600);
         bytes32 costTerms = wallet.COST_TERMS_HASH();
         bytes32 quote = keccak256(
@@ -97,12 +97,29 @@ contract BaseCohortEscrowTest {
             );
     }
 
+    function testStarterReserveAndJobLimitBoundaries() public {
+        require(wallet.MINIMUM_STAKE() == stake && wallet.tableLimit() == stake && wallet.dailyWalletLimit() == stake);
+        require(wallet.fee(stake) == 5000 && wallet.costBound() == 4000);
+        address buyer = vm.addr(900);
+        (bytes32 code,,) = wallet.checkAdmission(buyer, stake + 1);
+        require(code == "over_table_limit");
+        (code,,) = wallet.checkAdmission(buyer, stake - 1);
+        require(code == "below_stake_floor");
+        token.mint(address(wallet.reserve()), 3_999_999);
+        BaseCohortEscrow.FirstBatch memory batch = orders();
+        (bytes[5] memory consents, bytes memory proof) = auth(batch);
+        vm.expectRevert();
+        wallet.fundFirstBatch(batch, consents, evidence, proof);
+        token.mint(address(wallet.reserve()), 1);
+        wallet.fundFirstBatch(batch, consents, evidence, proof);
+    }
+
     function testColdStartSettlesFiveWithFiveReceiptsAndEnablesOrdinaryBuyer() public {
         BaseCohortEscrow.FirstBatch memory b = orders();
-        token.mint(address(wallet.reserve()), 100e6);
+        token.mint(address(wallet.reserve()), 4e6);
         bytes32 id = fund(b);
         require(
-            wallet.outstanding() == 25e6 && token.balanceOf(address(wallet)) == 25e6
+            wallet.outstanding() == 1e6 && token.balanceOf(address(wallet)) == 1e6
                 && token.balanceOf(address(this)) == 0
         );
         bytes32[5] memory hashes;
@@ -118,14 +135,14 @@ contract BaseCohortEscrowTest {
         reports[4] = reports[0];
         vm.expectRevert();
         wallet.settleFirstBatch(id, hashes, reports);
-        require(token.balanceOf(b.orders[0].seller) == 0 && wallet.outstanding() == 25e6);
+        require(token.balanceOf(b.orders[0].seller) == 0 && wallet.outstanding() == 1e6);
         reports[4] = saved;
         wallet.settleFirstBatch(id, hashes, reports);
         for (uint256 i = 0; i < 5; i++) {
             (uint256 own, uint256 total) = wallet.volume30Days(b.orders[i].buyer);
-            require(own == stake && own * 5 == total && token.balanceOf(b.orders[i].seller) == 4875000);
+            require(own == stake && own * 5 == total && token.balanceOf(b.orders[i].seller) == 195_000);
         }
-        require(token.balanceOf(address(this)) == 625000 && wallet.outstanding() == 0);
+        require(token.balanceOf(address(this)) == 25_000 && wallet.outstanding() == 0);
         (bytes32 reason,,) = wallet.checkAdmission(address(900), stake);
         require(reason == 0);
         vm.expectRevert();
@@ -134,14 +151,14 @@ contract BaseCohortEscrowTest {
 
     function testSignedFailRefundsEntireBatchAndPreservesSpend() public {
         BaseCohortEscrow.FirstBatch memory b = orders();
-        token.mint(address(wallet.reserve()), 100e6);
+        token.mint(address(wallet.reserve()), 4e6);
         bytes32 id = fund(b);
         bytes32 job = wallet.firstJobId(id, 2);
         bytes memory fail = report(b, id, 2, false, "failed");
         wallet.holdLane(RailWalletPolicy.Lane.Payout, true);
         vm.expectRevert();
         wallet.settle(job, false, "failed", fail);
-        require(wallet.outstanding() == 25e6);
+        require(wallet.outstanding() == 1e6);
         wallet.holdLane(RailWalletPolicy.Lane.Payout, false);
         wallet.settle(job, false, "failed", fail);
         require(wallet.activeFirstBatch() == 0 && wallet.outstanding() == 0 && token.balanceOf(address(this)) == 0);
@@ -159,7 +176,7 @@ contract BaseCohortEscrowTest {
         (bytes[5] memory sigs, bytes memory proof) = auth(b);
         vm.expectRevert();
         wallet.fundFirstBatch(b, sigs, evidence, proof);
-        token.mint(address(wallet.reserve()), 100e6);
+        token.mint(address(wallet.reserve()), 4e6);
         bytes memory wrongProof = sign(43, evidence);
         vm.expectRevert();
         wallet.fundFirstBatch(b, sigs, evidence, wrongProof);
@@ -180,7 +197,7 @@ contract BaseCohortEscrowTest {
 
     function testDuplicateBuyerOrSellerAsBuyerRejected() public {
         BaseCohortEscrow.FirstBatch memory b = orders();
-        token.mint(address(wallet.reserve()), 100e6);
+        token.mint(address(wallet.reserve()), 4e6);
         address original = b.orders[4].buyer;
         b.orders[4].buyer = b.orders[3].buyer;
         (bytes[5] memory sigs, bytes memory proof) = auth(b);
@@ -195,7 +212,7 @@ contract BaseCohortEscrowTest {
 
     function testExpiredBatchRefundRespectsSettlementStop() public {
         BaseCohortEscrow.FirstBatch memory b = orders();
-        token.mint(address(wallet.reserve()), 100e6);
+        token.mint(address(wallet.reserve()), 4e6);
         bytes32 job = wallet.firstJobId(fund(b), 0);
         vm.warp(expiry + 1);
         wallet.holdLane(RailWalletPolicy.Lane.Settlement, true);

@@ -72,7 +72,8 @@ export interface RecoveryBackend {
 export type Backend = RecoveryBackend & HistoricalDirectBackend;
 export const jobTerms = Object.freeze({
   version: 'rise-verified-job/v1', admission: 'closed', chainId: 8453, asset: ASSET,
-  assetDecimals: 6, minimumStakeAtomic: '5000000', feeBps: 250,
+  assetDecimals: 6, minimumStakeAtomic: '200000', feeBps: 250,
+  starterProfile: {status: 'planned', tableLimitAtomic: '200000', rolling24hPerBuyerAtomic: '200000', minimumReserveAtomic: '4000000'},
   feeFormula: 'floor(stakeAtomic * feeBps / 10000)', feeTrigger: 'verified_settlement_only',
   strictPositiveMargin: true, costUpperBoundAtomic: null, escrowWallet: null,
   reserveMultiple: 20, buyerMaxShareBps: 2000, concentrationWindowSeconds: 2592000,
