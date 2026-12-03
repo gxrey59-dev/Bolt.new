@@ -241,7 +241,7 @@ export default function WorkspacePanel({
   return (
     <>
       {dataError && <p role="alert">{dataError}</p>}
-      {panel === "play" ? <PlayVault operator /> : renderPanel(panel)}
+      {panel === "play" ? <PlayVault operator onReturn={() => switchTab("pit-lane")} /> : renderPanel(panel)}
     </>
   );
 }

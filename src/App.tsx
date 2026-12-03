@@ -6,12 +6,10 @@ import { OracleDock } from "@/features/oracle/OracleDock";
 import { screens } from "@/features/master/screens";
 
 const Master = lazy(() => import("@/features/master/Master"));
-const Deck = lazy(() => import("./features/master/Deck"));
 const Practice = lazy(() => import("@/features/vault/PlayVault"));
 
 export default function App() {
   const { status } = useOperatorSession();
-  const [deckOpen, setDeckOpen] = useState(false);
   const [publicPlay, setPublicPlay] = useState(location.hash === "#play");
   useEffect(() => {
     const sync = () => setPublicPlay(location.hash === "#play");
@@ -28,9 +26,7 @@ export default function App() {
           </>
         ) : (
           <OperatorGate status={status} allowSignup={false}>
-            {deckOpen
-              ? <Deck onExit={() => setDeckOpen(false)} />
-              : <Master onOpenDeck={() => setDeckOpen(true)} />}
+            <Master />
           </OperatorGate>
         )}
       </Suspense>

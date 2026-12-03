@@ -12,9 +12,15 @@ export type Direction = GameAction | { kind: 'navigate'; screen: string } | { ki
   kind: 'help';
 } | { kind: 'screens' };
 
+const normalize = (text: string) => text.trim().toLowerCase().replace(/[.!?]+$/, '')
+  .replace(/\s+/g, ' ').replace(/^(?:please |can you |could you )+/, '');
+
+export function isTakeControl(text: string): boolean {
+  return /^(take control|take over|give me control|my turn|let me play)( of the game| of the bot| the game| the bot)?$/.test(normalize(text));
+}
+
 export function parseDirection(text: string, screens: Record<string, string>): Direction | null {
-  const s = text.trim().toLowerCase().replace(/[.!?]+$/, '').replace(/^(?:please |can you |could you )/, '')
-    .replace(/\s+/g, ' ');
+  const s = normalize(text);
   if (
     /^(pause|stop|take over|take control|my turn|give me control|let me play)( autoplay| the game| the bot)?$/
       .test(s)

@@ -89,7 +89,13 @@ interface Terms {
   buyerMaxShareBps?: number | null;
   starterProfile?: { status: string; tableLimitAtomic: string; minimumReserveAtomic: string };
 }
-interface State {
+export interface Reputation {
+  verifiedCalls: number;
+  uniqueBuyerWallets: number;
+  repeatBuyerWallets: number;
+  grossUsdcAtomic: string;
+}
+export interface State {
   snapshot: Snapshot | null;
   events: JobEvent[];
   historyReady: boolean;
@@ -98,6 +104,8 @@ interface State {
   stream: boolean;
   pack: Status["pack"];
   packReady: boolean;
+  pit: Status | null;
+  reputation: Reputation | null;
   error: string;
 }
 const initial: State = {
@@ -109,6 +117,8 @@ const initial: State = {
   stream: false,
   pack: null,
   packReady: false,
+  pit: null,
+  reputation: null,
   error: "",
 };
 let state = initial;
@@ -226,7 +236,8 @@ function connect() {
         .then(async (r) => {
           if (!r.ok) throw Error();
           const t = (await r.json()).verifiedJobs;
-          if (t?.chainId !== 8453 || !Number.isInteger(t.feeBps)) throw Error();
+          if (t?.chainId !== 8453 || !Number.isInteger(t.feeBps) || t.feeBps < 0 || t.feeBps > 10000 ||
+            (t.admission !== "open" && t.admission !== "closed")) throw Error();
           if (alive()) publish({ terms: t });
         })
         .catch(() => {
@@ -234,11 +245,25 @@ function connect() {
         }),
       pitRequest<Status>()
         .then((s) => {
-          if (alive()) publish({ pack: s.pack, packReady: true });
+          if (alive()) publish({ pack: s.pack, packReady: true, pit: s });
         })
         .catch(() => {
-          if (alive()) publish({ pack: null, packReady: false });
+          if (alive()) publish({ pack: null, packReady: false, pit: null });
         }),
+      fetch(import.meta.env.VITE_SUPABASE_URL + "/functions/v1/agent-merchant/reputation", {
+        cache: "no-store", signal: AbortSignal.timeout(9000),
+      }).then(async (r) => {
+        if (!r.ok) throw Error();
+        const data = await r.json();
+        if (data.network !== "eip155:8453" || data.asset !== "USDC" || data.assetDecimals !== 6 ||
+          ![data.verifiedCalls, data.uniqueBuyerWallets, data.repeatBuyerWallets].every(n => Number.isSafeInteger(n) && n >= 0) ||
+          data.uniqueBuyerWallets > data.verifiedCalls || data.repeatBuyerWallets > data.uniqueBuyerWallets ||
+          typeof data.grossUsdcAtomic !== "string" || !/^\d{1,30}$/.test(data.grossUsdcAtomic)) throw Error();
+        const { verifiedCalls, uniqueBuyerWallets, repeatBuyerWallets, grossUsdcAtomic } = data;
+        if (alive()) publish({ reputation: { verifiedCalls, uniqueBuyerWallets, repeatBuyerWallets, grossUsdcAtomic } });
+      }).catch(() => {
+        if (alive()) publish({ reputation: null });
+      }),
     ]);
   }
   refresh = read;

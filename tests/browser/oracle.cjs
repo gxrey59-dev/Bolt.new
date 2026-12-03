@@ -2,6 +2,130 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 
+const fixtureHost = 'a'.repeat(32);
+const fixtureCode = 'b'.repeat(32);
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
+async function until(test, name) {
+  const deadline = Date.now() + 7000;
+  do {
+    if (test()) return;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  } while (Date.now() < deadline);
+  assert.fail(name);
+}
+
+async function testPairing(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 800, height: 1080 }, hasTouch: true });
+  try {
+    const errors = [];
+    const room = { step: 0, pending: null, latest: null, acks: [], ended: false, expired: false };
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(require('./operator-session.cjs').setOperatorSession);
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        get: () => globalThis.testBlockClipboard ? undefined : {
+          writeText: async value => { globalThis.testCopiedPrompt = value; },
+        },
+      });
+    });
+    await page.routeWebSocket('**/*', socket => socket.close());
+    await page.route('**/*', async route => {
+      const request = route.request();
+      const target = new URL(request.url());
+      if (target.origin === url.origin) return route.continue();
+      if (target.pathname.endsWith('/rpc/is_app_operator')) {
+        return route.fulfill({ json: true, headers: corsHeaders });
+      }
+      const match = /\/functions\/v1\/oracle-workspace\/(pair|sync|end)$/.exec(target.pathname);
+      if (!match) return route.abort();
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders });
+      assert.equal(request.method(), 'POST');
+      const json = (value, status = 200) => route.fulfill({ json: value, status, headers: corsHeaders });
+      if (match[1] === 'pair') {
+        Object.assign(room, { step: 0, pending: null, latest: null, ended: false, expired: false });
+        return json({ host: fixtureHost, code: fixtureCode, expiresIn: 1800 });
+      }
+      assert.equal(request.headers().authorization, 'Bearer ' + fixtureHost);
+      if (match[1] === 'end') {
+        room.ended = true;
+        return json({ closed: true });
+      }
+      if (room.expired || room.ended) {
+        return route.fulfill({ status: 410, body: 'Pairing unavailable', headers: corsHeaders });
+      }
+      room.latest = request.postDataJSON();
+      if (room.latest.ack === room.step && room.pending) {
+        room.acks.push(room.latest);
+        room.pending = null;
+      }
+      return json({ step: room.step, pending: room.pending });
+    });
+    await page.goto(url.href + '#play');
+    await page.getByRole('button', { name: 'Open Oracle' }).tap();
+    const pair = page.getByRole('button', { name: 'Pair with my ChatGPT' });
+    await pair.tap();
+    const prompt = page.getByRole('textbox', { name: 'ChatGPT pairing prompt' });
+    await prompt.waitFor();
+    assert.match(await prompt.inputValue(), new RegExp(fixtureCode));
+    assert.match(await prompt.inputValue(), /direct_workspace/);
+    const copy = page.getByRole('button', { name: 'Copy pairing prompt' });
+    await copy.tap();
+    assert.equal(await page.evaluate(() => globalThis.testCopiedPrompt), await prompt.inputValue());
+
+    await page.evaluate(() => { globalThis.testBlockClipboard = true; });
+    await copy.tap();
+    const log = page.getByRole('log', { name: 'Oracle conversation' });
+    await log.getByText(/Pairing prompt selected/).waitFor();
+    assert.equal(await prompt.evaluate(el => el.selectionStart === 0 && el.selectionEnd === el.value.length), true);
+
+    const question = 'How should I plan my next move?';
+    const direction = page.getByRole('textbox', { name: 'Your direction' });
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    await direction.fill(question);
+    await send.tap();
+    await log.getByText(/Queued for your Oracle chat/).waitFor();
+    await until(() => room.latest?.question === question && room.latest?.questionId, 'Free-form question was not sent');
+    const questionId = room.latest.questionId;
+    const nextQuestion = 'What should I watch for?';
+    await direction.fill(nextQuestion);
+    await send.tap();
+    await log.getByText(/Queued for your Oracle chat/).nth(1).waitFor();
+    assert.equal(room.latest.questionId, questionId);
+    room.step = 1;
+    room.pending = { direction: 'open Overview', reply: 'Here is your test coaching reply.', questionId };
+    await log.getByText(/Here is your test coaching reply/).waitFor();
+    await log.getByText(/open Overview → Opened Overview/).waitFor();
+    await page.getByText('ChatGPT connected', { exact: true }).waitFor();
+    await until(() => room.acks.some(a => a.ack === 1 && a.question === nextQuestion && a.board.startsWith('Overview')), 'Expected acknowledgement with the next question and the real screen name');
+    assert.notEqual(room.latest.questionId, questionId);
+    room.step = 2;
+    room.pending = { reply: 'All queued questions answered.', questionId: room.latest.questionId };
+    await log.getByText(/All queued questions answered/).waitFor();
+    await until(() => room.acks.some(a => a.ack === 2 && !a.questionId), 'Expected the answered queue to clear');
+
+    await direction.fill('Please give me control.');
+    await send.tap();
+    await log.getByText(/Remote directions are disconnected/).waitFor();
+    await until(() => room.ended, 'Taking control should end the paired room');
+    await prompt.waitFor({ state: 'detached' });
+    await pair.tap();
+    await prompt.waitFor();
+    room.expired = true;
+    await page.getByText('Pairing expired', { exact: true }).waitFor();
+    await pair.waitFor();
+    assert.deepEqual(errors, []);
+    console.log('Oracle pairing, clipboard fallback, two queued replies, verified navigation, takeover and expiry passed with a mock room.');
+  } finally {
+    await page.close();
+  }
+}
+
 async function play() {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
@@ -30,10 +154,12 @@ async function play() {
       return (await last.innerText()).replace(/^Oracle /, '');
     }
     const screens = (await send('list tabs')).split(', ');
-    assert.ok(screens.length >= 17);
+    assert.equal(screens.length, 17, 'Oracle should list the 17 visible operator tabs');
     for (const screen of screens) {
       assert.match(await send('open ' + screen), /^Opened /);
-      assert.ok((await send('status')).startsWith(screen));
+      await page.getByRole('tab', { name: screen, exact: true, selected: true }).waitFor();
+      const status = await send('status');
+      assert.ok(status.startsWith(screen === 'COMMAND' ? 'Pit Lane' : screen), `${screen} status was ${status}`);
     }
     for (const mode of ['guided mastery', 'God mode']) {
       const modeReply = await send(mode);
@@ -78,6 +204,7 @@ async function play() {
     assert.match(await send('play ' + cell), /moves|intercepted|opponent/);
     assert.deepEqual(errors, []);
     console.log(screens.length + ' screens navigated, six rounds completed, manual takeover passed.');
+    await testPairing(browser, url);
   } finally {
     await browser.close();
   }

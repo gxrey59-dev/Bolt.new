@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import {
   Activity,
@@ -13,6 +14,7 @@ import {
   CircleStop,
   Command as Cmd,
   Copy,
+  Gamepad2,
   Gauge,
   Plus,
   Radio,
@@ -34,6 +36,9 @@ import { scorePeriod } from "./score";
 import "./master.css";
 
 import { screens, type Screen } from "./screens";
+import { activeDeckSection, cockpitScreens, deckLabels, deckSections, isCockpitScreen, type CockpitScreen } from "./deckSections";
+import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import DeckEvidence from "./DeckEvidence";
 import { OracleDock } from "../oracle/OracleDock";
 import { signOutOperator } from "@/lib/operatorAuth";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -113,29 +118,41 @@ function Zone({
     <header className="mc-zone">
       <span>
         {icon}
-        {title}
+        <h2>{title}</h2>
       </span>
       {children}
     </header>
   );
 }
 
-export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
+export default function Master() {
   const s = useConsole(),
     snap = s.snapshot;
-  const [panel, setPanel] = useState<Screen>(() => {
+  const [panel, setPanel] = useState<CockpitScreen>(() => {
     const id = location.hash.slice(1);
-    return Object.prototype.hasOwnProperty.call(screens, id)
-      ? (id as Screen)
-      : "pit-lane";
+    return isCockpitScreen(id) ? id : "pit-lane";
   });
-  const panelRef = useRef<Screen>(panel);
+  const panelRef = useRef<CockpitScreen>(panel);
+  const deck = activeDeckSection(panel);
+  const reducedMotion = useReducedMotion();
   const switchPanel = useCallback((id: string) => {
-    if (Object.prototype.hasOwnProperty.call(screens, id)) {
-      panelRef.current = id as Screen;
-      setPanel(id as Screen);
+    if (isCockpitScreen(id)) {
+      const target = id === "deck-command" ? "pit-lane" : id;
+      panelRef.current = target;
+      setPanel(target);
     }
   }, []);
+  function moveTab(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const current = deckSections.indexOf(deck ?? "command");
+    const next = event.key === "Home" ? 0 : event.key === "End" ? deckSections.length - 1
+      : event.key === "ArrowRight" ? (current + 1) % deckSections.length
+      : event.key === "ArrowLeft" ? (current + deckSections.length - 1) % deckSections.length : null;
+    if (next == null) return;
+    event.preventDefault();
+    const id = deckSections[next];
+    switchPanel(`deck-${id}`);
+    document.getElementById(`rise-tab-${id}`)?.focus();
+  }
   useEffect(() => {
     const sync = () => switchPanel(location.hash.slice(1));
     window.addEventListener("hashchange", sync);
@@ -314,7 +331,6 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
     list.current?.scrollTo(0, 0);
   };
   const close = useCallback(() => {
-    switchPanel("pit-lane");
     setPalette(false);
     setDrawer("");
     setAgent("");
@@ -322,7 +338,7 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
     setRegister(false);
     setField(null);
     setConfirm("");
-  }, [switchPanel]);
+  }, []);
   useEffect(() => {
     const el = list.current;
     if (!el) return;
@@ -369,13 +385,15 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
         )
       ) {
         e.preventDefault();
-        input.current?.focus();
+        const current = activeDeckSection(panelRef.current);
+        if (current !== "command" && current !== "stream") switchPanel("deck-stream");
+        requestAnimationFrame(() => input.current?.focus());
       }
     };
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [close]);
-  const wallet = escrow ?? snap?.ownerWallet ?? null;
+  }, [close, switchPanel]);
+  const wallet = s.stale ? null : escrow ?? snap?.ownerWallet ?? null;
   const actions: Action[] = [];
   function add(
     id: string,
@@ -486,29 +504,48 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
     );
     if (b?.getAttribute("aria-expanded") !== "true") b?.click();
   });
-  add("sections", "Open workspace sections", () => setDrawer("sections"));
+  add("sections", "Open workspace sections", () => setDrawer((v) => v === "sections" ? "" : "sections"));
+  for (const id of deckSections)
+    add("deck-" + id, "Open " + id.toUpperCase(), () => {
+      switchPanel("deck-" + id);
+      setDrawer("");
+    });
   for (const [id, name] of Object.entries(screens))
     add("section-" + id, "Open " + name, () => {
       switchPanel(id);
       setDrawer("");
     });
   add("signout", "Sign out", signOutOperator, undefined, true);
+  for (const [id, action, settings] of [
+    ["forge", "Submit music job", "MUSIC_API_URL, MUSIC_API_KEY"],
+    ["mint", "Prepare Base mint", "BASE_RPC, MARKETPLACE_API_URL, MARKETPLACE_API_KEY"],
+    ["sales", "Verify marketplace sale", "BASE_RPC, MARKETPLACE_API_URL, MARKETPLACE_API_KEY"],
+  ]) add("blocked-" + id, action, () => {}, "NOT_CONNECTED · " + settings);
+  const openDocument = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
+  const merchant = import.meta.env.VITE_SUPABASE_URL + "/functions/v1/agent-merchant/";
+  add("open-discovery", "Open discovery JSON", () => { openDocument(import.meta.env.BASE_URL + ".well-known/agent.json"); });
+  add("open-merchant-manifest", "Open merchant manifest", () => { openDocument(merchant + "manifest"); });
+  add("open-public-reputation", "Open reputation JSON", () => { openDocument(merchant + "reputation"); });
   add("utc", "Toggle local / UTC time", () => setUtc((v) => !v));
-  add("alerts", "Open alerts", () =>
-    setDrawer(drawer === "alerts" ? "" : "alerts"),
-  );
-  add("house", "Open Dyno + House", () =>
-    setDrawer(drawer === "house" ? "" : "house"),
-  );
+  add("alerts", "Open alert inbox", () => switchPanel("deck-alerts"));
   add("close", "Close expansion", close);
-  add("runbook", "Open runbook", () => setDrawer("runbook"));
+  add("runbook", "Read operating runbook", () => switchPanel("deck-runbook"));
   add("pause-feed", freeze ? "Resume stream" : "Pause stream", () =>
     setFreeze(freeze ? null : s.events),
   );
-  add("find", "Search job / wallet / agent", () => input.current?.focus());
+  add("find", "Search job / wallet / agent", () => {
+    if (deck !== "command" && deck !== "stream") switchPanel("deck-stream");
+    requestAnimationFrame(() => input.current?.focus());
+  });
   for (const f of filters)
-    add("filter-" + f, "Filter stream " + f, () => filtered(f));
-  add("reg", "Register agent", () => setRegister((v) => !v), off);
+    add("filter-" + f, "Filter stream " + f, () => {
+      if (deck !== "command" && deck !== "stream") switchPanel("deck-stream");
+      filtered(f);
+    });
+  add("reg", "Register agent", () => {
+    if (deck !== "fleet") switchPanel("deck-fleet");
+    setRegister((v) => !v);
+  }, off);
   add(
     "save-agent",
     "Save agent registration",
@@ -528,10 +565,9 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
   );
   for (const a of agents) {
     add("open-" + a.id, "Open agent " + a.name, () => {
+      if (deck !== "command" && deck !== "fleet") switchPanel("deck-fleet");
       setAgent(a.id === agentId ? "" : a.id);
-      document
-        .getElementById("fleet-" + a.id)
-        ?.scrollIntoView({ block: "nearest" });
+      requestAnimationFrame(() => document.getElementById("fleet-" + a.id)?.scrollIntoView({ block: "nearest" }));
     });
     add(
       "hold-" + a.id,
@@ -552,10 +588,14 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
         filtered("all");
         setQuery("");
       }
+      if (deck !== "command" && deck !== "stream") switchPanel("deck-stream");
       select(e);
     });
   if (needle.toLowerCase().startsWith("search job "))
-    add("typed-search", needle, () => search(needle.slice(11)));
+    add("typed-search", needle, () => {
+      if (deck !== "command" && deck !== "stream") switchPanel("deck-stream");
+      search(needle.slice(11));
+    });
   for (const a of alerts) {
     add(
       "ack-" + a.id,
@@ -569,7 +609,7 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
       () => {
         filtered("all");
         search(a.job_id!);
-        setDrawer("");
+        switchPanel("deck-stream");
       },
       a.job_id ? undefined : "No related job",
     );
@@ -582,7 +622,7 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
         setField(key);
         setValue("");
         setOverride(false);
-        setDrawer("house");
+        switchPanel("deck-house");
       },
       off,
     );
@@ -800,9 +840,9 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
           </label>
         </div>
         <div className="mc-tools">
-          {onOpenDeck && <button type="button" onClick={onOpenDeck}>RISE DECK</button>}
-          {button("sections", "17 sections", "mc-sections-toggle")}
-          {button("utc", utc ? "UTC" : "LOCAL")}
+          {button("section-play", <><Gamepad2 size={16} /><span className="mc-tool-label">Strategy Table</span></>, "mc-strategy")}
+          {button("sections", <><SlidersHorizontal size={16} /><span className="mc-tool-label">Workspace tools</span></>, "mc-sections-toggle")}
+          {button("utc", utc ? "UTC" : "LOCAL", "mc-time-tool")}
           <button
             title="Commands (Ctrl+K)"
             aria-label="Command palette"
@@ -817,7 +857,6 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
               {snap ? unread : "—"}
             </>,
           )}
-          {button("house", <SlidersHorizontal size={16} />, "mc-drawer-btn")}
           {button(
             "all-stop",
             <>
@@ -827,7 +866,20 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
           )}
         </div>
       </header>
-      <div className="mc-stops">
+      <LayoutGroup id="rise-deck">
+        <div className="mc-tabs" role="tablist" aria-label="RISE Deck sections" onKeyDown={moveTab}>
+          {deckSections.map((id, i) => (
+            <button type="button" role="tab" key={id} id={`rise-tab-${id}`} aria-controls={`rise-panel-${id}`}
+              aria-selected={deck === id} tabIndex={deck === id || (deck === null && id === "command") ? 0 : -1}
+              onClick={() => { setDrawer(""); switchPanel(`deck-${id}`); }}>
+              {deck === id && <motion.span aria-hidden="true" className="mc-tab-marker" layoutId="rise-active-tab"
+                transition={{ duration: reducedMotion ? 0 : 0.16 }} />}
+              {deckLabels[i]}
+            </button>
+          ))}
+        </div>
+      </LayoutGroup>
+      <div className="mc-stops" aria-label="Four subsystem stops">
         {lanes.map((l) => {
           const r = snap?.lanes[l];
           const st = s.stale ? "unknown" : (r?.state ?? "unknown");
@@ -856,24 +908,26 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
       {(notice || s.error) && (
         <output className="mc-notice">{notice || s.error}</output>
       )}
-      {panel !== "pit-lane" && (
-        <section className="mc-workspace-panel" aria-label={screens[panel]}>
-          <Zone icon={<Activity />} title={screens[panel]}>
-            {button("section-pit-lane", "Back to Pit Lane")}
+      {deckSections.filter(id => id !== deck).map(id => (
+        <section hidden role="tabpanel" key={id} id={`rise-panel-${id}`} aria-labelledby={`rise-tab-${id}`} />
+      ))}
+      {!deck && (
+        <section className="mc-workspace-panel" aria-label={screens[panel as Screen]}>
+          <Zone icon={<Activity />} title={screens[panel as Screen]}>
+            {button("section-pit-lane", "Back to Command")}
           </Zone>
           <div className="mc-scroll">
             <ErrorBoundary key={panel}>
               <Suspense fallback={<p>Loading section…</p>}>
-                <WorkspacePanel panel={panel} switchTab={switchPanel} />
+                <WorkspacePanel panel={panel as Screen} switchTab={switchPanel} />
               </Suspense>
             </ErrorBoundary>
           </div>
         </section>
       )}
-      <div
-        className="mc-work"
-        style={panel !== "pit-lane" ? { display: "none" } : undefined}
-      >
+      <div className="mc-content" role={deck ? "tabpanel" : undefined} id={deck ? `rise-panel-${deck}` : undefined}
+        aria-labelledby={deck ? `rise-tab-${deck}` : undefined} tabIndex={deck ? 0 : undefined} hidden={!deck}>
+      <div className="mc-work" data-deck-view={deck ?? ""}>
         <section className="mc-fleet">
           <Zone icon={<Users />} title="Fleet">
             <b>{snap ? agents.length : "—"}</b>
@@ -1059,14 +1113,13 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
               })}
             </div>
           </div>
-          <div className="mc-mobile">FULL CONSOLE REQUIRED</div>
         </section>
-        <aside className={"mc-right " + (drawer === "house" ? "mc-open" : "")}>
+        <aside className="mc-right">
           <Zone icon={<Gauge />} title="Dyno">
             {button("csv", "CSV")}
-            {button("close", <X size={14} />, "mc-drawer-btn")}
           </Zone>
           <div className="mc-scroll">
+            <div className="mc-dyno-content">
             {job ? (
               <div className="mc-dyno-job">
                 <h3>{short(job.id)} / RECEIPT</h3>
@@ -1143,6 +1196,8 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
                 ))}
               </div>
             )}
+            </div>
+            <div className="mc-house-content">
             <Zone icon={<SlidersHorizontal />} title="House">
               <small>BASE USDC</small>
             </Zone>
@@ -1181,7 +1236,7 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
                     ? money(publishedCost) + " USDC"
                     : evidence?.costQuote ? quoteLabels[evidence.costQuote] ?? "NO DATA" : "NO DATA",
                 )}
-                {dt("Job intake", s.terms?.admission.toUpperCase())}
+                {dt("Job intake", s.terms?.admission?.toUpperCase())}
                 {s.terms?.admission === "closed" && starter?.status === "planned" && starterLimit && starterReserve &&
                   dt("Planned starter terms", starterLimit + " USDC/job · " + starterReserve + " USDC reserve required")}
               </dl>
@@ -1216,11 +1271,12 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
               )}
               {button("runbook", "Runbook ↗")}
             </div>
+            </div>
           </div>
         </aside>
       </div>
-      <footer className="mc-throttle">
-        <strong>THROTTLE</strong>
+      <footer className="mc-throttle" data-deck-view={deck ?? ""}>
+        <h2>Throttle</h2>
         {button(
           "pack5",
           <>
@@ -1247,29 +1303,11 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
           </abbr>
         </span>
       </footer>
-      <OracleDock
-        screens={screens}
-        home="pit-lane"
-        getScreen={() => panelRef.current}
-        onNavigate={switchPanel}
-      />
-      {drawer === "sections" && (
-        <aside className="mc-inbox">
-          <Zone icon={<Activity />} title="Workspace sections">
-            {button("close", <X />)}
-          </Zone>
-          <div className="mc-sections">
-            {Object.entries(screens).map(([id, label]) =>
-              button("section-" + id, label),
-            )}
-          </div>
-        </aside>
-      )}
-      {drawer === "alerts" && (
-        <aside className="mc-inbox">
-          <Zone icon={<Bell />} title="Alert inbox">
-            {button("close", <X />)}
-          </Zone>
+      {deck && <DeckEvidence section={deck} state={s} wallet={wallet} job={job}
+        time={time} money={money} button={button} badge={badge} />}
+      {deck === "alerts" && (
+        <section className="mc-secondary" aria-label="Alert inbox">
+          <Zone icon={<Bell />} title="Alert inbox" />
           {!alerts.length && <p>{snap ? "No alerts" : "NO DATA"}</p>}
           {alerts.map((a) => (
             <article key={a.id}>
@@ -1281,12 +1319,12 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
               {button("ack-" + a.id, a.acknowledged_at ? "Read" : "Mark read")}
             </article>
           ))}
-        </aside>
+        </section>
       )}
-      {drawer === "runbook" && (
-        <aside className="mc-inbox">
+      {deck === "runbook" && (
+        <section className="mc-secondary" aria-label="Runbook">
           <Zone icon={<Activity />} title="Runbook">
-            {button("close", <X />)}
+            {button("csv", "Export scorecard")}
           </Zone>
           <p>
             Pause All requests four holds. Read each acknowledgement before
@@ -1303,6 +1341,26 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
             unbound. Intake requires a funded reserve and a current signed cost
             quote.
           </p>
+        </section>
+      )}
+      </div>
+      <OracleDock
+        screens={cockpitScreens}
+        listedScreens={deckLabels}
+        home="pit-lane"
+        getScreen={() => panelRef.current}
+        onNavigate={switchPanel}
+      />
+      {drawer === "sections" && (
+        <aside className="mc-inbox">
+          <Zone icon={<Activity />} title="Workspace sections">
+            {button("close", <X />)}
+          </Zone>
+          <div className="mc-sections">
+            {Object.entries(screens).map(([id, label]) =>
+              button("section-" + id, label),
+            )}
+          </div>
         </aside>
       )}
       {palette && (

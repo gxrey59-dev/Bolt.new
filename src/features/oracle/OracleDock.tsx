@@ -1,6 +1,6 @@
 import { MessageCircle, X } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { oracleName, parseDirection } from './commands';
+import { isTakeControl, oracleName, parseDirection } from './commands';
 import { VoiceInput } from './VoiceInput';
 import { currentGame, waitForGame } from './gameBridge';
 
@@ -8,7 +8,13 @@ const edge = import.meta.env.VITE_SUPABASE_URL + '/functions/v1/';
 type ChatLine = { speaker: string; text: string };
 type Room = { host: string; code: string };
 type Ack = { ack: number; result: string };
-type Props = { screens: Record<string, string>; home: string; getScreen?:()=>string; onNavigate?:(screen:string)=>void };
+type Props = {
+  screens: Record<string, string>;
+  listedScreens?: readonly string[];
+  home: string;
+  getScreen?: () => string;
+  onNavigate?: (screen: string) => void;
+};
 const help =
   'Try “list tabs”, “open Performance”, “show public revenue”, “God mode”, “play all three arenas”, “open Vault Lock”, “play B2”, “take 2 from stack A”, “hint” or “pause”. Pair ChatGPT for free-form coaching.';
 
@@ -21,14 +27,15 @@ async function hostCall(path: string, host = '', body = {}) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(9000),
   });
-  const data = await response.json();
-  if (!response.ok) {
-    throw Object.assign(new Error(data.error || 'Connection unavailable'), { status: response.status });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data || typeof data !== 'object') {
+    const message = typeof data?.error === 'string' ? data.error : 'Oracle connection unavailable. Try again.';
+    throw Object.assign(new Error(message), { status: response.status });
   }
   return data;
 }
 
-export function OracleDock({ screens, home, getScreen, onNavigate }: Props) {
+export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [lines, setLines] = useState<ChatLine[]>([]);
@@ -36,6 +43,7 @@ export function OracleDock({ screens, home, getScreen, onNavigate }: Props) {
   const [pairing, setPairing] = useState(false);
   const [connection, setConnection] = useState('');
   const log = useRef<HTMLDivElement>(null);
+  const pairingPrompt = useRef<HTMLTextAreaElement>(null);
   const active = useRef<Room | null>(null);
   const questions = useRef<Array<{ question: string; questionId: string }>>([]);
   const wake = useRef<() => void>(() => {});
@@ -66,7 +74,7 @@ export function OracleDock({ screens, home, getScreen, onNavigate }: Props) {
       }
       return help;
     }
-    if (action.kind === 'screens') return Object.values(screens).join(', ');
+    if (action.kind === 'screens') return (listedScreens ?? Object.values(screens)).join(', ');
     if (action.kind === 'help') return help;
     if (action.kind === 'navigate') {
       navigate(action.screen);
@@ -87,7 +95,12 @@ export function OracleDock({ screens, home, getScreen, onNavigate }: Props) {
       return data.verifiedCalls + ' verified receipts · ' + raw.slice(0, -6) + '.' + raw.slice(-6) +
         ' gross Base USDC. Profit is unverified.';
     }
-    if (action.kind === 'status') return board();
+    if (action.kind === 'status') {
+      if (onGameScreen() && !currentGame()) await waitForGame();
+      if (epoch !== generation.current) return 'Direction canceled.';
+      if (onGameScreen() && !currentGame()) return screen() + ' | Strategy table is still loading.';
+      return board();
+    }
     if (action.kind === 'pause' && !currentGame()) return 'No game is running on this screen.';
     if (action.kind !== 'pause' && (!onGameScreen() || !currentGame())) {
       const target = 'play';
@@ -180,6 +193,11 @@ export function OracleDock({ screens, home, getScreen, onNavigate }: Props) {
     const epoch = generation.current;
     try {
       const next: Room = await hostCall('pair');
+      const token = /^[0-9a-f]{32}$/;
+      if (typeof next.host !== 'string' || typeof next.code !== 'string' ||
+          !token.test(next.host) || !token.test(next.code)) {
+        throw Error('Pairing unavailable. Try again.');
+      }
       if (epoch !== generation.current) {
         void hostCall('end', next.host).catch(() => {});
         return;
@@ -213,7 +231,7 @@ export function OracleDock({ screens, home, getScreen, onNavigate }: Props) {
     if (!text) return;
     setDraft('');
     add('You', text);
-    if (/^(take control|take over|give me control|my turn)[.!]?$/i.test(text)) {
+    if (isTakeControl(text)) {
       takeControl();
       return;
     }
@@ -229,6 +247,20 @@ export function OracleDock({ screens, home, getScreen, onNavigate }: Props) {
       '. Read my workspace and latest question. Coach me as ' + oracleName +
       '. Use direct_workspace for replies and supported directions, then verify the result. Send a short greeting into the app to confirm pairing. Use wait_for_direction to listen while this chat is active. Answer each queued question in the app, then check for the next.'
     : '';
+  async function copyPairingPrompt() {
+    try {
+      if (typeof navigator.clipboard?.writeText === 'function') {
+        await navigator.clipboard.writeText(prompt);
+        add('Oracle', 'Pairing prompt copied. Paste it into your Oracle plugin chat.');
+        return;
+      }
+    } catch {
+      // Tablet browsers and embedded previews may deny clipboard access.
+    }
+    pairingPrompt.current?.focus();
+    pairingPrompt.current?.select();
+    add('Oracle', 'Pairing prompt selected. Use your device’s Copy action, then paste it into Oracle in ChatGPT.');
+  }
   return (
     <aside
       aria-label='Oracle assistant'
@@ -239,7 +271,7 @@ export function OracleDock({ screens, home, getScreen, onNavigate }: Props) {
           <header className='flex items-start justify-between gap-3'>
             <div>
               <h2 className='font-semibold'>{oracleName}</h2>
-              <p className='text-xs text-zinc-400'>{connection || 'Local controls'}</p>
+              <p className='text-xs text-zinc-400' role='status'>{connection || 'Local controls'}</p>
             </div>
             <button
               onClick={takeControl}
@@ -305,15 +337,18 @@ export function OracleDock({ screens, home, getScreen, onNavigate }: Props) {
                   in this open tab. Free-form questions and replies are shared with that session.
                 </p>
                 <code className='break-all select-all'>{room.code}</code>
-                <div className='mt-2 flex gap-3'>
+                <textarea
+                  ref={pairingPrompt}
+                  aria-label='ChatGPT pairing prompt'
+                  className='mt-2 w-full resize-y rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-base'
+                  value={prompt}
+                  rows={3}
+                  readOnly
+                />
+                <div className='mt-2 flex flex-wrap gap-3'>
                   <button
                     className='underline'
-                    onClick={() =>
-                      void navigator.clipboard.writeText(prompt).then(() =>
-                        add('Oracle', 'Pairing prompt copied. Paste it into your Oracle plugin chat.')
-                      ).catch(() =>
-                        add('Oracle', 'Copy the visible code and paste it into your Oracle plugin chat.')
-                      )}
+                    onClick={() => void copyPairingPrompt()}
                   >
                     Copy pairing prompt
                   </button>
