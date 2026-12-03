@@ -1,6 +1,8 @@
 # Verified-job wallet risk policy
 
-**Deployment state:** sandbox. The Base job manifest reports closed admission and no escrow address. The policy is abstract. The harness under `test/` can mint fixture tokens and seed fixture history and must never custody real funds. The standalone cage is created by the inheriting wallet during deployment.
+**The RISE Agent Merchant HTTP service is live and serves Base mainnet receipts. Verified-job admission is closed.** The live manifest reports `escrowWallet: null`, `costUpperBoundAtomic: null`, and `receipt_recovery_only` for the legacy endpoint. An unsigned reconciliation request returns HTTP 503 with `wallet_controls_unavailable`. [Live merchant manifest](https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest)
+
+The wallet policy is abstract and has been exercised in a sandbox. The harness under `test/` can mint fixture tokens and seed fixture history and must never custody real funds. The standalone cage is created by the inheriting wallet during deployment.
 
 Prices and counters use integer native Base USDC units (six decimals). The fee is 250 basis points, rounded down. The minimum stake is 5 USDC. Job intake requires a non-expired, evidence-linked upper bound for all costs. Measured realized costs still belong on the settlement ledger. Table limits and the rolling 24-hour ceiling are immutable per wallet. The acceptance transaction checks the same limits after any signer preflight. A failed job releases open exposure without erasing authorized spend or generating fees.
 
