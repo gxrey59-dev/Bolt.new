@@ -71,6 +71,10 @@ export interface RecoveryBackend {
 }
 export type Backend = RecoveryBackend & HistoricalDirectBackend;
 const pilotScheme = 'rise-escrow-eip3009-v1';
+const challengeStates = {
+  closed: { challengeState: 'admission_closed', nextAction: 'wait_for_admission' },
+  fault: { challengeState: 'challenge_unavailable', nextAction: 'page_operator' },
+} as const;
 const concentrationTiers = [
   { minSettledJobs: 1, maxSettledJobs: 10, buyerMaxShareBps: 10_000 },
   { minSettledJobs: 11, maxSettledJobs: 50, buyerMaxShareBps: 8_000 },
@@ -97,6 +101,7 @@ export const jobTerms = Object.freeze({
   pilot: {
     admission: 'closed', maxBuyers: 1, maxJobs: 1, scheme: pilotScheme,
     authorization: 'ReceiveWithAuthorization', standardExactCompatible: false,
+    ...challengeStates.closed,
   },
   reason: 'wallet_controls_unavailable', paymentInstructions: null
 });
@@ -141,9 +146,8 @@ export function createMerchant(backend: RecoveryBackend | Backend, base: string,
     terms: base + '/manifest',
     challenge: base + '/reconcile',
     challengeMethod: 'GET',
-    challengeState: 'unavailable',
+    ...challengeStates.closed,
     scheme: pilotScheme,
-    nextAction: 'wait_for_admission',
     paymentInstructions: null,
     instruction: 'Retry only an existing paid request with the original body and authorization.',
   };
@@ -221,7 +225,11 @@ export function createMerchant(backend: RecoveryBackend | Backend, base: string,
       await backend.finish(payment, tx.toLowerCase());
       return deliver(tx.toLowerCase());
     } catch {
-      return claimed ? pending() : reply({ error: 'Payment service unavailable. Retry with the same authorization.' }, 503, { 'Retry-After': '5' });
+      return claimed ? pending() : reply({
+        error: 'Payment service unavailable. Retry with the same authorization.',
+        ...challengeStates.fault,
+        replacementAuthorizationSafe: false,
+      }, 503);
     }
   };
 }

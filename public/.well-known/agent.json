@@ -19,7 +19,8 @@
         "method": "GET",
         "url": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reconcile",
         "mode": "receipt_recovery_only",
-        "challengeState": "unavailable"
+        "challengeState": "admission_closed",
+        "nextAction": "wait_for_admission"
       },
       "authentication": "none",
       "inputMediaType": "application/json",
@@ -231,10 +232,11 @@
           },
           "403": {
             "match": {
-              "reject": "wallet_controls_unavailable"
+              "reject": "wallet_controls_unavailable",
+              "challengeState": "admission_closed"
             },
             "paymentState": "no_new_settlement_submitted",
-            "action": "stop_new_request",
+            "action": "wait_for_admission",
             "statusMethod": "GET",
             "statusField": "challenge",
             "retryAfterSeconds": null
@@ -243,11 +245,11 @@
             "variants": [
               {
                 "match": {
-                  "error": "Payment service unavailable. Retry with the same authorization."
+                  "challengeState": "challenge_unavailable"
                 },
                 "paymentState": "unknown",
-                "action": "retry_same_body_and_signature",
-                "retryAfterSeconds": 5
+                "action": "page_operator",
+                "replacementAuthorizationSafe": false
               }
             ]
           },

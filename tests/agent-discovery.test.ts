@@ -47,11 +47,19 @@ test('live discovery matches the static card and the recovery-only handler', asy
   const statusBody = await status.json();
   assert.equal(statusBody.status, card.capabilities[0].statusCheck.mode);
   assert.equal(statusBody.challengeState, card.capabilities[0].statusCheck.challengeState);
+  assert.equal(statusBody.nextAction, card.capabilities[0].statusCheck.nextAction);
   const response = await handler(get('/reconcile', {method:'POST'}));
   assert.equal(response.status, 403);
   assert.equal(response.headers.get('Payment-Required'), null);
   const rejection = await response.json();
-  assert.deepEqual(contract.outcomes['403'].match, { reject: rejection.reject });
+  assert.deepEqual(contract.outcomes['403'].match, { reject: rejection.reject, challengeState: rejection.challengeState });
+  assert.equal(contract.outcomes['403'].action, rejection.nextAction);
+  assert.deepEqual(contract.outcomes['503'].variants[0], {
+    match: { challengeState: 'challenge_unavailable' },
+    paymentState: 'unknown',
+    action: 'page_operator',
+    replacementAuthorizationSafe: false,
+  });
   assert.equal(rejection.challenge, statusBody.challenge);
   assert.equal(contract.outcomes['403'].statusMethod, rejection.challengeMethod);
 });

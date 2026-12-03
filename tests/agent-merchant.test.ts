@@ -107,6 +107,7 @@ test('production recovery backend publishes 250 bps and refuses fresh unsigned a
   assert.deepEqual(terms.pilot, {
     admission: 'closed', maxBuyers: 1, maxJobs: 1, scheme: 'rise-escrow-eip3009-v1',
     authorization: 'ReceiveWithAuthorization', standardExactCompatible: false,
+    challengeState: 'admission_closed', nextAction: 'wait_for_admission',
   });
   const status = await handler(new Request(root + '/reconcile'));
   assert.equal(status.status, 200);
@@ -117,7 +118,7 @@ test('production recovery backend publishes 250 bps and refuses fresh unsigned a
   assert.deepEqual(statusBody, {
     status: 'receipt_recovery_only', admission: 'closed', reason: 'wallet_controls_unavailable',
     terms: root + '/manifest', challenge: root + '/reconcile', challengeMethod: 'GET',
-    challengeState: 'unavailable', scheme: 'rise-escrow-eip3009-v1', nextAction: 'wait_for_admission',
+    challengeState: 'admission_closed', scheme: 'rise-escrow-eip3009-v1', nextAction: 'wait_for_admission',
     paymentInstructions: null,
     instruction: 'Retry only an existing paid request with the original body and authorization.',
   });
@@ -129,7 +130,17 @@ test('production recovery backend publishes 250 bps and refuses fresh unsigned a
     assert.deepEqual(await response.json(), { reject: 'wallet_controls_unavailable', ...statusBody });
   }
   const unavailable = createMerchant({ ...recovery, load: async () => { throw Error('Recovery storage down'); } }, root, () => 1000);
-  assert.equal((await unavailable(req(signed()))).status, 503);
+  const fault = await unavailable(req(signed()));
+  assert.equal(fault.status, 503);
+  assert.equal(fault.headers.get('Payment-Required'), null);
+  assert.equal(fault.headers.get('Payment-Response'), null);
+  assert.equal(fault.headers.get('Retry-After'), null);
+  assert.deepEqual(await fault.json(), {
+    error: 'Payment service unavailable. Retry with the same authorization.',
+    challengeState: 'challenge_unavailable',
+    nextAction: 'page_operator',
+    replacementAuthorizationSafe: false,
+  });
 });
 
 test('recovery-only handler delivers an existing receipt after authorization expiry', async () => {
