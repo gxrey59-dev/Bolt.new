@@ -7,6 +7,7 @@ import worker, { RehearsalRelay } from '../wallet-policy/sepolia/relay-worker.mj
 const origin = 'https://rise-sepolia-rehearsal.gxrey-59.workers.dev';
 const token = 'a'.repeat(64);
 const auth = { authorization: `Bearer ${token}` };
+const v2 = { ...auth, 'x-rise-relay-protocol': '2' };
 
 function relay() {
   const object = new RehearsalRelay();
@@ -71,6 +72,60 @@ test('relay refuses payment header and body types or sizes outside the pilot con
     assert.equal((await r.call('/reconcile', { method: 'POST', headers: { 'content-type': 'application/json', 'payment-signature': signature }, body: '{}' })).status, 400);
   }
   assert.equal((await r.call('/reconcile', { method: 'POST', headers: { 'content-type': 'application/json' }, body: ' '.repeat(4097) })).status, 400);
+});
+
+test('manifest is GET-only and a legacy agent cannot substitute its reconciliation response', async () => {
+  const r = relay();
+  assert.equal((await r.poll(auth)).status, 204);
+  const noExtendedAgent = await r.call('/manifest');
+  assert.equal(noExtendedAgent.status, 503);
+  assert.equal((await noExtendedAgent.json()).reject, 'local_runner_unavailable');
+  assert.equal((await r.poll({ ...v2, authorization: 'Bearer ' + 'b'.repeat(64) })).status, 404);
+  const notPost = await r.call('/manifest', { method: 'POST' });
+  assert.equal(notPost.status, 405);
+  assert.equal(notPost.headers.get('allow'), 'GET');
+  assert.equal((await r.call('/manifest?extra')).status, 404);
+  assert.equal((await r.call('/manifest/private')).status, 404);
+  assert.equal((await r.poll(v2)).status, 204);
+  const waiting = r.call('/manifest', { headers: { cookie: 'private', 'x-rise-relay-protocol': '2' } });
+  await setImmediate();
+  assert.equal((await r.poll(auth)).status, 204);
+  const job = await (await r.poll(v2)).json();
+  assert.equal(job.path, '/manifest');
+  assert.equal(job.method, 'GET');
+  assert.deepEqual(job.headers, {});
+  assert.equal(job.body, null);
+  const body = '{"chainId":84532, "pilot":{"maxJobs":1}}';
+  assert.equal((await r.reply({ id: job.id, status: 200, body, headers: { 'content-type': 'application/json' } })).status, 200);
+  const actual = await waiting;
+  assert.equal(actual.status, 200);
+  assert.equal(await actual.text(), body);
+});
+
+test('valid idempotency keys and discovery link are delivered only through a compatible agent', async () => {
+  const r = relay();
+  const key = 'rehearsal-0x5.a:left_4';
+  const post = value => ({ method: 'POST', headers: { 'content-type': 'application/json', 'idempotency-key': value }, body: '{}' });
+  for (const invalid of ['', 'word with space', 'comma,join', 'a'.repeat(129)]) {
+    assert.equal((await r.call('/reconcile', post(invalid))).status, 400);
+  }
+  for (const path of ['/manifest', '/reconcile']) {
+    assert.equal((await r.call(path, { headers: { 'idempotency-key': key } })).status, 400);
+  }
+  assert.equal((await r.poll(auth)).status, 204);
+  assert.equal((await r.call('/reconcile', post(key))).status, 503);
+  assert.equal((await r.poll(v2)).status, 204);
+  const waiting = r.call('/reconcile', post(key));
+  await setImmediate();
+  assert.equal((await r.poll(auth)).status, 204);
+  const job = await (await r.poll(v2)).json();
+  assert.deepEqual(job.headers, { 'idempotency-key': key, 'content-type': 'application/json' });
+  const link = '<' + origin + '/manifest>; rel="describedby"';
+  assert.equal((await r.reply({ id: job.id, status: 409, body: '{"reject":"already_settled"}', headers: { link, 'set-cookie': 'private' } })).status, 200);
+  const forwarded = await waiting;
+  assert.equal(forwarded.status, 409);
+  assert.equal(forwarded.headers.get('link'), link);
+  assert.equal(forwarded.headers.has('set-cookie'), false);
 });
 
 test('an expired claimed request cannot be delivered or re-queued', async t => {

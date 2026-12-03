@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { privateKeyToAccount } from 'viem/accounts';
 import { verifyPilotGas, readFinalizedBaseGas } from '../wallet-policy/pilot-gas.mjs';
 
 const address = (byte) => '0x' + byte.repeat(40);
@@ -10,6 +11,7 @@ const word = (value) => typeof value === 'string'
   : BigInt(value).toString(16).padStart(64, '0');
 const encoded = (...values) => '0x' + values.map(word).join('');
 const usdc = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const sepoliaUsdc = '0x036cbd53842c5426634e7929541ec2318f3dcf7e';
 const escrow = address('1');
 const buyer = address('2');
 const seller = address('3');
@@ -41,24 +43,25 @@ function receipt(blockNumber, blockHash, txHash, logs) {
     logs: logs.map((log) => ({ ...log, blockHash, transactionHash: txHash, removed: false })),
   };
 }
-const transfer = (from, to, amount) => ({
-  address: usdc, topics: [transferTopic, encoded(from), encoded(to)], data: encoded(amount),
+const transfer = (from, to, amount, asset = usdc) => ({
+  address: asset, topics: [transferTopic, encoded(from), encoded(to)], data: encoded(amount),
 });
 
-function harness({ stake = 200_000n, fee = 5_000n, signatureBytes = signature } = {}) {
+function harness({ stake = 200_000n, fee = 5_000n, signatureBytes = signature, asset = usdc, outcome = 'pass' } = {}) {
+  const refund = outcome === 'refund';
   const funding = receipt('0x10', fundingBlock, fundHash, [
     { address: escrow, topics: [fundedTopic, job, encoded(buyer), encoded(seller)], data: encoded(stake, job, 1000) },
-    { address: usdc, topics: [authorizationTopic, encoded(buyer), job], data: '0x' },
-    transfer(buyer, escrow, stake),
+    { address: asset, topics: [authorizationTopic, encoded(buyer), job], data: '0x' },
+    transfer(buyer, escrow, stake, asset),
   ]);
   const settlement = receipt('0x11', settlementBlock, settleHash, [
-    transfer(escrow, treasury, fee),
-    transfer(escrow, seller, stake - fee),
+    ...(refund ? [transfer(escrow, buyer, stake, asset)]
+      : [transfer(escrow, treasury, fee, asset), transfer(escrow, seller, stake - fee, asset)]),
     { address: escrow, topics: [closedTopic, job],
-      data: encoded(1, stake, fee, execution, 160, 65) + signatureBytes.slice(2).padEnd(192, '0') },
+      data: encoded(refund ? 0 : 1, stake, refund ? 0 : fee, execution, 160, 65) + signatureBytes.slice(2).padEnd(192, '0') },
   ]);
   const updated = { chain: '0x2105', finalized: '0x11', canonical: settlementBlock, operator: encoded(64), code,
-    verifier, fee, timestamp: '0x1f4' };
+    verifier, fee, timestamp: '0x1f4', escrowBalance: 0n };
   const calls = [];
   const rpc = async (method, params) => {
     calls.push([method, params]);
@@ -69,6 +72,7 @@ function harness({ stake = 200_000n, fee = 5_000n, signatureBytes = signature } 
       : { hash: params[0] === '0x10' ? fundingBlock : updated.canonical, number: params[0], timestamp: updated.timestamp };
     if (method === 'eth_getCode') return updated.code;
     if (method === 'eth_call') {
+      if (params[0].to === sepoliaUsdc && params[0].data === '0x70a08231' + word(escrow)) return encoded(updated.escrowBalance);
       if (params[0].to !== escrow) return updated.operator;
       if (params[0].data === '0x61d027b3') return encoded(treasury);
       if (params[0].data === '0x2b7ac3f3') return encoded(updated.verifier);
@@ -183,6 +187,19 @@ test('receipt-only smoke checks Base finality and gas without producing a settle
   await assert.rejects(readFinalizedBaseGas({ tx: fundHash, network: 'ethereum' }, h.rpc), /mainnet or sepolia/);
 });
 
+test('deployment gas cannot be attributed to an unrelated transaction', async () => {
+  const h = harness();
+  h.updated.chain = '0x14a34';
+  const deploymentArgs = { tx: fundHash, network: 'sepolia', deployedContract: escrow, runtimeHash };
+  await assert.rejects(readFinalizedBaseGas(deploymentArgs, h.rpc), /not the creation transaction/);
+  Object.assign(h.funding, { to: null, contractAddress: escrow });
+  const evidence = await readFinalizedBaseGas(deploymentArgs, h.rpc);
+  assert.equal(evidence.deployedContract, escrow);
+  assert.equal(evidence.gas.txHash, fundHash);
+  h.updated.code = '0x6000';
+  await assert.rejects(readFinalizedBaseGas(deploymentArgs, h.rpc), /reviewed deployed code/);
+});
+
 test('measurement-v1 authenticates the report and floor-priced transfers under the pinned Base escrow', async () => {
   const h = measurementHarness();
   const proof = await verifyPilotGas(measurementArgs, h.rpc);
@@ -225,4 +242,56 @@ test('measurement-v1 rejects a mismatched verifier, altered signed data, and inc
   const late = measurementHarness();
   late.updated.timestamp = '0x3e9';
   await assert.rejects(verifyPilotGas(measurementArgs, late.rpc), /block timestamp/);
+});
+
+const sepoliaMeasurementArgs = outcome => ({ ...args, network: 'sepolia', profile: 'measurement-sepolia-v1', expectedTerms: job, outcome });
+async function sepoliaMeasurementHarness(outcome) {
+  // Synthetic signature on a mocked chain only. The key is unrelated to all actual RISE wallet roles.
+  const mockSigner = privateKeyToAccount(hash('9'));
+  const signatureBytes = await mockSigner.signTypedData({
+    domain: { name: 'RISE Job Escrow', version: '1', chainId: 84532, verifyingContract: escrow },
+    primaryType: 'Report',
+    types: { Report: [
+      ['job', 'bytes32'], ['buyer', 'address'], ['seller', 'address'], ['stake', 'uint96'],
+      ['terms', 'bytes32'], ['passed', 'bool'], ['executionHash', 'bytes32'],
+    ].map(([name, type]) => ({ name, type })) },
+    message: { job, buyer, seller, stake: 440_000n, terms: job, passed: outcome === 'pass', executionHash: execution },
+  });
+  const h = measurementHarness({ asset: sepoliaUsdc, outcome, signatureBytes });
+  Object.assign(h.updated, { chain: '0x14a34', verifier: mockSigner.address.toLowerCase() });
+  return h;
+}
+
+test('measurement-sepolia-v1 confirms same terms, typed PASS/refund, exact token payouts and empty escrow', async () => {
+  for (const outcome of ['pass', 'refund']) {
+    const h = await sepoliaMeasurementHarness(outcome);
+    const evidence = await verifyPilotGas(sepoliaMeasurementArgs(outcome), h.rpc);
+    assert.equal(evidence.environment, 'SANDBOX');
+    assert.equal(evidence.profile, 'measurement-sepolia-v1');
+    assert.equal(evidence.escrowBalanceAtomic, '0');
+    assert.equal(evidence.outcome, outcome);
+    assert.equal(evidence.payment.asset, sepoliaUsdc);
+    assert.equal(evidence.payment.amountAtomic, '440000');
+    assert.equal(evidence.payment.refundAtomic, outcome === 'refund' ? '440000' : '0');
+    assert.equal(evidence.payment.treasuryFeeAtomic, outcome === 'refund' ? '0' : '20000');
+    assert.equal(evidence.payment.sellerPayoutAtomic, outcome === 'refund' ? '0' : '420000');
+    assert.deepEqual(h.calls.find(([method, params]) => method === 'eth_call' && params[0].to === sepoliaUsdc)?.[1], [
+      { to: sepoliaUsdc, data: '0x70a08231' + word(escrow) }, { blockHash: settlementBlock, requireCanonical: true },
+    ]);
+    h.updated.escrowBalance = 1n;
+    await assert.rejects(verifyPilotGas(sepoliaMeasurementArgs(outcome), h.rpc), /zero test USDC/);
+  }
+});
+
+test('measurement-sepolia-v1 rejects wrong outcome, short refunds, extraneous transfers and prod use', async () => {
+  const h = await sepoliaMeasurementHarness('refund');
+  await assert.rejects(verifyPilotGas(sepoliaMeasurementArgs('pass'), h.rpc), /signed PASS/);
+  await assert.rejects(verifyPilotGas({ ...sepoliaMeasurementArgs('refund'), network: 'mainnet' }, h.rpc), /profile/);
+  h.settlement.logs[0].data = encoded(439999);
+  await assert.rejects(verifyPilotGas(sepoliaMeasurementArgs('refund'), h.rpc), /buyer refund/);
+  h.settlement.logs[0].data = encoded(440000);
+  h.settlement.logs.push({
+    ...transfer(escrow, treasury, 1, sepoliaUsdc), blockHash: settlementBlock, transactionHash: settleHash, removed: false,
+  });
+  await assert.rejects(verifyPilotGas(sepoliaMeasurementArgs('refund'), h.rpc), /other than the original buyer/);
 });

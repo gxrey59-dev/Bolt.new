@@ -27,11 +27,12 @@ abstract contract BaseSingleBuyerPilotCore is BaseJobEscrowCore {
         address quoteIssuer,
         address buyer,
         uint256 requiredChainId,
-        address usdc
+        address usdc,
+        RailPricing memory pricing
     )
         BaseJobEscrowCore(
-            owner, beneficiary, verifier_, quoteIssuer, uint96(MINIMUM_STAKE), uint96(MINIMUM_STAKE),
-            requiredChainId, usdc
+            owner, beneficiary, verifier_, quoteIssuer, pricing.minimumStake, pricing.minimumStake,
+            requiredChainId, usdc, pricing
         )
     {
         require(
@@ -89,6 +90,6 @@ contract BaseSingleBuyerPilot is BaseSingleBuyerPilotCore {
     address public constant USDC = BASE_USDC;
 
     constructor(address owner, address beneficiary, address verifier_, address quoteIssuer, address buyer)
-        BaseSingleBuyerPilotCore(owner, beneficiary, verifier_, quoteIssuer, buyer, 8453, USDC)
+        BaseSingleBuyerPilotCore(owner, beneficiary, verifier_, quoteIssuer, buyer, 8453, USDC, defaultRailPricing())
     {}
 }

@@ -25,7 +25,7 @@ contract SandboxToken is IBaseUSDC {
 
 // No production contract has a volume-seeding or minting entry point.
 contract SandboxWallet is RailWalletPolicy {
-    constructor(IBaseUSDC t, address owner) RailWalletPolicy(t, owner, owner, 5e6, 10e6) {}
+    constructor(IBaseUSDC t, address owner) RailWalletPolicy(t, owner, owner, 5e6, 10e6, defaultRailPricing()) {}
 
     function fixtureVolume(address who, uint96 amount) external {
         _recordVolume(who, amount);

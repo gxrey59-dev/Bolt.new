@@ -29,11 +29,25 @@ contract RailReserveCage {
     }
 }
 
+uint96 constant RAIL_DEFAULT_MINIMUM_STAKE = 200_000;
+uint16 constant RAIL_DEFAULT_FEE_BPS = 250;
+
+struct RailPricing {
+    uint96 minimumStake;
+    uint16 feeBps;
+    uint96 feeFloor;
+}
+
+function defaultRailPricing() pure returns (RailPricing memory) {
+    return RailPricing(RAIL_DEFAULT_MINIMUM_STAKE, RAIL_DEFAULT_FEE_BPS, 0);
+}
+
 /// Wallet-side risk controls. No production executor or arbitrary-call entry point is supplied.
 /// Integrators must route every money-moving entry point through these controls in the same transaction.
 abstract contract RailWalletPolicy {
-    uint256 public constant FEE_BPS = 250;
-    uint256 public constant MINIMUM_STAKE = 200_000;
+    uint256 public immutable FEE_BPS;
+    uint256 public immutable MINIMUM_STAKE;
+    uint256 public immutable FEE_FLOOR;
     // Bounds worst-case read/write gas. Slots from wallets outside the rolling window are recyclable.
     uint256 public constant MAX_TRACKED_BUYERS = 256;
     uint256 private constant BPS = 10_000;
@@ -78,9 +92,18 @@ abstract contract RailWalletPolicy {
     event CostBoundSet(uint256 atomic, uint64 validThrough, bytes32 evidence);
     event ExposureReserved(bytes32 indexed job, address indexed buyer, uint96 stake);
 
-    constructor(IBaseUSDC usdc, address owner, address treasury, uint96 maximum, uint96 daily) {
+    constructor(
+        IBaseUSDC usdc, address owner, address treasury, uint96 maximum, uint96 daily, RailPricing memory pricing
+    ) {
         require(address(usdc).code.length > 0 && owner != address(0) && treasury != address(0), "configuration");
-        require(maximum >= MINIMUM_STAKE && daily >= maximum, "limits");
+        require(
+            pricing.minimumStake > 0 && pricing.feeBps < BPS && pricing.feeFloor < pricing.minimumStake,
+            "pricing"
+        );
+        require(maximum >= pricing.minimumStake && daily >= maximum, "limits");
+        MINIMUM_STAKE = pricing.minimumStake;
+        FEE_BPS = pricing.feeBps;
+        FEE_FLOOR = pricing.feeFloor;
         controller = owner;
         asset = usdc;
         reserve = new RailReserveCage(usdc, treasury);
@@ -134,8 +157,9 @@ abstract contract RailWalletPolicy {
         return (_trailing(buyerVolume[buyer], 30 days), _trailing(totalVolume, 30 days));
     }
 
-    function fee(uint96 stake) public pure returns (uint256) {
-        return uint256(stake) * FEE_BPS / 10_000;
+    function fee(uint96 stake) public view returns (uint256) {
+        uint256 percentage = uint256(stake) * FEE_BPS / BPS;
+        return percentage > FEE_FLOOR ? percentage : FEE_FLOOR;
     }
 
     /// Use the ordinal of the candidate settlement. Lifetime count only advances on successful settlement.

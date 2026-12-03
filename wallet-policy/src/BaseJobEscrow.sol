@@ -70,8 +70,9 @@ abstract contract BaseJobEscrowCore is RailWalletPolicy {
         uint96 maximum,
         uint96 daily,
         uint256 requiredChainId,
-        address usdc
-    ) RailWalletPolicy(IBaseUSDC(usdc), owner, beneficiary, maximum, daily) {
+        address usdc,
+        RailPricing memory pricing
+    ) RailWalletPolicy(IBaseUSDC(usdc), owner, beneficiary, maximum, daily, pricing) {
         require(
             block.chainid == requiredChainId && independentVerifier != address(0) && quoteIssuer != address(0),
             "configuration"
@@ -251,5 +252,7 @@ contract BaseJobEscrow is BaseJobEscrowCore {
         address quoteIssuer,
         uint96 maximum,
         uint96 daily
-    ) BaseJobEscrowCore(owner, beneficiary, independentVerifier, quoteIssuer, maximum, daily, 8453, USDC) {}
+    ) BaseJobEscrowCore(
+        owner, beneficiary, independentVerifier, quoteIssuer, maximum, daily, 8453, USDC, defaultRailPricing()
+    ) {}
 }
