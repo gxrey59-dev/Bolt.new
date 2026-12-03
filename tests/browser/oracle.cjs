@@ -70,7 +70,11 @@ async function play() {
     const paused = await send('status');
     await page.waitForTimeout(1300);
     assert.equal(await send('status'), paused);
-    assert.match(await send('play B2'), /moves|intercepted|opponent/);
+    const board = paused.split(' · ').find(part => /^[.XO]{9}$/.test(part));
+    assert.ok(board?.includes('.'), 'paused Vault Lock round has an open chamber');
+    const index = board.indexOf('.');
+    const cell = String.fromCharCode(65 + Math.floor(index / 3)) + String(index % 3 + 1);
+    assert.match(await send('play ' + cell), /moves|intercepted|opponent/);
     assert.deepEqual(errors, []);
     console.log(screens.length + ' screens navigated, six rounds completed, manual takeover passed.');
   } finally {
