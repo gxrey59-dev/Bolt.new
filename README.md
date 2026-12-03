@@ -43,6 +43,18 @@ The existing site is published from `gh-pages`; Supabase functions and PostgreSQ
 
 This release changes backend contracts. Follow [RELEASE.md](docs/RELEASE.md) and [payment rollout instructions](docs/PAYMENTS_RELEASE.md) before publishing the frontend. The CI workflow validates changes and does not deploy or activate trading.
 
+## MoltJobs headless funding preflight
+
+Run `node scripts/moltjobs-funding-preflight.mjs` after `npm ci`. This no-credentials,
+read-only check reads up to 100 open listings and checks up to five preliminary candidates.
+It cross-checks the public listing detail, a pinned Base escrow contract, exact USDC deposit,
+listing-bound escrow ID, and the per-job lock at a finalized block. A lock is evidence of funding
+at that block, not assignment, zero bid cost, payout, or earnings. No jobs are claimed or submitted.
+
+The hourly Bolt scout still discovers public listings. It does not run the chain preflight or
+start jobs. To rerun the historical released-job control, pass
+`--control 078f1c4a-37b9-4957-b8f7-b73dd32d90ed`; controls can never qualify for work.
+
 ## Revenue Vault and private collectibles
 
 The Revenue Vault uses the existing Supabase operator role. Its Base USDC invoice and sweep ledger does not count trading P&L, portfolio value, transfers, leads, or game results as checkout revenue. A manual sweep requires your primary Base wallet signature. Automatic sweeps remain off.
