@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { verifyPilotGas } from '../pilot-gas.mjs';
+import { pilotEndpoint } from './endpoint.mjs';
 
 export const scheme = 'rise-escrow-eip3009-v1';
 export const jobInput = { expected: [{ id: 'sandbox-invoice', amountMinor: '200' }], actual: [{ id: 'sandbox-invoice', amountMinor: '200' }] };
@@ -149,30 +150,44 @@ export function createPilotHandler({ chain, manifest, journal, resource, measure
     if (active) return pending(journal.get());
     active = true;
     try { return req.method === 'GET' ? await offerResponse() : await submit(req); }
-    catch (error) {
-      console.error('SANDBOX pilot:', error?.shortMessage ?? error?.message ?? 'request failed');
+    catch {
+      // Upstream wallet/RPC errors can contain request payloads or credentials.
+      console.error('SANDBOX pilot: request failed; inspect the private journal');
       return json({ challengeState: 'challenge_unavailable', nextAction: 'inspect_sandbox_journal' }, 503);
     } finally { active = false; }
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+async function serve({ port, origin, resource }) {
   const { openSepolia, readDeployment } = await import('./chain.mjs');
   const directory = process.env.PILOT_SEPOLIA_DIR || '/tmp/rise-sepolia-private';
   const chain = await openSepolia();
   const manifest = await readDeployment();
   await chain.verifyDeployment(manifest);
   const journal = await fileJournal(join(directory, 'journal.json'));
-  const port = Number(process.env.PILOT_SEPOLIA_PORT || '8789');
-  const origin = 'http://127.0.0.1:' + port;
-  const handler = createPilotHandler({ chain, manifest, journal, resource: origin + '/reconcile' });
+  const handler = createPilotHandler({ chain, manifest, journal, resource });
   createServer(async (incoming, outgoing) => {
-    const request = new Request(origin + incoming.url, {
-      method: incoming.method, headers: incoming.headers,
-      ...(incoming.method === 'POST' ? { body: incoming, duplex: 'half' } : {}),
-    });
-    const response = await handler(request);
+    const target = incoming.url;
+    let request;
+    if (target?.startsWith('/') && !target.startsWith('//') && !target.includes('\\')) {
+      try {
+        request = new Request(origin + target, {
+          method: incoming.method, headers: incoming.headers,
+          ...(incoming.method === 'POST' ? { body: incoming, duplex: 'half' } : {}),
+        });
+      } catch { /* An unsupported method or invalid request must not escape the HTTP boundary. */ }
+    }
+    const response = request ? await handler(request) : json({ reject: 'invalid_request' }, 400);
     outgoing.writeHead(response.status, Object.fromEntries(response.headers));
     outgoing.end(Buffer.from(await response.arrayBuffer()));
-  }).listen(port, '127.0.0.1', () => console.log('SANDBOX: ' + origin + '/reconcile'));
+  }).listen(port, '127.0.0.1', () => console.log('SANDBOX: ' + resource));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const endpoint = pilotEndpoint();
+  try { await serve(endpoint); }
+  catch {
+    console.error('SANDBOX pilot startup failed; check the private deployment state and RPC');
+    process.exitCode = 1;
+  }
 }

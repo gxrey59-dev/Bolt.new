@@ -4,7 +4,7 @@ import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  createPublicClient, createWalletClient, encodeAbiParameters, encodeFunctionData, getAddress,
+  createPublicClient, createWalletClient, encodeAbiParameters, encodeDeployData, encodeFunctionData, getAddress,
   hexToString, http, isAddress, keccak256, parseAbi, parseAbiParameters, parseSignature, stringToHex,
   verifyTypedData, zeroHash,
 } from 'viem';
@@ -27,6 +27,11 @@ const tokenAbi = parseAbi([
   'function decimals() view returns (uint8)',
   'function balanceOf(address) view returns (uint256)',
   'function transfer(address,uint256) returns (bool)',
+]);
+const feeOracle = '0x420000000000000000000000000000000000000F';
+const feeOracleAbi = parseAbi([
+  'function getL1FeeUpperBound(uint256 txSize) view returns (uint256)',
+  'function getOperatorFee(uint256 gasUsed) view returns (uint256)',
 ]);
 
 const ORDER_FIELDS = [
@@ -126,6 +131,22 @@ export async function openSepolia({
   }
   const bytecode = artifact.bytecode.object;
   const abi = artifact.abi;
+  const runtime = artifact.deployedBytecode?.object;
+  const immutableReferences = Object.values(artifact.deployedBytecode?.immutableReferences ?? {}).flat();
+  if (!/^0x(?:[0-9a-f]{2})+$/i.test(runtime ?? '') || !immutableReferences.length ||
+      Object.keys(artifact.deployedBytecode.linkReferences ?? {}).length) throw Error('Pinned Sepolia runtime artifact required');
+  const runtimeSize = (runtime.length - 2) / 2;
+  function maskImmutables(code) {
+    if (typeof code !== 'string' || code.length !== runtime.length) return null;
+    const copy = Buffer.from(code.slice(2), 'hex');
+    for (const { start, length } of immutableReferences) {
+      if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(length) || length <= 0 ||
+          start + length > runtimeSize) throw Error('Invalid immutable reference in Foundry artifact');
+      copy.fill(0, start, start + length);
+    }
+    return copy;
+  }
+  const expectedRuntime = maskImmutables(runtime);
   const constructor = [addresses.relayer, addresses.relayer, addresses.verifier, addresses.quoteIssuer, addresses.buyer];
   const token = (functionName, args) => client.readContract({ address: ASSET, abi: tokenAbi, functionName, args });
   const read = (manifest, functionName, args) => client.readContract({ address: manifest.address, abi, functionName, args });
@@ -175,6 +196,28 @@ export async function openSepolia({
     return { label: 'SANDBOX', network: NETWORK, faucetRecipient: addresses.relayer, ethWei, testUsdcAtomic, buyerUsdcAtomic };
   }
 
+  async function estimateDeploy() {
+    await assertChain();
+    const data = encodeDeployData({ abi, bytecode, args: constructor });
+    const [estimatedGas, fees, balanceWei] = await Promise.all([
+      client.estimateGas({ account: addresses.relayer, data }),
+      client.estimateFeesPerGas({ type: 'eip1559' }),
+      client.getBalance({ address: addresses.relayer }),
+    ]);
+    const gas = (estimatedGas * 3n + 1n) / 2n;
+    const [l1FeeUpperWei, operatorFeeWei] = await Promise.all([
+      // RLP framing, chain ID, gas fields, nonce and signature are not in the deployment calldata.
+      client.readContract({ address: feeOracle, abi: feeOracleAbi, functionName: 'getL1FeeUpperBound',
+        args: [BigInt((data.length - 2) / 2 + 256)] }),
+      client.readContract({ address: feeOracle, abi: feeOracleAbi, functionName: 'getOperatorFee', args: [gas] }),
+    ]);
+    const snapshotMaxDebitWei = gas * fees.maxFeePerGas + l1FeeUpperWei + operatorFeeWei;
+    return { label: 'SANDBOX', network: NETWORK, estimatedGas, gas,
+      maxFeePerGas: fees.maxFeePerGas, maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
+      l1FeeUpperWei, operatorFeeWei, balanceWei, snapshotMaxDebitWei,
+      deployAffordable: balanceWei > snapshotMaxDebitWei };
+  }
+
   async function verifyDeployment(manifest) {
     await assertChain();
     if (!manifest || manifest.label !== 'SANDBOX' || manifest.network !== NETWORK || !equal(manifest.asset, ASSET) ||
@@ -186,7 +229,8 @@ export async function openSepolia({
       ...['controller', 'treasury', 'verifier', 'costProvider', 'pilotBuyer', 'asset', 'reserve', 'tableLimit']
         .map((fn) => read(manifest, fn)),
     ]);
-    if (!code || !equal(sha256(code), manifest.runtimeHash) || !equal(controller, constructor[0]) ||
+    const actualRuntime = maskImmutables(code);
+    if (!actualRuntime?.equals(expectedRuntime) || !equal(sha256(code), manifest.runtimeHash) || !equal(controller, constructor[0]) ||
         !equal(treasury, constructor[1]) || !equal(verifier, constructor[2]) || !equal(costProvider, constructor[3]) ||
         !equal(buyer, constructor[4]) || !equal(asset, ASSET) || !equal(reserve, manifest.reserve) || stake !== STAKE) {
       throw Error('Base Sepolia deployment does not match pinned test runtime and roles');
@@ -293,8 +337,12 @@ export async function openSepolia({
           throw Error('Testnet faucet assets required: ' + stringify(balance));
         }
         await tokenDomain();
-        const tx = await wallet.deployContract({ abi, bytecode, args: constructor });
-        m = { label: 'SANDBOX', network: NETWORK, asset: ASSET, deploymentTx: tx, steps: {} };
+        const deploymentEstimate = await estimateDeploy();
+        console.log('SANDBOX deployment fee preflight ' + stringify(deploymentEstimate));
+        if (!deploymentEstimate.deployAffordable) throw Error('Insufficient test ETH for buffered deployment');
+        const { gas, maxFeePerGas, maxPriorityFeePerGas } = deploymentEstimate;
+        const tx = await wallet.deployContract({ abi, bytecode, args: constructor, gas, maxFeePerGas, maxPriorityFeePerGas });
+        m = { label: 'SANDBOX', network: NETWORK, asset: ASSET, deploymentTx: tx, deploymentEstimate, steps: {} };
         await persist(file, m);
       }
       if (m.label !== 'SANDBOX' || m.network !== NETWORK || !equal(m.asset, ASSET) ||
@@ -353,16 +401,17 @@ export async function openSepolia({
     }
   }
 
-  return { addresses, publicClient: client, status, verifyDeployment, inspect, jobId, signBuyer, fund, settle, receipt,
+  return { addresses, publicClient: client, status, estimateDeploy, verifyDeployment, inspect, jobId, signBuyer, fund, settle, receipt,
     included, deployPilot, readContract: read, abi, asset: ASSET, stake: STAKE, network: NETWORK };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const operation = process.argv[2] ?? 'status';
-    if (!['status', 'deploy'].includes(operation)) throw Error('Use status or deploy on Base Sepolia');
+    if (!['status', 'estimate-deploy', 'deploy'].includes(operation)) throw Error('Use status, estimate-deploy or deploy on Base Sepolia');
     const chain = await openSepolia();
-    console.log(stringify(operation === 'deploy' ? await chain.deployPilot() : await chain.status()));
+    console.log(stringify(operation === 'deploy' ? await chain.deployPilot() :
+      operation === 'estimate-deploy' ? await chain.estimateDeploy() : await chain.status()));
   } catch (error) {
     // Avoid propagating RPC transport errors containing credential-bearing URLs.
     const message = String(error.shortMessage ?? error.message).split('\n')[0].replace(/https:\/\/[^\s'",)]+/g, '[RPC]');

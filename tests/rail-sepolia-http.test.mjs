@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { createPilotHandler, jobInput, scheme } from '../wallet-policy/sepolia/http.mjs';
+import { pilotEndpoint } from '../wallet-policy/sepolia/endpoint.mjs';
 
 const hex = (digit, length) => '0x' + digit.repeat(length);
-const resource = 'https://sandbox.test/reconcile';
+const { resource } = pilotEndpoint({ PILOT_SEPOLIA_PUBLIC_ORIGIN: 'https://sepolia-sandbox.example.org' });
 const funded = hex('2', 64);
 const settled = hex('3', 64);
 const signature = hex('4', 130);
@@ -12,14 +13,17 @@ const id = hex('5', 64);
 const executionHash = '0x' + createHash('sha256').update(JSON.stringify({ input: jobInput,
   report: { matched: 1, missing: 0, unexpected: 0, actualMinusExpectedMinor: '0' } })).digest('hex');
 
-function fixture() {
+function fixture({ inspectError } = {}) {
   let state = {};
   let allowed = true;
   let final = false;
   let sends = 0;
   const chain = {
     addresses: { buyer: hex('a', 40), seller: hex('b', 40) },
-    inspect: async () => ({ allowed, now: 1000n, sequence: 1n, costExpires: 3000n, reason: 'test_buyer_unfunded' }),
+    inspect: async () => {
+      if (inspectError) throw inspectError;
+      return { allowed, now: 1000n, sequence: 1n, costExpires: 3000n, reason: 'test_buyer_unfunded' };
+    },
     jobId: async () => id,
     fund: async () => { sends++; allowed = false; return funded; },
     included: async () => ({status: 'success'}),
@@ -37,6 +41,7 @@ async function authorize(handler) {
   const got = await handler(new Request(resource));
   assert.equal(got.status, 402);
   const challenge = JSON.parse(Buffer.from(got.headers.get('payment-required'), 'base64'));
+  assert.equal(challenge.resource.url, resource);
   const accepted = challenge.accepts[0];
   assert.equal(accepted.network, 'eip155:84532');
   assert.equal(accepted.scheme, scheme);
@@ -78,4 +83,34 @@ test('unfunded Sepolia pilot cannot issue a 402 or solicit authorization', async
   assert.equal(closed.status, 403);
   assert.equal(closed.headers.has('payment-required'), false);
   assert.equal(f.sends(), 0);
+});
+
+
+test('Sepolia endpoint defaults to the local listener and validates a configured public HTTPS origin', () => {
+  assert.deepEqual(pilotEndpoint({}), {
+    port: 8789, origin: 'http://127.0.0.1:8789', resource: 'http://127.0.0.1:8789/reconcile',
+  });
+  assert.deepEqual(pilotEndpoint({ PILOT_SEPOLIA_PORT: '18443', PILOT_SEPOLIA_PUBLIC_ORIGIN: 'https://Sandbox.example.org:8443/' }), {
+    port: 18443, origin: 'https://sandbox.example.org:8443', resource: 'https://sandbox.example.org:8443/reconcile',
+  });
+  for (const publicOrigin of ['', 'http://sandbox.example.org', 'https://sandbox.example.org/admin',
+    'https://sandbox.example.org/.', 'https://user:pass@sandbox.example.org', 'https://sandbox.example.org?key=1',
+    'https://sandbox.example.org#', 'https://sandbox.example.org:0', 'https://127.0.0.1', 'https://a.localhost',
+    'https://[::1]', 'https://sandbox.example.org/ /']) {
+    assert.throws(() => pilotEndpoint({ PILOT_SEPOLIA_PUBLIC_ORIGIN: publicOrigin }), /public HTTPS hostname/);
+  }
+  for (const port of ['0', '65536', '3.14', '']) {
+    assert.throws(() => pilotEndpoint({ PILOT_SEPOLIA_PORT: port }), /PILOT_SEPOLIA_PORT/);
+  }
+});
+
+test('public endpoint suppresses upstream error credentials in responses and logs', async t => {
+  const logs = t.mock.method(console, 'error', () => {});
+  const f = fixture({ inspectError: new Error('RPC private token: do-not-log') });
+  const failed = await f.handler(new Request(resource));
+  assert.equal(failed.status, 503);
+  assert.equal(failed.headers.has('payment-required'), false);
+  assert.doesNotMatch(await failed.text(), /do-not-log/);
+  assert.equal(logs.mock.callCount(), 1);
+  assert.doesNotMatch(JSON.stringify(logs.mock.calls[0].arguments), /do-not-log/);
 });
