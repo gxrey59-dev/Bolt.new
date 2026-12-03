@@ -18,7 +18,7 @@ test('one exact verified tx is reclassified idempotently without altering gross 
       create table autocash_game_private.pit_radio_messages(owner_id uuid);
       create table autocash_game_private.pit_radio_alerts(owner_id uuid);`);
     for (const migration of ['20261202232000_rise_agent_merchant','20261202233500_rise_pit_lane',
-        '20261203000500_rise_agent_merchant_public_stats','20261203002000_rise_pit_cockpit_journal','20261203004000_rise_merchant_internal_proof']) {
+        '20261203000500_rise_agent_merchant_public_stats','20261203002000_rise_pit_cockpit_journal','20261203004000_rise_merchant_internal_proof','20261204000200_public_receipt_status']) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}.sql`,import.meta.url),'utf8'));
     }
     const value=async(query,parameters=[])=>(await db.query(query,parameters)).rows[0].v;
@@ -43,6 +43,10 @@ test('one exact verified tx is reclassified idempotently without altering gross 
     assert.equal(await mark('0x'+'A'.repeat(64)),true);
     assert.equal(await mark(proof),false);
     assert.deepEqual(await getPublic(),originalPublic);
+    const status=()=>value('select public.rise_public_receipt_status() v');
+    assert.deepEqual(await status(),{confirmedCount:'2',grossAtomic:'20000',publicCount:'0',receipts:[]});
+    await db.exec('insert into autocash_game_private.pit_public_receipt_releases(payer,nonce) select payer,nonce from autocash_game_private.agent_merchant_receipts order by payer');
+    assert.deepEqual(await status(),{confirmedCount:'2',grossAtomic:'20000',publicCount:'1',receipts:[{id:'2',amountAtomic:'10000'}]});
     let current=await summary();
     assert.equal(current.baseConfirmedMinor,20000);
     assert.equal(current.baseInternalProofMinor,10000);
