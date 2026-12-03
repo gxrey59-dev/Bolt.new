@@ -149,6 +149,12 @@ abstract contract RailWalletPolicy {
         virtual
         returns (bytes32 reject, uint256 max, uint256 requested)
     {
+        (reject, max, requested) = _checkLimits(buyer, stake);
+        if (reject != 0) return (reject, max, requested);
+        return _concentration(buyer, stake);
+    }
+
+    function _checkLimits(address buyer, uint96 stake) internal view returns (bytes32, uint256, uint256) {
         if (paused) return ("paused", 0, stake);
         if (buyer == address(0)) return ("invalid_buyer", 0, stake);
         if (stake > tableLimit) return ("over_table_limit", tableLimit, stake);
@@ -161,14 +167,18 @@ abstract contract RailWalletPolicy {
         uint256 needed = tableLimit * 20;
         if (outstanding + stake > needed) needed = outstanding + stake;
         if (balance < needed) return ("reserve_shortfall", balance, needed);
-        return _concentration(buyer, stake);
+        return (0, 0, 0);
     }
 
     function _admit(bytes32 id, address buyer, uint96 stake) internal {
         _requireRunning(Lane.Intake);
-        require(id != 0 && jobs[id].buyer == address(0), "job already used");
         (bytes32 code, uint256 maximum, uint256 requested) = checkAdmission(buyer, stake);
         if (code != 0) revert Rejected(code, maximum, requested);
+        _reserveExposure(id, buyer, stake);
+    }
+
+    function _reserveExposure(bytes32 id, address buyer, uint96 stake) internal {
+        require(id != 0 && jobs[id].buyer == address(0), "job already used");
         jobs[id] = Exposure(buyer, stake);
         outstanding += stake;
         pendingStake[buyer] += stake;
@@ -176,7 +186,7 @@ abstract contract RailWalletPolicy {
         emit ExposureReserved(id, buyer, stake);
     }
 
-    // Called atomically with confirmed settlement in a future wallet implementation.
+    // Called by the wallet in the same transaction as disbursement.
     // Failed jobs release the reservation without adding sales volume or fees.
     function _finish(bytes32 id, bool verified) internal {
         _requireRunning(Lane.Settlement);
@@ -187,6 +197,12 @@ abstract contract RailWalletPolicy {
             if (code != 0) revert Rejected(code, maximum, requested);
             _recordVolume(job.buyer, job.stake);
         }
+        _releaseExposure(id);
+    }
+
+    function _releaseExposure(bytes32 id) internal {
+        Exposure memory job = jobs[id];
+        require(job.stake != 0, "no active exposure");
         jobs[id].stake = 0; // retain buyer as replay tombstone
         outstanding -= job.stake;
         pendingStake[job.buyer] -= job.stake;

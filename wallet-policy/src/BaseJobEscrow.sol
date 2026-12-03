@@ -143,6 +143,11 @@ contract BaseJobEscrow is RailWalletPolicy {
     }
 
     function settle(bytes32 job, bool passed, bytes32 executionHash, bytes calldata signature) external {
+        _verifyReport(job, passed, executionHash, signature);
+        _close(job, passed, executionHash, signature);
+    }
+
+    function _verifyReport(bytes32 job, bool passed, bytes32 executionHash, bytes calldata signature) internal view {
         Exposure memory exposure = jobs[job];
         Order memory order = orders[job];
         require(exposure.stake != 0 && block.timestamp <= order.deadline && executionHash != 0, "no live job");
@@ -155,25 +160,29 @@ contract BaseJobEscrow is RailWalletPolicy {
             signature,
             verifier
         );
-        _close(job, exposure, order, passed, executionHash, signature);
     }
 
     function refundExpired(bytes32 job) external {
         Order memory order = orders[job];
         require(order.deadline != 0 && block.timestamp > order.deadline, "not expired");
-        _close(job, jobs[job], order, false, 0, "");
+        _close(job, false, 0, "");
     }
 
-    function _close(
+    function _close(bytes32 job, bool passed, bytes32 executionHash, bytes memory signature) internal virtual {
+        _requireRunning(Lane.Payout);
+        Exposure memory exposure = jobs[job];
+        _finish(job, passed);
+        _disburse(job, exposure, passed, executionHash, signature);
+    }
+
+    function _disburse(
         bytes32 job,
         Exposure memory exposure,
-        Order memory order,
         bool passed,
         bytes32 executionHash,
         bytes memory signature
-    ) private {
-        _requireRunning(Lane.Payout);
-        _finish(job, passed);
+    ) internal {
+        Order memory order = orders[job];
         delete orders[job];
         uint256 charge = passed ? fee(exposure.stake) : 0;
         if (charge != 0) require(asset.transfer(treasury, charge), "fee transfer");
