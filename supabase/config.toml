@@ -65,3 +65,7 @@ verify_jwt = false
 
 [functions.rise-wallet-state]
 verify_jwt = true
+
+# Internal pg_net callback. One-time database ticket authorizes the fixed read-only work.
+[functions.moltjobs-funding]
+verify_jwt = false

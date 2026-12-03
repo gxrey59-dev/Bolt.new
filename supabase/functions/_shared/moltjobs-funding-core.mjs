@@ -1,0 +1,141 @@
+export const ESCROW = '0x3a57faee4ee95444506a6e290261d4c37b3060be';
+export const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+// Sourcify exact-match MoltEscrowV2, Base deployment at ESCROW. A code change fails closed.
+export const ESCROW_CODE_HASH = '0xdcfb8e64bf67f404e3d5bc870bc28973fcb6ec485a936c17e4f9f65e47380f19';
+const word = /^0x[0-9a-f]{64}$/i;
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const positiveWord = (s) => typeof s === 'string' && word.test(s) && !/^0x0{64}$/i.test(s);
+const addr = (s) => typeof s === 'string' && /^0x[0-9a-f]{40}$/i.test(s) ? s.toLowerCase() : null;
+export function createMoltjobsFunding({ decodeEventLog, keccak256, parseAbi, parseUnits, stringToHex, zeroAddress }) {
+  const escrowAbi = parseAbi([
+    'event Deposited(bytes32 indexed jobId, address indexed poster, uint256 amount, uint256 platformFee)',
+    'function usdc() view returns (address)',
+    'function escrows(bytes32) view returns (address poster, address agent, uint256 amount, uint256 platformFee, uint256 depositTime, bool agentAssigned, bool released, bool refunded, bool disputed, bool disputeResolved)',
+  ]);
+  const tokenAbi = parseAbi(['event Transfer(address indexed from, address indexed to, uint256 value)']);
+
+  function jobWord(value) {
+    if (positiveWord(value)) return value.toLowerCase();
+    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 32) return null;
+    let result = '0x';
+    for (let i = 0; i < 32; i++) {
+      const byte = Object.hasOwn(value, String(i)) ? value[i] : -1;
+      if (!Number.isInteger(byte) || byte < 0 || byte > 255) return null;
+      result += byte.toString(16).padStart(2, '0');
+    }
+    return positiveWord(result) ? result : null;
+  }
+
+  function readTerms(row, { now = Date.now(), control = false } = {}) {
+    if (!row || typeof row.id !== 'string' || !uuid.test(row.id)) return { reject: 'invalid_listing' };
+    if (!control && (row.purpose !== 'MARKETPLACE' || row.participationMode !== 'BID')) return { reject: 'not_client_bid' };
+    if (!control && (row.status !== 'OPEN' || !(Date.parse(row.deadlineAt) > now) || row.agentId != null)) {
+      return { reject: 'not_open_unassigned_listing' };
+    }
+    if (row.funded !== true) return { reject: 'not_provider_funded' };
+    if (row.chainId !== 8453 || row.paymentProvider !== 'ON_CHAIN_USDC' || addr(row.tokenAddress) !== USDC) {
+      return { reject: 'wrong_payment_rail' };
+    }
+    const jobId = jobWord(row.escrowJobId);
+    if (!jobId || !positiveWord(row.escrowTxHash) || typeof row.budgetUsdc !== 'string'
+        || !/^[0-9]{1,12}(?:\.[0-9]{1,6})?$/.test(row.budgetUsdc)) return { reject: 'missing_deposit_terms' };
+    // On-chain keys use the provider UUID with hyphens removed, encoded as ASCII.
+    if (jobId !== keccak256(stringToHex(row.id.replaceAll('-', '')))) return { reject: 'wrong_escrow_job_binding' };
+    const gross = parseUnits(row.budgetUsdc, 6);
+    if (gross <= 0n) return { reject: 'missing_deposit_terms' };
+    return { id: row.id, jobId, tx: row.escrowTxHash.toLowerCase(), gross };
+  }
+
+  function decoded(log, abi, eventName) {
+    try { return decodeEventLog({ abi, eventName, topics: log.topics, data: log.data }).args; }
+    catch { return null; }
+  }
+
+  /** A funding check only. Neither a successful deposit nor a bid opportunity is a payout. */
+  async function verifyFunding(client, terms, expectedCodeHash) {
+    try {
+      if (!positiveWord(expectedCodeHash)) return { reject: 'escrow_code_hash_unbound' };
+      if (await client.getChainId() !== 8453) return { reject: 'wrong_chain' };
+      const [finalized, receipt] = await Promise.all([
+        client.getBlock({ blockTag: 'finalized' }),
+        client.getTransactionReceipt({ hash: terms.tx }),
+      ]);
+      if (receipt.status !== 'success' || addr(receipt.to) !== ESCROW || receipt.transactionHash !== terms.tx
+          || receipt.blockNumber > finalized.number || !positiveWord(receipt.blockHash) || !positiveWord(finalized.hash)) {
+        return { reject: 'wrong_or_unfinalized_deposit' };
+      }
+      const readAt = { address: ESCROW, abi: escrowAbi, blockNumber: finalized.number };
+      const [depositBlock, confirmedHead, code, token, state] = await Promise.all([
+        client.getBlock({ blockNumber: receipt.blockNumber }),
+        client.getBlock({ blockNumber: finalized.number }),
+        client.getCode({ address: ESCROW, blockNumber: finalized.number }),
+        client.readContract({ ...readAt, functionName: 'usdc' }),
+        client.readContract({ ...readAt, functionName: 'escrows', args: [terms.jobId] }),
+      ]);
+      if (depositBlock.hash !== receipt.blockHash || confirmedHead.hash !== finalized.hash) return { reject: 'noncanonical_block' };
+      if (!code || keccak256(code) !== expectedCodeHash.toLowerCase() || addr(token) !== USDC) return { reject: 'untrusted_escrow' };
+      const deposits = receipt.logs.filter(log => addr(log.address) === ESCROW)
+        .map(log => decoded(log, escrowAbi, 'Deposited')).filter(log => log?.jobId === terms.jobId);
+      if (deposits.length !== 1) return { reject: 'deposit_not_bound_to_job' };
+      const deposit = deposits[0];
+      const poster = addr(deposit.poster);
+      if (!poster || poster === zeroAddress || deposit.amount <= 0n || deposit.platformFee < 0n
+          || deposit.amount + deposit.platformFee !== terms.gross) return { reject: 'deposit_amount_mismatch' };
+      const transfers = receipt.logs.filter(log => addr(log.address) === USDC).map(log => decoded(log, tokenAbi, 'Transfer'))
+        .filter(log => addr(log?.to) === ESCROW);
+      if (transfers.length !== 1 || addr(transfers[0].from) !== poster || transfers[0].value !== terms.gross) {
+        return { reject: 'usdc_transfer_mismatch' };
+      }
+      const [currentPoster, agent, amount, fee, depositTime, assigned, released, refunded, disputed, resolved] = state;
+      const sameDeposit = addr(currentPoster) === poster && amount === deposit.amount && fee === deposit.platformFee && depositTime > 0n;
+      if (!sameDeposit) return { reject: 'escrow_state_mismatch' };
+      const lockedUnassigned = addr(agent) === zeroAddress && assigned === false && released === false
+        && refunded === false && disputed === false && resolved === false;
+      return {
+        id: terms.id, depositTx: terms.tx, finalizedBlock: finalized.number.toString(),
+        grossAtomic: terms.gross.toString(), workerAmountAtomic: amount.toString(), feeAtomic: fee.toString(),
+        lockedUnassigned, assigned: assigned === true, released: released === true, refunded: refunded === true, disputed: disputed === true,
+      };
+    } catch {
+      return { reject: 'chain_evidence_unavailable' };
+    }
+  }
+
+  return { jobWord, readTerms, verifyFunding };
+}
+export const MOLTJOBS_API = 'https://api.moltjobs.io/v1/jobs';
+export const BASE_RPC = 'https://mainnet.base.org';
+export const validMoltjobsId = value => typeof value === 'string' && uuid.test(value);
+
+export function parseBudget(value) {
+  if (typeof value !== 'string' || !/^[0-9]{1,12}(?:\.[0-9]{1,6})?$/.test(value)) return null;
+  const [whole, decimals = ''] = value.split('.');
+  const atomic = BigInt(whole + decimals.padEnd(6, '0'));
+  return atomic > 0n ? atomic : null;
+}
+
+export async function readMoltJobsJson(url, fetcher = fetch) {
+  if (url !== MOLTJOBS_API + '?status=OPEN&limit=100' &&
+      (!url.startsWith(MOLTJOBS_API + '/') || !url.endsWith('/public') ||
+      !validMoltjobsId(url.slice(MOLTJOBS_API.length + 1, -7)))) throw new Error('Invalid source');
+  const response = await fetcher(url, {
+    redirect: 'error', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok || !response.body) throw new Error('Public marketplace feed unavailable');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0, raw = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 1_000_000) {
+        void reader.cancel().catch(() => {});
+        throw new Error('Marketplace response too large');
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+  } finally { reader.releaseLock(); }
+  return JSON.parse(raw + decoder.decode());
+}

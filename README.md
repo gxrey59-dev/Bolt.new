@@ -51,8 +51,9 @@ It cross-checks the public listing detail, a pinned Base escrow contract, exact 
 listing-bound escrow ID, and the per-job lock at a finalized block. A lock is evidence of funding
 at that block, not assignment, zero bid cost, payout, or earnings. No jobs are claimed or submitted.
 
-The hourly Bolt scout still discovers public listings. It does not run the chain preflight or
-start jobs. To rerun the historical released-job control, pass
+The hourly Bolt scout invokes the same preflight for up to three preliminary discoveries
+using a single-use internal callback. Empty scans never call the funding worker. The worker
+does not start jobs. To rerun the historical released-job control, pass
 `--control 078f1c4a-37b9-4957-b8f7-b73dd32d90ed`; controls can never qualify for work.
 
 ## Revenue Vault and private collectibles
