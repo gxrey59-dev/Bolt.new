@@ -1,5 +1,7 @@
 # RISE Base Sepolia rehearsal
 
+Use the [0.44 / 0.02 USDC measurement runbook](measurement-runbook.md) for the approved one-job rehearsal. The keys, bootstrap amounts and examples below describe the separate legacy 0.20 USDC profile. Do not reuse its deployment or journals for the measurement.
+
 This runner uses chain 84532 and native Circle test USDC. Its HTTP route is
 served independently from the production merchant. Bind a staging proxy
 only if needed. The built-in server listens on loopback, and requests and

@@ -2,15 +2,19 @@
 
 **The RISE Agent Merchant HTTP service is live and serves Base mainnet receipts. Verified-job admission is closed.** The live manifest reports `escrowWallet: null`, `costUpperBoundAtomic: null`, and `receipt_recovery_only` for the legacy endpoint. A reconciliation status check (`GET /reconcile`) returns HTTP 200 with `receipt_recovery_only`. New payment requests are refused with HTTP 403 and `wallet_controls_unavailable`. Existing receipt recovery returns 503 only when its backend is unavailable. [Live merchant manifest](https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest)
 
+The approved measurement target is `src/ConfiguredSingleBuyerPilot.sol`. It uses the same source on Base mainnet and Base Sepolia with chain-specific constructor arguments and canonical USDC. The planned manifest terms are **0.44 USDC** stake, per-job limit, and 24-hour buyer limit, a **0.02 USDC fee floor** or 250 bps if greater, and at least **8.80 USDC** in the separate cage. It accepts one job and has no batch entry point. [Measurement rehearsal, authority and deployment preflight](sepolia/measurement-runbook.md)
+
+The previously shipped fixed-price wrappers and five-buyer experiments below are not the approved measurement target. They are retained for historical tests and receipts.
+
 BaseJobEscrow implements the abstract wallet policy for Base mainnet. Its constructor creates the reserve cage and starts paused. The harness under `test/` can mint fixture tokens and seed fixture history and must never custody real funds. The standalone cage is created by the inheriting wallet during deployment.
 
-Prices and counters use integer native Base USDC units (six decimals). The fee is 250 basis points, rounded down. The starter stake and table limit are 0.20 USDC, with a 0.20 USDC rolling daily ceiling per buyer. At 250 bps the fee is 0.005 USDC. The proposed 0.004 USDC cost bound requires a provider signature before use. Job intake requires a non-expired, evidence-linked upper bound for all costs. Measured realized costs still belong on the settlement ledger. Table limits and the rolling 24-hour ceiling are immutable per wallet. The acceptance transaction checks the same limits after any signer preflight. A failed job releases open exposure without erasing authorized spend or generating fees.
+Prices and counters use integer native Base USDC units (six decimals). The legacy starter's fee is 250 basis points, rounded down. Its stake, table limit, and rolling daily ceiling per buyer are 0.20 USDC, with a 0.005 USDC fee. The proposed 0.004 USDC cost bound requires a provider signature before use. Job intake requires a non-expired, evidence-linked upper bound for all costs. Measured realized costs still belong on the settlement ledger. Table limits and the rolling 24-hour ceiling are immutable per wallet. The acceptance transaction checks the same limits after any signer preflight. A failed job releases open exposure without erasing authorized spend or generating fees.
 
-The cage holds treasury funds separately. Buyer principal, unsettled fees and balances belonging to other wallets do not count. Reserves must cover 20 times the configured table maximum and all outstanding face-value exposure. The treasury can retrieve the reserve only when the wallet is paused with no outstanding jobs. The starter deployment requires at least 4 USDC in its reserve cage. A receiving wallet or exchange balance does not count toward that requirement.
+The cage holds treasury funds separately. Buyer principal, unsettled fees and balances belonging to other wallets do not count. Reserves must cover 20 times the configured table maximum and all outstanding face-value exposure. The treasury can retrieve the reserve only when the wallet is paused with no outstanding jobs. The legacy starter deployment requires at least 4 USDC in its reserve cage. The approved measurement's separate 8.80 USDC reserve does not use that old limit. A receiving wallet or exchange balance does not count toward that requirement.
 
 Concentration uses lifetime successful settlements to choose the cap for the next job. The cap is 100% for jobs 1–10, 80% for 11–50, 50% for 51–200, and 20% thereafter. The admission and settlement checks apply that cap to actual USDC volume over the trailing 30 days. At a tighter tier, a candidate can be refused if even after its settlement an incumbent would exceed the new cap. The published ladder does not make a failed job, a reserve deposit, or funds held in escrow count as settled sales. The wallet can track up to 256 buyer wallets in the rolling window to bound on-chain verification work. A slot can be reused once its trailing settled volume reaches zero.
 
-The one-job deployment target is `src/BaseSingleBuyerPilot.sol`. Its constructor pins the controller, treasury, verifier, quote issuer and selected buyer. It does not expose a batch path. Read the order digest with `pilotJobId(order)`. The buyer signs `PilotOrder(address buyer,address seller,uint96 stake,bytes32 terms,uint64 deadline,uint64 quoteSequence,bytes32 nonce)` under the escrow EIP-712 domain, then signs the USDC `ReceiveWithAuthorization` using that digest as the deposit nonce. The relayer calls `fundPilot`. The first successful funding consumes the pilot. A refund never reopens it. A signed verifier PASS still gates the seller payment and fee.
+The configured measurement pilot and the legacy one-job wrappers share the one-use funding and settlement logic. Their constructors pin the controller, treasury, verifier, quote issuer and selected buyer. It does not expose a batch path. Read the order digest with `pilotJobId(order)`. The buyer signs `PilotOrder(address buyer,address seller,uint96 stake,bytes32 terms,uint64 deadline,uint64 quoteSequence,bytes32 nonce)` under the escrow EIP-712 domain, then signs the USDC `ReceiveWithAuthorization` using that digest as the deposit nonce. The relayer calls `fundPilot`. The first successful funding consumes the pilot. A refund never reopens it. A signed verifier PASS still gates the seller payment and fee.
 
 `src/BaseStarterEscrow.sol` preserves the existing optional five-buyer code. It is not part of the one-job deployment. If separately enabled, each buyer must independently authorize its own USDC transfer and sign the same five-order batch. The verifier signs an evidence digest attesting that all five buyers are independent external counterparties. Address uniqueness alone cannot establish that fact.
 
@@ -33,7 +37,7 @@ For deployment, read the private controller and treasury assignments from `rise_
 
 After a reviewed Base deployment, set `RISE_ESCROW_ADDRESS` and `RISE_ESCROW_RUNTIME_HASH` on the private readback function. Pin the Keccak-256 hash of the independently verified deployed runtime, including its immutable configuration. The endpoint reads the four wallet stops and the reserve cage balance at the same recent Base block. Missing configuration, expired quotes, inconsistent gates, and RPC failures never confirm the corresponding controls. Binding the readback does not open paid admission or enable a transaction signer.
 
-### x402 authorization for starter funding
+### x402 authorization for the historical five-buyer experiment
 
 Ordinary x402 `exact` signatures authorize a direct transfer. RISE starter
 jobs use a custom escrow funding step instead. Once the starter is deployed,
@@ -69,7 +73,7 @@ deployed runtime bytes including its immutable values. Use a Base archive RPC
 if the public endpoint cannot serve historical block-hash reads.
 
 ```sh
-node wallet-policy/pilot-gas.mjs \
+node wallet-policy/pilot-gas.mjs --profile measurement-v1 --terms "$APPROVED_TERMS_HASH" \
   "$ESCROW" "$REVIEWED_RUNTIME_SHA256" "$JOB_ID" "$FUNDING_TX" "$SETTLEMENT_TX"
 ```
 
