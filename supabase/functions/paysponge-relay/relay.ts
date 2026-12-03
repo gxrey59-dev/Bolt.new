@@ -122,15 +122,36 @@ export function createRelay(options: Options) {
         return reply({ error: 'Wallet connection is not configured' }, 503);
       }
       const signal = AbortSignal.timeout(PROVIDER_TIMEOUT);
+      const providerHeaders = (session: string | null) => ({
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${cfg.token}`,
+        ...(session ? { 'mcp-session-id': session } : {}),
+      });
+      const handshake = await requestProvider(PROVIDER, {
+        method: 'POST',
+        redirect: 'error',
+        signal,
+        headers: providerHeaders(null),
+        body: JSON.stringify({
+          jsonrpc: '2.0', id: 1, method: 'initialize',
+          params: {
+            protocolVersion: '2025-03-26', capabilities: {},
+            clientInfo: { name: 'rise-vault-relay', version: '1.0.0' },
+          },
+        }),
+      });
+      if (!handshake.ok) {
+        void handshake.body?.cancel().catch(() => {});
+        return reply({ error: 'Wallet balance unavailable' }, 502);
+      }
+      const session = handshake.headers.get('mcp-session-id');
+      void handshake.body?.cancel().catch(() => {});
       const res = await requestProvider(PROVIDER, {
         method: 'POST',
         redirect: 'error',
         signal,
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-          Authorization: `Bearer ${cfg.token}`,
-        },
+        headers: providerHeaders(session),
         body: JSON.stringify({
           jsonrpc: '2.0', id: 1, method: 'tools/call',
           params: { name: 'get_balance', arguments: { chain } },
