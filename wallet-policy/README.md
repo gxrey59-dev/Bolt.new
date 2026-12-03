@@ -28,3 +28,31 @@ Once an escrow exists, check its deployed bytecode, chain ID, immutable provider
 For deployment, read the private controller and treasury assignments from `rise_vault_wallet_settings()` (`escrow_controller` and `escrow_treasury`). Pass these as the owner and beneficiary constructor arguments. Both are distinct roles from the independent verifier and the eventual contract address.
 
 After a reviewed Base deployment, set `RISE_ESCROW_ADDRESS` and `RISE_ESCROW_RUNTIME_HASH` on the private readback function. Pin the Keccak-256 hash of the independently verified deployed runtime, including its immutable configuration. The endpoint reads the four wallet stops and the reserve cage balance at the same recent Base block. Missing configuration, expired quotes, inconsistent gates, and RPC failures never confirm the corresponding controls. Binding the readback does not open paid admission or enable a transaction signer.
+
+### x402 authorization for starter funding
+
+Ordinary x402 `exact` signatures authorize a direct transfer. RISE starter
+jobs use a custom escrow funding step instead. Once the starter is deployed,
+an x402 resource server can advertise a RISE-specific scheme only after its
+client, relayer and wallet gates are configured and independently verified.
+Until then the merchant publishes closed admission and issues no payment
+challenge. The stock `exact` and `batch-settlement` facilitators do not call
+the RISE starter contract.
+
+Each of the five buyers must also sign a Base USDC EIP-712
+`ReceiveWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)`.
+Use the Base USDC token as the verifying contract, chain ID 8453, name
+`USD Coin`, version `2`, that buyer as `from`, the deployed starter as
+`to`, the exact job stake in atomic USDC as `value`, and the onchain
+`firstJobId(batchId,index)` as the nonce. Its expiry cannot exceed the
+batch deadline. Continue to obtain all five separate RISE batch consents
+and the verifier's independence signature. The EOA relayer or equivalent
+sponsored submitter calls `fundFirstBatchWithAuthorization` with those
+signatures and five USDC authorizations in the same buyer order. Never
+forward them to a generic facilitator settlement endpoint.
+
+The wallet checks admission, deposits all five stakes atomically, and
+records no fees until verified settlement. The standalone approval-based
+entry point stays available. A successful relay must be confirmed against
+the pinned escrow and Base receipts before a resource server reports funding
+success. Neither payment authorizations nor this code provide deployment gas.

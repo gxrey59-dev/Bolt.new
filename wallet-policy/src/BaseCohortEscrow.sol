@@ -52,6 +52,19 @@ contract BaseCohortEscrow is BaseJobEscrow {
         bytes32 evidence,
         bytes calldata eligibility
     ) external returns (bytes32 batch) {
+        batch = _openFirstBatch(b, evidence, eligibility);
+        for (uint256 i = 0; i < 5; ++i) {
+            bytes32 job = _reserveFirstMember(b, batch, i, consents[i]);
+            require(IPullUSDC(USDC).transferFrom(b.orders[i].buyer, address(this), b.stake), "funding failed");
+            _emitFirstFunding(b, i, job);
+        }
+        emit BatchFunded(batch, evidence);
+    }
+
+    function _openFirstBatch(FirstBatch calldata b, bytes32 evidence, bytes calldata eligibility)
+        internal
+        returns (bytes32 batch)
+    {
         _requireRunning(Lane.Intake);
         _requireRunning(Lane.Queue);
         (, uint256 volume) = volume30Days(address(0));
@@ -63,13 +76,12 @@ contract BaseCohortEscrow is BaseJobEscrow {
         batch = firstBatchHash(b);
         _signed(keccak256(abi.encode(ELIGIBLE, batch, evidence)), eligibility, verifier);
         activeFirstBatch = batch;
-        for (uint256 i = 0; i < 5; ++i) {
-            _fundMember(b, batch, i, consents[i]);
-        }
-        emit BatchFunded(batch, evidence);
     }
 
-    function _fundMember(FirstBatch calldata b, bytes32 batch, uint256 i, bytes calldata consent) private {
+    function _reserveFirstMember(FirstBatch calldata b, bytes32 batch, uint256 i, bytes calldata consent)
+        internal
+        returns (bytes32 job)
+    {
         FirstOrder calldata item = b.orders[i];
         require(item.buyer != address(0) && (i == 0 || item.buyer > b.orders[i - 1].buyer), "distinct sorted buyers");
         require(
@@ -83,11 +95,14 @@ contract BaseCohortEscrow is BaseJobEscrow {
         _signed(batch, consent, item.buyer);
         (bytes32 code, uint256 maximum, uint256 requested) = _checkLimits(item.buyer, b.stake);
         if (code != 0) revert Rejected(code, maximum, requested);
-        bytes32 job = firstJobId(batch, i);
+        job = firstJobId(batch, i);
         _reserveExposure(job, item.buyer, b.stake);
         orders[job] = Order(item.seller, item.terms, b.deadline);
         firstBatchOf[job] = batch;
-        require(IPullUSDC(USDC).transferFrom(item.buyer, address(this), b.stake), "funding failed");
+    }
+
+    function _emitFirstFunding(FirstBatch calldata b, uint256 i, bytes32 job) internal {
+        FirstOrder calldata item = b.orders[i];
         emit Funded(job, item.buyer, item.seller, b.stake, item.terms, b.deadline);
     }
 

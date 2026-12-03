@@ -3,22 +3,55 @@ pragma solidity ^0.8.24;
 import "./BaseJobEscrow.t.sol";
 import "../src/BaseStarterEscrow.sol";
 
+contract ReceiveTestToken is EscrowTestToken {
+    bytes32 public constant receiveType = keccak256(
+        "ReceiveWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)"
+    );
+    bytes32 public constant transferType = keccak256(
+        "TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)"
+    );
+    mapping(address => mapping(bytes32 => bool)) public authorizationState;
+
+    function receiveWithAuthorization(
+        address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce,
+        uint8 v, bytes32 r, bytes32 s
+    ) external {
+        require(msg.sender == to && validAfter < block.timestamp && block.timestamp < validBefore, "authorization window");
+        require(!authorizationState[from][nonce], "used");
+        require(ecrecover(digest(receiveType, from, to, value, validAfter, validBefore, nonce), v, r, s) == from, "authorization signature");
+        authorizationState[from][nonce] = true;
+        balanceOf[from] -= value;
+        balanceOf[to] += value;
+    }
+
+    function digest(bytes32 kind, address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce)
+        public view returns (bytes32)
+    {
+        bytes32 domain = keccak256(abi.encode(
+            keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+            keccak256("USD Coin"), keccak256("2"), block.chainid, address(this)
+        ));
+        return keccak256(abi.encodePacked(hex"1901", domain,
+            keccak256(abi.encode(kind, from, to, value, validAfter, validBefore, nonce))));
+    }
+}
+
 contract BaseCohortEscrowTest {
     EscrowVm constant vm = EscrowVm(address(uint160(uint256(keccak256("hevm cheat code")))));
-    EscrowTestToken constant token = EscrowTestToken(0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913);
+    ReceiveTestToken constant token = ReceiveTestToken(0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913);
     uint96 constant stake = 200_000;
     bytes32 constant evidence = keccak256("fixture eligibility evidence");
     bytes32 constant reportType = keccak256(
         "Report(bytes32 job,address buyer,address seller,uint96 stake,bytes32 terms,bool passed,bytes32 executionHash)"
     );
     uint64 expiry;
-    BaseCohortEscrow wallet;
+    BaseStarterEscrow wallet;
     mapping(address => uint256) keys;
 
     function setUp() public {
         vm.chainId(8453);
         vm.warp(40 days);
-        vm.etch(address(token), type(EscrowTestToken).runtimeCode);
+        vm.etch(address(token), type(ReceiveTestToken).runtimeCode);
         wallet = new BaseStarterEscrow(address(this), address(this), vm.addr(42), vm.addr(43));
         expiry = uint64(block.timestamp + 3600);
         bytes32 costTerms = wallet.COST_TERMS_HASH();
@@ -64,6 +97,70 @@ contract BaseCohortEscrowTest {
             b.orders[pos] = BaseCohortEscrow.FirstOrder(
                 buyer, address(uint160(i + 200)), keccak256(abi.encode("terms", i))
             );
+        }
+    }
+
+    function signedDeposits(BaseCohortEscrow.FirstBatch memory b)
+        private returns (BaseStarterEscrow.DepositAuthorization[5] memory deposits)
+    {
+        for (uint256 i = 0; i < 5; i++) {
+            address buyer = b.orders[i].buyer;
+            vm.prank(buyer);
+            token.approve(address(wallet), 0);
+            deposits[i] = signedDeposit(b, i, token.receiveType());
+        }
+    }
+
+    function signedDeposit(BaseCohortEscrow.FirstBatch memory b, uint256 index, bytes32 kind)
+        private returns (BaseStarterEscrow.DepositAuthorization memory deposit)
+    {
+        address buyer = b.orders[index].buyer;
+        bytes32 job = wallet.firstJobId(wallet.firstBatchHash(b), index);
+        deposit.validAfter = block.timestamp - 1;
+        deposit.validBefore = b.deadline;
+        bytes32 digest = token.digest(kind, buyer, address(wallet), b.stake, deposit.validAfter, deposit.validBefore, job);
+        (deposit.v, deposit.r, deposit.s) = vm.sign(keys[buyer], digest);
+    }
+
+    function testSignedUSDCDepositsUseNoAllowanceAndRefundOriginalBuyers() public {
+        BaseCohortEscrow.FirstBatch memory b = orders();
+        (bytes[5] memory consents, bytes memory proof) = auth(b);
+        BaseStarterEscrow.DepositAuthorization[5] memory deposits = signedDeposits(b);
+        token.mint(address(wallet.reserve()), 4e6);
+        bytes32 id = wallet.fundFirstBatchWithAuthorization(b, consents, evidence, proof, deposits);
+        require(token.balanceOf(address(wallet)) == 1e6 && token.balanceOf(address(this)) == 0);
+        for (uint256 i = 0; i < 5; i++) {
+            address buyer = b.orders[i].buyer;
+            require(token.allowance(buyer, address(wallet)) == 0 && token.balanceOf(buyer) == 0);
+            require(token.authorizationState(buyer, wallet.firstJobId(id, i)));
+        }
+        wallet.settle(wallet.firstJobId(id, 1), false, "failed", report(b, id, 1, false, "failed"));
+        require(wallet.outstanding() == 0 && token.balanceOf(address(this)) == 0);
+        for (uint256 i = 0; i < 5; i++) require(token.balanceOf(b.orders[i].buyer) == stake);
+        vm.expectRevert();
+        wallet.fundFirstBatchWithAuthorization(b, consents, evidence, proof, deposits);
+    }
+
+    function testAnInvalidDepositOrPausedIntakeCannotTakeAnyStake() public {
+        BaseCohortEscrow.FirstBatch memory b = orders();
+        (bytes[5] memory consents, bytes memory proof) = auth(b);
+        BaseStarterEscrow.DepositAuthorization[5] memory deposits = signedDeposits(b);
+        token.mint(address(wallet.reserve()), 3_999_999);
+        vm.expectRevert();
+        wallet.fundFirstBatchWithAuthorization(b, consents, evidence, proof, deposits);
+        token.mint(address(wallet.reserve()), 1);
+        wallet.holdLane(RailWalletPolicy.Lane.Intake, true);
+        vm.expectRevert();
+        wallet.fundFirstBatchWithAuthorization(b, consents, evidence, proof, deposits);
+        wallet.holdLane(RailWalletPolicy.Lane.Intake, false);
+        deposits[4] = signedDeposit(b, 4, token.transferType());
+        vm.expectRevert();
+        wallet.fundFirstBatchWithAuthorization(b, consents, evidence, proof, deposits);
+        require(wallet.activeFirstBatch() == 0 && wallet.outstanding() == 0 && token.balanceOf(address(wallet)) == 0);
+        bytes32 id = wallet.firstBatchHash(b);
+        for (uint256 i = 0; i < 5; i++) {
+            require(token.balanceOf(b.orders[i].buyer) == stake);
+            require(!token.authorizationState(b.orders[i].buyer, wallet.firstJobId(id, i)));
         }
     }
 
