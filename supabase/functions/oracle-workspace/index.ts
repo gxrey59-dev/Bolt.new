@@ -12,6 +12,7 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 const origins = new Set([
   'https://wu-tang-live-workspace.gxrey-59.chatgpt.site',
   'https://wu-tang-financial-we-ktxe.bolt.host',
+  'https://zp1v56uxy8rdx5ypatb0ockcb9tr6a-oci3--5173--a1dfa3cf.local-credentialless.webcontainer-api.io',
   'https://gxrey59-dev.github.io',
   'https://chatgpt.com',
 ]);
