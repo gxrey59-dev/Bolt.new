@@ -12,10 +12,11 @@ async function play() {
     const url = new URL(process.env.APP_URL || 'http://127.0.0.1:5185');
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    await page.addInitScript(require('./operator-session.cjs').setOperatorSession);
     await page.routeWebSocket('**/*', (socket) => socket.close());
     await page.route(
       '**/*',
-      (route) => new URL(route.request().url()).origin === url.origin ? route.continue() : route.abort(),
+      (route) => new URL(route.request().url()).origin === url.origin ? route.continue() : new URL(route.request().url()).pathname.endsWith('/rpc/is_app_operator') ? route.fulfill({json:true,headers:{'Access-Control-Allow-Origin':'*'}}) : route.abort(),
     );
     await page.goto(url.href + '#play');
     await page.getByRole('button', { name: 'Open Oracle' }).click();

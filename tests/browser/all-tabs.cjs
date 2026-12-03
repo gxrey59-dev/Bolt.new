@@ -38,6 +38,8 @@ async function setup(page) {
     const protectedPath = p.includes('/swarm-wallet') || p.endsWith('/omni-bullish-scan') || /\/functions\/v1\/binance-feed\/(config|positions|dashboard-data|sprint-data|account|intrusions)$/.test(p);
     if(protectedPath && request.method()!=='OPTIONS' && request.headers().authorization!=='Bearer '+jwt) missingAuth.push(p);
     if(p.endsWith('/rpc/is_app_operator')) body=true;
+    else if(p.endsWith('/rpc/rise_console_snapshot')) body={asOf:stamp,lanes:Object.fromEntries(['intake','settlement','queue','payouts'].map(k=>[k,{held:false,state:['intake','queue'].includes(k)?'running':'unknown',changedAt:stamp}])),agents:[],alerts:[],recordedJobs:0};
+    else if(p.endsWith('/agent-merchant/manifest')) body={verifiedJobs:{chainId:8453,feeBps:250,admission:'closed',escrowWallet:null,costUpperBoundAtomic:null}};
     else if(p.endsWith('/functions/v1/nitrous')) body={stopped:false,wallet:'0xb4d70fcfe953b9a563dd96ee59d17082db253098',paidPackUnits:0,creditsAvailable:3,revokedPacks:0,pack:null,routerRuns:[],merchant:[],operations:{
       jobs:[{id:'fixture-queued-job',state:'queued',buyerId:'fixture-buyer',sellerId:'fixture-seller',verifierId:'fixture-verifier',priceMinor:10000,asset:'USDC',deadline:stamp,termsHash:'fixture-terms',retained:null,required:3,createdAt:stamp}],
       roles:[{id:'fixture-buyer',label:'Fixture Buyer',role:'buyer',paused:false,maxQueue:5},{id:'fixture-other',label:'Unrelated Seller',role:'seller',paused:false,maxQueue:5}],alerts:[],stats:{verified:0,failed:0,disputed:0,constraintsRetained:0,constraintsRequired:0},
@@ -89,30 +91,33 @@ async function setup(page) {
       page.setDefaultTimeout(10000);
       const fx=await setup(page);
       await page.goto(base);
-      await page.getByRole('heading',{name:'Pit Lane',exact:true,level:1}).waitFor();
-      const nav=page.getByRole('navigation',{name:'Workspace'});
-      const routes=nav.locator('.pit-grid button');
-      assert.equal(await routes.count(),17);
-      assert.equal(await routes.evaluateAll(buttons=>buttons.every(b=>b.offsetWidth>0 && b.getBoundingClientRect().right<=innerWidth)),true);
-      assert.equal(await nav.getByRole('button',{name:'Pit Lane',exact:true}).getAttribute('aria-current'),'page');
-      if(viewport.width===800 || viewport.width===1280){
-        assert.equal(await routes.evaluateAll(buttons=>buttons.every(button=>{
-          const r=button.getBoundingClientRect();
-          return r.top>=0 && r.bottom<=innerHeight && r.height>=44;
-        })),true,'all tablet controls fit and are touch-sized');
+      await page.getByRole('heading',{name:'RISE PIT LANE',exact:true}).waitFor();
+      await page.getByText('0 VERIFIED PAID CALLS — no live traffic',{exact:true}).waitFor();
+      const stream=page.locator('.mc-stream');
+      await stream.getByRole('button',{name:'Filter stream failed'}).click();
+      await stream.getByText('NO MATCHING EVENTS').waitFor();
+      await stream.getByRole('button',{name:'Filter stream all'}).click();
+      assert.equal(await page.getByText('ALL STOPS ENGAGED',{exact:false}).count(),0);
+      if(viewport.width<768){
+        await page.getByText('FULL CONSOLE REQUIRED').waitFor();
+        assert.equal(await page.locator('.mc-fleet').isVisible(),false);
+        console.log('PASS mobile kill bar and feed');
+        continue;
       }
-      await page.locator('.mega-section').first().waitFor();
-      assert.equal(await page.locator('.mega-section').count(),17,'all workspaces share one document');
-      const stream = page.getByRole('region',{name:'Live Stream'});
-      await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).waitFor();
-      assert.equal(await stream.getByText('No listed constraints',{exact:true}).count(),0);
-      assert.equal(await stream.getByText('Transfer verified',{exact:true}).count(),0);
-      await page.getByRole('button',{name:'Fixture Buyer',exact:true}).click();
-      await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).waitFor();
-      await page.getByRole('button',{name:'Unrelated Seller',exact:true}).click();
-      await stream.getByText('No matching entries for this agent.',{exact:true}).waitFor();
-      assert.equal(await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).count(),0);
-      await page.getByRole('button',{name:'All feeds',exact:true}).click();
+      if(viewport.width<1280){
+        await page.getByRole('button',{name:'Open Dyno + House'}).click();
+        await page.locator('.mc-right').waitFor({state:'visible'});
+        await page.keyboard.press('Escape');
+        await page.locator('.mc-right').waitFor({state:'hidden'});
+      }
+      await page.keyboard.press('Control+k');
+      await page.getByPlaceholder('Find a command…').fill('filter stream settled');
+      await page.keyboard.press('Enter');
+      await page.getByText('NO MATCHING EVENTS').waitFor();
+      await stream.getByRole('button',{name:'Filter stream all'}).click();
+      await page.getByRole('button',{name:'Open workspace sections'}).click();
+      assert.equal(await page.locator('.mc-sections button').count(),18,'17 workspaces plus the game');
+      await page.keyboard.press('Escape');
       if(viewport.width===800 || viewport.width===1280){
         // Bolt Hosting overlays its own 42px badge after the app mounts.
         await page.evaluate(()=>{
@@ -131,14 +136,10 @@ async function setup(page) {
       for (const [label,heading] of tabs) {
         if(label==='Live Execution') fx.delayHistory();
         try {
-          await nav.getByRole('button',{name:label,exact:true}).click();
-          const section=page.locator('.mega-section').filter({has:page.getByRole('heading',{name:label,exact:true}).and(page.locator('.mega-section-bar h2'))});
-          await section.locator('.mega-section-body').getByRole('heading',{name:heading}).first().waitFor();
-          await page.waitForFunction(label=>{
-            const title=[...document.querySelectorAll('.mega-section-bar h2')].find(e=>e.textContent===label);
-            const y=title?.getBoundingClientRect().top;
-            return y>=0 && y<innerHeight/2;
-          },label);
+          await page.getByRole('button',{name:'Open workspace sections'}).click();
+          await page.locator('.mc-sections').getByRole('button',{name:'Open '+label,exact:true}).click();
+          const section=page.locator('.mc-workspace-panel');
+          await section.locator('.mc-scroll').getByRole('heading',{name:heading}).first().waitFor();
           if(label==='Overview') {
             await page.getByText('Reporting',{exact:true}).waitFor();
             await page.getByRole('heading',{name:'Live Binance.US quotes'}).waitFor();
@@ -178,7 +179,7 @@ async function setup(page) {
       assert.deepEqual(fx.missingAuth,[]);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'page overflows viewport');
       await page.goto(base+'/#play');
-      assert.equal(await page.getByRole('navigation',{name:'Workspace'}).locator('.pit-grid button').count(),17);
+      await page.getByRole('heading',{name:'Strategy Table',exact:true}).first().waitFor();
       const operatorEntry = page.getByRole('link',{name:'Operator workspace',exact:true});
       assert.equal(await operatorEntry.getAttribute('href'),'#pit-lane');
       console.log(`PASS ${viewport.width}px: ${tabs.length+1} tabs render, authenticated reads, balances render before delayed history, Polygon calls use a hex block, no browser errors`);

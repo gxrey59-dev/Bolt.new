@@ -1,0 +1,1345 @@
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useCallback,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  Activity,
+  Bell,
+  CircleStop,
+  Command as Cmd,
+  Copy,
+  Gauge,
+  Plus,
+  Radio,
+  SlidersHorizontal,
+  Users,
+  X,
+} from "lucide-react";
+import {
+  checkout,
+  control,
+  lanes,
+  useConsole,
+  type JobEvent,
+  type Job,
+  type Agent,
+} from "./store";
+import { verifyReceipt } from "./receipt";
+import { scorePeriod } from "./score";
+import "./master.css";
+
+import { screens, type Screen } from "./screens";
+import { OracleDock } from "../oracle/OracleDock";
+import { signOutOperator } from "@/lib/operatorAuth";
+import ErrorBoundary from "@/components/ErrorBoundary";
+const WorkspacePanel = lazy(() => import("./WorkspacePanel"));
+const filters = ["all", "executing", "escrow", "settled", "failed", "rejected"];
+const gaugeNames = [
+  "Settled jobs · external",
+  "Fee revenue · USDC",
+  "Average stake / job",
+  "EV / job",
+  "Exposure / reserve",
+  "Largest buyer share",
+];
+const policyNames = {
+  fee_bps: "Fee rate",
+  table_limit: "Table limit",
+  spend_cap: "Spend cap / wallet",
+};
+type Field = keyof typeof policyNames;
+type Action = {
+  id: string;
+  name: string;
+  run: () => void | Promise<void>;
+  off?: string;
+  confirm?: boolean;
+};
+const money = (a: number | null | undefined) =>
+  a == null
+    ? "—"
+    : (a / 1e6).toLocaleString("en-US", {
+        maximumFractionDigits: 6,
+        minimumFractionDigits: 2,
+      });
+const short = (s: string | null | undefined, n = 8) =>
+  !s ? "—" : s.length <= n ? s : s.slice(0, n);
+const clock = (s: string | null | undefined, utc: boolean, ms = false) =>
+  !s
+    ? "—"
+    : new Date(s).toLocaleTimeString("en-GB", {
+        ...(utc ? { timeZone: "UTC" } : {}),
+        hour12: false,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        ...(ms ? { fractionalSecondDigits: 3 } : {}),
+      });
+const badge = (s: string) => <span className={"mc-chip mc-" + s}>{s}</span>;
+const atom = (s: string) => {
+  if (!/^\d{1,9}(\.\d{1,6})?$/.test(s))
+    throw Error("Enter a positive USDC amount with up to six decimals");
+  const [a, b = ""] = s.split(".");
+  return (BigInt(a) * 1000000n + BigInt(b.padEnd(6, "0"))).toString();
+};
+function fuzzy(text: string, q: string) {
+  let i = 0;
+  for (const c of text.toLowerCase()) if (c === q[i]) i++;
+  return i === q.length;
+}
+function Datum({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="mc-datum">
+      <dt>{label}</dt>
+      <dd>{children ?? "—"}</dd>
+    </div>
+  );
+}
+function Zone({
+  icon,
+  title,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="mc-zone">
+      <span>
+        {icon}
+        {title}
+      </span>
+      {children}
+    </header>
+  );
+}
+
+export default function Master() {
+  const s = useConsole(),
+    snap = s.snapshot;
+  const [panel, setPanel] = useState<Screen>(() => {
+    const id = location.hash.slice(1);
+    return Object.prototype.hasOwnProperty.call(screens, id)
+      ? (id as Screen)
+      : "pit-lane";
+  });
+  const panelRef = useRef<Screen>(panel);
+  const switchPanel = useCallback((id: string) => {
+    if (Object.prototype.hasOwnProperty.call(screens, id)) {
+      panelRef.current = id as Screen;
+      setPanel(id as Screen);
+    }
+  }, []);
+  useEffect(() => {
+    const sync = () => switchPanel(location.hash.slice(1));
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [switchPanel]);
+
+  const [filter, setFilter] = useState("all"),
+    [query, setQuery] = useState(""),
+    [utc, setUtc] = useState(false);
+  const [agentId, setAgent] = useState(""),
+    [selected, setSelected] = useState<number | null>(null);
+  const [freeze, setFreeze] = useState<JobEvent[] | null>(null),
+    [drawer, setDrawer] = useState(""),
+    [register, setRegister] = useState(false);
+  const [palette, setPalette] = useState(false),
+    [needle, setNeedle] = useState(""),
+    [cursor, setCursor] = useState(0);
+  const [confirm, setConfirm] = useState(""),
+    [notice, setNotice] = useState(""),
+    [busy, setBusy] = useState(false),
+    [copied, setCopied] = useState("");
+  const [field, setField] = useState<Field | null>(null),
+    [value, setValue] = useState(""),
+    [override, setOverride] = useState(false);
+  const [registration, setRegistration] = useState({
+    id: "",
+    name: "",
+    role: "scout",
+    cap: "0",
+    allowlist: "reconcile",
+  });
+  const [offset, setOffset] = useState(0),
+    [height, setHeight] = useState(600);
+  const input = useRef<HTMLInputElement>(null),
+    list = useRef<HTMLDivElement>(null),
+    detail = useRef<HTMLDivElement>(null),
+    cmdInput = useRef<HTMLInputElement>(null);
+  const [detailHeight, setDetailHeight] = useState(0);
+  const lock = useRef(false);
+  const agents = snap?.agents ?? [],
+    alerts = snap?.alerts ?? [],
+    unread = alerts.filter((a) => !a.acknowledged_at).length;
+  const agentById = new Map(agents.map((a) => [a.id, a]));
+  const visible = freeze ?? s.events;
+  const nameOf = (j: Job) =>
+    agentById.get(j.sellerAgentId ?? "")?.name ?? j.sellerAgentId ?? "—";
+  const items = visible.filter(
+    ({ job: j }) =>
+      (filter === "all" ||
+        j.state === (filter === "escrow" ? "funded" : filter)) &&
+      [j.id, j.buyerWallet, j.buyerId, j.sellerAgentId, nameOf(j)].some((v) =>
+        v?.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
+  );
+  const active = visible.find((e) => e.seq === selected),
+    job = active?.job;
+  const idx = items.findIndex((e) => e.seq === selected),
+    start = Math.max(
+      0,
+      Math.floor(
+        (offset - (idx >= 0 && offset >= (idx + 1) * 56 ? detailHeight : 0)) /
+          56,
+      ) - 3,
+    );
+  const end = Math.min(items.length, start + Math.ceil(height / 56) + 8);
+  const held = lanes.every(
+    (l) => !s.stale && snap?.lanes[l]?.state === "paused",
+  );
+  const empty = s.historyReady && snap?.recordedJobs === 0 && !s.stale;
+  const house = snap?.house,
+    day = 86400000,
+    endTime = snap ? Date.parse(snap.asOf) + 1 : 0;
+  const since = endTime - 7 * day;
+  const complete = !!snap && !s.stale && s.historyReady;
+  const week = scorePeriod(s.events, since, endTime, complete),
+    prev = scorePeriod(s.events, since - 7 * day, since, complete);
+  const concentration = scorePeriod(
+    s.events,
+    endTime - 30 * day,
+    endTime,
+    complete,
+  ).concentration;
+  const priorShare = scorePeriod(
+    s.events,
+    endTime - 37 * day,
+    since,
+    complete,
+  ).concentration;
+  const ratio =
+    house?.reserveAtomic != null && house.tableLimitAtomic
+      ? house.reserveAtomic / house.tableLimitAtomic
+      : null;
+  const ratioText = ratio === null ? "—" : "1:" + Number(ratio.toFixed(2));
+  const score = [
+    week.count?.toString() ?? null,
+    week.fee == null ? null : money(week.fee),
+    week.avg == null ? null : money(week.avg),
+    week.ev == null ? null : money(week.ev),
+    ratio == null ? null : ratioText,
+    concentration == null ? null : concentration.toFixed(2) + "%",
+  ];
+  const delta = (n: number | null, p: number | null, usdc = false) =>
+    n == null || p == null
+      ? null
+      : (n - p > 0 ? "+" : "") +
+        (usdc ? money(n - p) : Number((n - p).toFixed(2)).toString());
+  const deltas = [
+    delta(week.count, prev.count),
+    delta(week.fee, prev.fee, true),
+    delta(week.avg, prev.avg, true),
+    delta(week.ev, prev.ev, true),
+    null,
+    delta(concentration, priorShare),
+  ];
+
+  useEffect(() => {
+    if (palette)
+      document
+        .querySelector(".mc-palette li.current")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [palette, cursor]);
+  const publishedCost = s.terms?.costUpperBoundAtomic;
+  let priceWarning =
+    "Live changes require wallet authorization. This form records an audited proposal.";
+  if (
+    !s.terms?.escrowWallet ||
+    publishedCost == null ||
+    house?.reserveAtomic == null
+  )
+    priceWarning =
+      "LIVE CHANGE BLOCKED — reserve or signed cost bound unverified.";
+  if (
+    field === "fee_bps" &&
+    /^[0-9]{1,5}$/.test(value) &&
+    publishedCost != null &&
+    s.terms?.minimumStakeAtomic
+  ) {
+    if (
+      (BigInt(s.terms.minimumStakeAtomic) * BigInt(value)) / 10000n <=
+      BigInt(publishedCost)
+    )
+      priceWarning =
+        "THIS PRICING IS AT OR BELOW COST-TO-SERVE (" +
+        money(Number(publishedCost)) +
+        " USDC/job). BLOCKED.";
+  }
+  if (
+    field === "table_limit" &&
+    house?.reserveAtomic != null &&
+    /^\d{1,9}(\.\d{1,6})?$/.test(value) &&
+    BigInt(atom(value)) * 20n > BigInt(house.reserveAtomic)
+  )
+    priceWarning = "RESERVE COVERS FEWER THAN 20 MAXIMUM JOBS. BLOCKED.";
+  const off = s.stale ? "Server readback unavailable" : undefined;
+  const time = (t: string | null | undefined, ms = false) => clock(t, utc, ms);
+  const filtered = (f: string) => {
+    setFilter(f);
+    setSelected(null);
+    list.current?.scrollTo(0, 0);
+  };
+  const search = (v: string) => {
+    setQuery(v);
+    setSelected(null);
+    list.current?.scrollTo(0, 0);
+  };
+  const close = useCallback(() => {
+    switchPanel("pit-lane");
+    setPalette(false);
+    setDrawer("");
+    setAgent("");
+    setSelected(null);
+    setRegister(false);
+    setField(null);
+    setConfirm("");
+  }, [switchPanel]);
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const ob = new ResizeObserver(() => setHeight(el.clientHeight));
+    ob.observe(el);
+    return () => ob.disconnect();
+  }, []);
+  useEffect(() => {
+    const el = detail.current;
+    if (!el) return;
+    const ob = new ResizeObserver(() => setDetailHeight(el.offsetHeight));
+    ob.observe(el);
+    return () => ob.disconnect();
+  }, [selected, idx, start, end]);
+  useEffect(() => {
+    if (!confirm) return;
+    const t = setTimeout(() => setConfirm(""), 5000);
+    return () => clearTimeout(t);
+  }, [confirm]);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(""), 1000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  useEffect(() => {
+    if (palette) cmdInput.current?.focus();
+  }, [palette]);
+  const togglePalette = () => {
+    setNeedle("");
+    setCursor(0);
+    setPalette((v) => !v);
+  };
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        togglePalette();
+      } else if (e.key === "Escape") {
+        close();
+      } else if (
+        e.key === "/" &&
+        !["INPUT", "TEXTAREA", "SELECT"].includes(
+          (e.target as HTMLElement).tagName,
+        )
+      ) {
+        e.preventDefault();
+        input.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, [close]);
+  const wallet = s.terms?.escrowWallet ?? snap?.ownerWallet ?? null;
+  const actions: Action[] = [];
+  function add(
+    id: string,
+    name: string,
+    run: Action["run"],
+    disabled?: string,
+    two = false,
+  ) {
+    actions.push({ id, name, run, off: disabled, confirm: two });
+  }
+  async function execute(a: Action | undefined) {
+    if (!a || a.off || lock.current) return;
+    if (a.confirm && confirm !== a.id) {
+      setConfirm(a.id);
+      return;
+    }
+    setConfirm("");
+    setPalette(false);
+    lock.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      await a.run();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Command failed");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  const copy = (id: string, label: string, v: string | undefined | null) =>
+    add(
+      id,
+      "Copy " + label,
+      async () => {
+        await navigator.clipboard.writeText(v!);
+        setCopied(id);
+      },
+      v ? undefined : "No confirmed " + label,
+    );
+  copy("wallet", "wallet", wallet);
+  add(
+    "verify-receipt",
+    "Verify receipt signature",
+    async () => {
+      if (!job || !s.terms?.escrowWallet) return;
+      await verifyReceipt(job, s.terms.escrowWallet);
+      setNotice(
+        "Verified signed escrow receipt on finalized Base transaction " +
+          job.txHash,
+      );
+    },
+    s.terms?.escrowWallet &&
+      job?.receiptSignature &&
+      job.txHash &&
+      job.executionHash
+      ? undefined
+      : "Missing bound escrow or signed Base receipt",
+  );
+  add(
+    "explorer",
+    "Open Base transaction",
+    () => {
+      window.open(
+        "https://basescan.org/tx/" + job?.txHash,
+        "_blank",
+        "noopener,noreferrer",
+      );
+    },
+    /^0x[0-9a-f]{64}$/i.test(job?.txHash ?? "")
+      ? undefined
+      : "No Base transaction",
+  );
+  copy("tx", "tx", job?.txHash);
+  copy("receipt", "receipt", job?.receiptSignature);
+  copy("execution", "execution hash", job?.executionHash);
+  copy("refund", "refund hash", job?.refundHash);
+  add(
+    "all-stop",
+    "Pause all",
+    () => control("pause", { lane: "all" }),
+    off ?? (held ? "All stops confirmed" : undefined),
+    true,
+  );
+  add(
+    "all-run",
+    "Resume all",
+    () => control("resume", { lane: "all" }),
+    off ??
+      (!lanes.some((l) => snap?.lanes[l]?.held)
+        ? "No requested stop to release"
+        : undefined),
+    true,
+  );
+  for (const l of lanes) {
+    const row = snap?.lanes[l];
+    add(
+      "lane-" + l,
+      (row?.held ? "Resume " : "Pause ") + l,
+      () => control(row?.held ? "resume" : "pause", { lane: l }),
+      off,
+      true,
+    );
+  }
+  add("oracle", "Open Oracle chat", () => {
+    const b = document.querySelector<HTMLButtonElement>(
+      'button[aria-controls="oracle-chat"]',
+    );
+    if (b?.getAttribute("aria-expanded") !== "true") b?.click();
+  });
+  add("sections", "Open workspace sections", () => setDrawer("sections"));
+  for (const [id, name] of Object.entries(screens))
+    add("section-" + id, "Open " + name, () => {
+      switchPanel(id);
+      setDrawer("");
+    });
+  add("signout", "Sign out", signOutOperator, undefined, true);
+  add("utc", "Toggle local / UTC time", () => setUtc((v) => !v));
+  add("alerts", "Open alerts", () =>
+    setDrawer(drawer === "alerts" ? "" : "alerts"),
+  );
+  add("house", "Open Dyno + House", () =>
+    setDrawer(drawer === "house" ? "" : "house"),
+  );
+  add("close", "Close expansion", close);
+  add("runbook", "Open runbook", () => setDrawer("runbook"));
+  add("pause-feed", freeze ? "Resume stream" : "Pause stream", () =>
+    setFreeze(freeze ? null : s.events),
+  );
+  add("find", "Search job / wallet / agent", () => input.current?.focus());
+  for (const f of filters)
+    add("filter-" + f, "Filter stream " + f, () => filtered(f));
+  add("reg", "Register agent", () => setRegister((v) => !v), off);
+  add(
+    "save-agent",
+    "Save agent registration",
+    async () => {
+      await control("register", {
+        ...registration,
+        cap: atom(registration.cap),
+        allowlist: registration.allowlist
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean),
+      });
+      setRegister(false);
+    },
+    !register ? "Open registration" : off,
+    true,
+  );
+  for (const a of agents) {
+    add("open-" + a.id, "Open agent " + a.name, () => {
+      setAgent(a.id === agentId ? "" : a.id);
+      document
+        .getElementById("fleet-" + a.id)
+        ?.scrollIntoView({ block: "nearest" });
+    });
+    add(
+      "hold-" + a.id,
+      (a.paused ? "Resume agent " : "Pause agent ") + a.name,
+      () =>
+        control(a.paused ? "resume_agent" : "pause_agent", { deviceId: a.id }),
+      off,
+      true,
+    );
+  }
+  const select = (e: JobEvent) => {
+    setDetailHeight(0);
+    setSelected(selected === e.seq ? null : e.seq);
+  };
+  for (const e of visible)
+    add("job-" + e.seq, "Open job " + e.job.id + " " + e.job.state, () => {
+      if (!items.some((row) => row.seq === e.seq)) {
+        filtered("all");
+        setQuery("");
+      }
+      select(e);
+    });
+  if (needle.toLowerCase().startsWith("search job "))
+    add("typed-search", needle, () => search(needle.slice(11)));
+  for (const a of alerts) {
+    add(
+      "ack-" + a.id,
+      "Acknowledge alert " + a.id,
+      () => control("read_alert", { alertId: a.id }),
+      a.acknowledged_at ? "Already read" : off,
+    );
+    add(
+      "related-" + a.id,
+      "Search job " + a.job_id,
+      () => {
+        filtered("all");
+        search(a.job_id!);
+        setDrawer("");
+      },
+      a.job_id ? undefined : "No related job",
+    );
+  }
+  for (const key of Object.keys(policyNames) as Field[])
+    add(
+      "edit-" + key,
+      "Edit " + policyNames[key],
+      () => {
+        setField(key);
+        setValue("");
+        setOverride(false);
+        setDrawer("house");
+      },
+      off,
+    );
+  add(
+    "policy",
+    "Log policy override request",
+    async () => {
+      if (!field) return;
+      const v = field === "fee_bps" ? value : atom(value);
+      await control("request_policy", { field, value: v, override });
+      setField(null);
+      setNotice("Override request logged. Wallet policy unchanged.");
+    },
+    !field
+      ? "Select a policy field"
+      : !override
+        ? "Explicit override required"
+        : off,
+    true,
+  );
+  add(
+    "pack5",
+    "Credit pack $5 / 100 QUBO runs",
+    checkout,
+    s.pack?.amount === 500 && s.pack.units === 100
+      ? undefined
+      : "NOT CONFIGURED",
+    true,
+  );
+  add("pack20", "Credit pack $20 / 500", () => {}, "NOT CONFIGURED");
+  add("topup", "Auto-topup", () => {}, "NOT CONFIGURED");
+  add(
+    "csv",
+    "Export scorecard CSV",
+    () => {
+      const cells = [
+        "metric,value,rail,as_of",
+        ...gaugeNames.map((n, i) =>
+          [
+            n,
+            score[i]?.replace(/,/g, "") ?? "",
+            "BASE_USDC",
+            snap?.asOf ?? "",
+          ].join(","),
+        ),
+        [
+          "Auto-refunds executed",
+          week.refunds ?? "",
+          "BASE_USDC",
+          snap?.asOf ?? "",
+        ].join(","),
+        [
+          "Period start",
+          new Date(since).toISOString(),
+          "BASE_USDC",
+          snap?.asOf ?? "",
+        ].join(","),
+      ];
+      const href = URL.createObjectURL(
+        new Blob([cells.join("\r\n")], { type: "text/csv" }),
+      );
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = "rise-scorecard.csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    },
+    off,
+  );
+  const index = new Map(actions.map((a) => [a.id, a]));
+  function button(id: string, body?: ReactNode, cls = "") {
+    const a = index.get(id);
+    if (!a) return null;
+    return (
+      <button
+        type="button"
+        key={id}
+        className={cls + (confirm === id ? " mc-confirm" : "")}
+        disabled={!!a.off || busy}
+        title={a.off ?? a.name}
+        aria-label={a.name}
+        onClick={() => void execute(a)}
+      >
+        {confirm === id
+          ? "CONFIRM " + a.name.toUpperCase()
+          : copied === id
+            ? "COPIED"
+            : (body ?? a.name)}
+      </button>
+    );
+  }
+  const textCopy = (id: string, v: string | null | undefined) =>
+    v ? (
+      <>
+        {short(v, 18)} {button(id, <Copy size={13} />)}
+      </>
+    ) : (
+      "—"
+    );
+  const dt = (label: string, v: ReactNode) => (
+    <Datum key={label} label={label}>
+      {v}
+    </Datum>
+  );
+  const entries = actions
+    .filter((a) => fuzzy(a.name.toLowerCase(), needle.toLowerCase().trim()))
+    .slice(0, 120);
+  const heldAt =
+    held && snap
+      ? new Date(
+          Math.max(...lanes.map((l) => Date.parse(snap.lanes[l].changedAt))),
+        ).toISOString()
+      : null;
+  function detailBody(j: Job) {
+    const timeline = s.events
+      .filter((e) => e.job.id === j.id)
+      .slice()
+      .reverse();
+    return (
+      <div className="mc-job-detail" ref={detail}>
+        <h3>Job detail</h3>
+        <dl>
+          {dt("Job ID", j.id)}
+          {dt("Buyer wallet", j.buyerWallet)}
+          {dt("Seller agent", nameOf(j))}
+          {dt("Endpoint", j.endpoint)}
+          {dt(
+            "Amount / fee / net",
+            [j.amountAtomic, j.feeAtomic, j.netAtomic].map(money).join(" / ") +
+              " USDC",
+          )}
+          {dt("Verifier", j.verifierVerdict)}
+          {dt("Predicate", j.predicate)}
+          {dt("Execution hash", textCopy("execution", j.executionHash))}
+          {dt("Receipt signature", textCopy("receipt", j.receiptSignature))}
+          {dt("Base tx", textCopy("tx", j.txHash))}
+          {j.state === "failed" &&
+            dt(
+              j.refundHash ? "AUTO-REFUND ISSUED" : "REFUND PENDING",
+              textCopy("refund", j.refundHash),
+            )}
+          {j.rejectCode && dt("Reject code", j.rejectCode)}
+        </dl>
+        <h4>Constraints in / honored</h4>
+        {j.constraintsIn?.length ? (
+          j.constraintsIn.map((c) => (
+            <p key={c}>
+              {j.constraintsHonored == null
+                ? "?"
+                : j.constraintsHonored.includes(c)
+                  ? "✓"
+                  : "−"}{" "}
+              {c}
+            </p>
+          ))
+        ) : (
+          <p>NO DATA</p>
+        )}
+        <h4>Timeline</h4>
+        {timeline.map((e) => (
+          <p key={e.seq}>
+            {time(e.at, true)} · {e.job.stage ?? e.job.state}
+          </p>
+        ))}
+      </div>
+    );
+  }
+  function agentDetail(a: Agent) {
+    const jobs = s.events.filter(
+      (e) => e.job.sellerAgentId === a.id || e.job.buyerId === a.id,
+    );
+    const unique = [...new Set(jobs.map((e) => e.job.id))].slice(0, 5);
+    return (
+      <div className="mc-agent-detail">
+        <dl>
+          {dt("Wallet", a.wallet)}
+          {dt(
+            "Spend / 24h cap",
+            money(a.spendAtomic) + " / " + money(a.capAtomic),
+          )}
+          {dt("Reset", a.capAtomic == null ? "—" : "Rolling 24 hours")}
+          {dt("Allowlist", a.allowlist?.join(", "))}
+        </dl>
+        <h4>Last five jobs</h4>
+        {unique.length ? (
+          unique.map((id) => {
+            const e = jobs.find((z) => z.job.id === id)!;
+            return button("job-" + e.seq, short(id) + " · " + e.job.state);
+          })
+        ) : (
+          <p>No recorded jobs</p>
+        )}
+        {button("hold-" + a.id)}
+      </div>
+    );
+  }
+  return (
+    <main className="mc" aria-label="RISE Pit Lane operator cockpit">
+      <header className="mc-kill">
+        <h1>
+          <Activity size={19} />
+          RISE PIT LANE
+        </h1>
+        <div className="mc-k-data">
+          <label>
+            {s.terms?.escrowWallet ? "ESCROW" : "OWNER"}{" "}
+            {button(
+              "wallet",
+              wallet ? short(wallet) + "…" + wallet.slice(-4) : "—",
+            )}
+          </label>
+          <label>
+            CAP{" "}
+            <b>
+              {money(house?.remainingAtomic)} /{" "}
+              {money(house?.walletLimitAtomic)} USDC
+            </b>
+          </label>
+          <label>
+            RESERVE <b>{ratioText}</b>
+          </label>
+        </div>
+        <div className="mc-tools">
+          {button("sections", "17 sections", "mc-sections-toggle")}
+          {button("utc", utc ? "UTC" : "LOCAL")}
+          <button
+            title="Commands (Ctrl+K)"
+            aria-label="Command palette"
+            onClick={togglePalette}
+          >
+            <Cmd size={16} />
+          </button>
+          {button(
+            "alerts",
+            <>
+              <Bell size={15} />
+              {snap ? unread : "—"}
+            </>,
+          )}
+          {button("house", <SlidersHorizontal size={16} />, "mc-drawer-btn")}
+          {button(
+            "all-stop",
+            <>
+              <CircleStop size={15} /> PAUSE ALL
+            </>,
+            "mc-kill-btn",
+          )}
+        </div>
+      </header>
+      <div className="mc-stops">
+        {lanes.map((l) => {
+          const r = snap?.lanes[l];
+          const st = s.stale ? "unknown" : (r?.state ?? "unknown");
+          return button(
+            "lane-" + l,
+            <>
+              <i />
+              {l} <b>{st}</b>
+              {r?.held && st === "unknown" ? " · HOLD REQUESTED" : ""}
+            </>,
+            "mc-stop mc-" + st,
+          );
+        })}
+        <span className="mc-wire">
+          <i className={s.stream ? "mc-online" : ""} />
+          {s.stream ? "Realtime" : "Connecting"}
+        </span>
+      </div>
+      {held && (
+        <div className="mc-banner">
+          ALL STOPS ENGAGED — intake, settlement, queue, payouts halted at{" "}
+          {time(heldAt)}
+        </div>
+      )}
+      {(notice || s.error) && (
+        <output className="mc-notice">{notice || s.error}</output>
+      )}
+      {panel !== "pit-lane" && (
+        <section className="mc-workspace-panel" aria-label={screens[panel]}>
+          <Zone icon={<Activity />} title={screens[panel]}>
+            {button("section-pit-lane", "Back to Pit Lane")}
+          </Zone>
+          <div className="mc-scroll">
+            <ErrorBoundary key={panel}>
+              <Suspense fallback={<p>Loading section…</p>}>
+                <WorkspacePanel panel={panel} switchTab={switchPanel} />
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        </section>
+      )}
+      <div
+        className="mc-work"
+        style={panel !== "pit-lane" ? { display: "none" } : undefined}
+      >
+        <section className="mc-fleet">
+          <Zone icon={<Users />} title="Fleet">
+            <b>{snap ? agents.length : "—"}</b>
+            {button("reg", <Plus size={17} />)}
+          </Zone>
+          {register && (
+            <form
+              className="mc-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void execute(index.get("save-agent"));
+              }}
+            >
+              <h3>Register existing principal</h3>
+              {(["id", "name", "cap", "allowlist"] as const).map((k) => (
+                <label key={k}>
+                  {
+                    {
+                      id: "Account ID",
+                      name: "Name",
+                      cap: "Spend cap · USDC / 24h",
+                      allowlist: "Allowed endpoints",
+                    }[k]
+                  }
+                  <input
+                    required={k !== "allowlist"}
+                    value={registration[k]}
+                    onChange={(e) =>
+                      setRegistration({ ...registration, [k]: e.target.value })
+                    }
+                  />
+                </label>
+              ))}
+              <label>
+                Role
+                <select
+                  value={registration.role}
+                  onChange={(e) =>
+                    setRegistration({ ...registration, role: e.target.value })
+                  }
+                >
+                  {["scout", "verifier", "settler", "router"].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              {button("save-agent")}
+            </form>
+          )}
+          <div className="mc-scroll">
+            {agents.map((a) => (
+              <div key={a.id} id={"fleet-" + a.id}>
+                {button(
+                  "open-" + a.id,
+                  <>
+                    <i
+                      className={
+                        "mc-dot mc-" +
+                        (a.paused
+                          ? "paused"
+                          : a.executing
+                            ? "executing"
+                            : "idle")
+                      }
+                    />
+                    <span>
+                      <strong>{a.name}</strong>
+                      <small>
+                        {a.role} · {time(a.lastSeenAt)}
+                      </small>
+                    </span>
+                    <b>
+                      {money(a.spendAtomic)} / {money(a.capAtomic)}
+                    </b>
+                  </>,
+                  "mc-agent",
+                )}
+                {a.id === agentId && agentDetail(a)}
+              </div>
+            ))}
+            {snap && !agents.length && (
+              <div className="mc-empty">
+                NO AGENTS REGISTERED — register one to begin{" "}
+                {button("reg", "＋")}
+              </div>
+            )}
+          </div>
+        </section>
+        <section className="mc-stream">
+          <Zone icon={<Radio />} title="Live stream">
+            {button("pause-feed", freeze ? "Resume" : "Pause stream")}
+          </Zone>
+          <div className="mc-filter">
+            {filters.map((f) =>
+              button(
+                "filter-" + f,
+                f,
+                "mc-filter-btn " + (filter === f ? "on" : ""),
+              ),
+            )}
+          </div>
+          <input
+            className="mc-search"
+            ref={input}
+            aria-label="Filter by job, wallet or agent"
+            placeholder="Search job, wallet or agent     /"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          {freeze &&
+            button(
+              "pause-feed",
+              s.events.filter((e) => e.seq > (freeze[0]?.seq ?? 0)).length +
+                " new events",
+            )}
+          <div className="mc-columns">
+            <span>TIME / JOB</span>
+            <span>AGENT → ENDPOINT</span>
+            <span>USDC / LATENCY</span>
+          </div>
+          <div
+            className="mc-events"
+            ref={list}
+            onScroll={(e) => setOffset(e.currentTarget.scrollTop)}
+          >
+            {!items.length && (
+              <div className="mc-empty">
+                {query || filter !== "all"
+                  ? "NO MATCHING EVENTS"
+                  : empty
+                    ? "0 VERIFIED PAID CALLS — no live traffic"
+                    : s.historyReady
+                      ? "NO RECORDED EVENTS"
+                      : "AWAITING VERIFIED FEED"}
+              </div>
+            )}
+            <div
+              style={{
+                height: items.length * 56 + (idx >= 0 ? detailHeight : 0),
+                position: "relative",
+              }}
+            >
+              {items.slice(start, end).map((e, i) => {
+                const j = e.job;
+                return (
+                  <div
+                    key={e.seq}
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      right: 0,
+                      top:
+                        (start + i) * 56 +
+                        (idx >= 0 && start + i > idx ? detailHeight : 0),
+                    }}
+                  >
+                    <button
+                      className={"mc-event mc-row-" + j.state}
+                      aria-expanded={selected === e.seq}
+                      onClick={() => void execute(index.get("job-" + e.seq))}
+                    >
+                      <span>
+                        {time(e.at, true)}
+                        <small>{short(j.id)}</small>
+                      </span>
+                      <span>
+                        {nameOf(j)} → {j.endpoint ?? "—"}
+                        <small>
+                          {badge(j.state === "funded" ? "escrow" : j.state)}{" "}
+                          {j.rejectCode}
+                        </small>
+                      </span>
+                      <span>
+                        {money(j.amountAtomic)}
+                        <small>
+                          {j.latencyMs == null ? "—" : j.latencyMs + " ms"}
+                        </small>
+                      </span>
+                    </button>
+                    {selected === e.seq && detailBody(j)}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="mc-mobile">FULL CONSOLE REQUIRED</div>
+        </section>
+        <aside className={"mc-right " + (drawer === "house" ? "mc-open" : "")}>
+          <Zone icon={<Gauge />} title="Dyno">
+            {button("csv", "CSV")}
+            {button("close", <X size={14} />, "mc-drawer-btn")}
+          </Zone>
+          <div className="mc-scroll">
+            {job ? (
+              <div className="mc-dyno-job">
+                <h3>{short(job.id)} / RECEIPT</h3>
+                <dl>
+                  {dt(
+                    "Constraint retention",
+                    job.constraintsIn?.length && job.constraintsHonored ? (
+                      <>
+                        <meter
+                          min={0}
+                          max={job.constraintsIn.length}
+                          value={
+                            job.constraintsIn.filter((c) =>
+                              job.constraintsHonored?.includes(c),
+                            ).length
+                          }
+                        />{" "}
+                        {Math.round(
+                          (job.constraintsIn.filter((c) =>
+                            job.constraintsHonored?.includes(c),
+                          ).length /
+                            job.constraintsIn.length) *
+                            100,
+                        )}
+                        %
+                      </>
+                    ) : (
+                      "—"
+                    ),
+                  )}
+                  {dt("Verifier", job.verifierVerdict)}
+                  {dt(
+                    "Execution hash",
+                    textCopy("execution", job.executionHash),
+                  )}
+                  {dt(
+                    "Signature",
+                    <>
+                      {textCopy("receipt", job.receiptSignature)}{" "}
+                      {button("verify-receipt", "Verify")}
+                    </>,
+                  )}
+                  {dt(
+                    "Base transaction",
+                    job.txHash
+                      ? button("explorer", short(job.txHash) + " ↗")
+                      : "—",
+                  )}
+                </dl>
+              </div>
+            ) : (
+              <div className="mc-gauges">
+                {gaugeNames.map((g, i) => (
+                  <div key={g}>
+                    <b
+                      className={
+                        (i === 4 && ratio != null && ratio < 20) ||
+                        (i === 5 && concentration != null && concentration > 20)
+                          ? "mc-danger"
+                          : !score[i] || Number(score[i]) === 0
+                            ? "mc-muted"
+                            : ""
+                      }
+                    >
+                      {score[i] ?? "—"}
+                    </b>
+                    <label>{g}</label>
+                    <small>
+                      {deltas[i] != null
+                        ? "Δ " + deltas[i] + " vs last week"
+                        : "NO DATA"}
+                    </small>
+                  </div>
+                ))}
+              </div>
+            )}
+            <Zone icon={<SlidersHorizontal />} title="House">
+              <small>BASE USDC</small>
+            </Zone>
+            <div className="mc-house">
+              <dl>
+                {(Object.keys(policyNames) as Field[]).map((k) =>
+                  dt(
+                    policyNames[k],
+                    <>
+                      {k === "fee_bps"
+                        ? s.terms
+                          ? (s.terms.feeBps / 100).toFixed(2) + "%"
+                          : "—"
+                        : money(
+                            k === "table_limit"
+                              ? house?.tableLimitAtomic
+                              : house?.walletLimitAtomic,
+                          )}{" "}
+                      {button("edit-" + k, "Edit")}
+                    </>,
+                  ),
+                )}
+                {dt("Reserve", money(house?.reserveAtomic))}
+                {dt("Reserve ratio", ratioText)}
+                {dt(
+                  "Fail → auto-refund",
+                  house?.autoRefundEnabled == null
+                    ? "UNCONFIRMED"
+                    : house.autoRefundEnabled
+                      ? "ENABLED"
+                      : "DISABLED",
+                )}
+                {dt(
+                  "Cost bound",
+                  s.terms?.costUpperBoundAtomic != null
+                    ? money(Number(s.terms.costUpperBoundAtomic)) + " USDC"
+                    : "NO DATA",
+                )}
+                {dt("Job intake", s.terms?.admission.toUpperCase())}
+              </dl>
+              {field && (
+                <form
+                  className="mc-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void execute(index.get("policy"));
+                  }}
+                >
+                  <label>
+                    {policyNames[field]} ·{" "}
+                    {field === "fee_bps" ? "basis points" : "USDC"}
+                    <input
+                      value={value}
+                      onChange={(e) => setValue(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <p className="mc-danger">{priceWarning}</p>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={override}
+                      onChange={(e) => setOverride(e.target.checked)}
+                    />{" "}
+                    Log override as a draft only
+                  </label>
+                  {button("policy")}
+                </form>
+              )}
+              {button("runbook", "Runbook ↗")}
+            </div>
+          </div>
+        </aside>
+      </div>
+      <footer className="mc-throttle">
+        <strong>THROTTLE</strong>
+        {button(
+          "pack5",
+          <>
+            $5 / 100 QUBO{" "}
+            <small>{index.get("pack5")?.off ?? "STRIPE CHECKOUT"}</small>
+          </>,
+        )}
+        {button(
+          "pack20",
+          <>
+            $20 / 500 <small>NOT CONFIGURED</small>
+          </>,
+        )}
+        {button(
+          "topup",
+          <>
+            AUTO-TOPUP <small>NOT CONFIGURED</small>
+          </>,
+        )}
+        <span>
+          RAIL <b>BASE USDC</b> ·{" "}
+          <abbr title="human-operator product, not A2A rail">
+            STRIPE: PARKED
+          </abbr>
+        </span>
+      </footer>
+      <OracleDock
+        screens={screens}
+        home="pit-lane"
+        getScreen={() => panelRef.current}
+        onNavigate={switchPanel}
+      />
+      {drawer === "sections" && (
+        <aside className="mc-inbox">
+          <Zone icon={<Activity />} title="Workspace sections">
+            {button("close", <X />)}
+          </Zone>
+          <div className="mc-sections">
+            {Object.entries(screens).map(([id, label]) =>
+              button("section-" + id, label),
+            )}
+          </div>
+        </aside>
+      )}
+      {drawer === "alerts" && (
+        <aside className="mc-inbox">
+          <Zone icon={<Bell />} title="Alert inbox">
+            {button("close", <X />)}
+          </Zone>
+          {!alerts.length && <p>{snap ? "No alerts" : "NO DATA"}</p>}
+          {alerts.map((a) => (
+            <article key={a.id}>
+              {badge(/fail|dispute/i.test(a.kind) ? "failed" : "idle")}{" "}
+              <time>{time(a.created_at)}</time>
+              <p>{a.message}</p>
+              <small>Agent —</small>
+              {a.job_id && button("related-" + a.id, short(a.job_id))}
+              {button("ack-" + a.id, a.acknowledged_at ? "Read" : "Mark read")}
+            </article>
+          ))}
+        </aside>
+      )}
+      {drawer === "runbook" && (
+        <aside className="mc-inbox">
+          <Zone icon={<Activity />} title="Runbook">
+            {button("close", <X />)}
+          </Zone>
+          <p>
+            Pause All requests four holds. Read each acknowledgement before
+            treating a lane as stopped. UNKNOWN requires checking the wallet
+            executor.
+          </p>
+          <p>
+            Use the job timeline, verifier verdict and confirmed Base
+            transaction to reconcile a fee. A failed job with no confirmed
+            refund transaction remains pending.
+          </p>
+          <p>
+            House overrides are audited drafts while the escrow wallet is
+            unbound. Intake requires a funded reserve and a current signed cost
+            quote.
+          </p>
+        </aside>
+      )}
+      {palette && (
+        <aside className="mc-palette" aria-label="Command palette">
+          <div>
+            <Cmd size={16} />
+            <input
+              ref={cmdInput}
+              placeholder="Find a command…"
+              value={needle}
+              onChange={(e) => {
+                setNeedle(e.target.value);
+                setCursor(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setCursor((n) =>
+                    Math.max(
+                      0,
+                      Math.min(
+                        entries.length - 1,
+                        n + (e.key === "ArrowDown" ? 1 : -1),
+                      ),
+                    ),
+                  );
+                }
+                if (e.key === "Enter") void execute(entries[cursor]);
+              }}
+            />
+            <kbd>ESC</kbd>
+          </div>
+          <ul>
+            {entries.map((a, i) => (
+              <li key={a.id} className={cursor === i ? "current" : ""}>
+                {button(
+                  a.id,
+                  <>
+                    <span>{a.name}</span>
+                    <small>{a.off ?? "↵"}</small>
+                  </>,
+                )}
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
+    </main>
+  );
+}

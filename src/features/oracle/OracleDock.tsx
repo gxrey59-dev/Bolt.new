@@ -8,7 +8,7 @@ const edge = import.meta.env.VITE_SUPABASE_URL + '/functions/v1/';
 type ChatLine = { speaker: string; text: string };
 type Room = { host: string; code: string };
 type Ack = { ack: number; result: string };
-type Props = { screens: Record<string, string>; home: string };
+type Props = { screens: Record<string, string>; home: string; getScreen?:()=>string; onNavigate?:(screen:string)=>void };
 const help =
   'Try “list tabs”, “open Performance”, “show public revenue”, “God mode”, “play all three arenas”, “open Vault Lock”, “play B2”, “take 2 from stack A”, “hint” or “pause”. Pair ChatGPT for free-form coaching.';
 
@@ -28,7 +28,7 @@ async function hostCall(path: string, host = '', body = {}) {
   return data;
 }
 
-export function OracleDock({ screens, home }: Props) {
+export function OracleDock({ screens, home, getScreen, onNavigate }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [lines, setLines] = useState<ChatLine[]>([]);
@@ -42,8 +42,14 @@ export function OracleDock({ screens, home }: Props) {
   const ack = useRef<Ack | null>(null);
   const generation = useRef(0);
   const add = (speaker: string, text: string) => setLines((prev) => [...prev.slice(-39), { speaker, text }]);
-  const screen = () => screens[location.hash.slice(1)] ?? screens[home] ?? home;
-  const onGameScreen = () => location.hash === '#play' || location.hash === '#vault';
+  const screenId = () => getScreen?.() ?? location.hash.slice(1);
+  function navigate(id:string) {
+    if(onNavigate) onNavigate(id);
+    else if(location.hash === '#' + id) window.dispatchEvent(new HashChangeEvent('hashchange'));
+    else location.hash = id;
+  }
+  const screen = () => screens[screenId()] ?? screens[home] ?? home;
+  const onGameScreen = () => screenId() === 'play' || screenId() === 'vault';
   const board = () => screen() + (onGameScreen() && currentGame() ? ' | ' + currentGame()!.status() : '');
   const execute = async (text: string, remote = false): Promise<string> => {
     const epoch = generation.current;
@@ -63,8 +69,7 @@ export function OracleDock({ screens, home }: Props) {
     if (action.kind === 'screens') return Object.values(screens).join(', ');
     if (action.kind === 'help') return help;
     if (action.kind === 'navigate') {
-      if (location.hash === '#' + action.screen) window.dispatchEvent(new HashChangeEvent('hashchange'));
-      else location.hash = action.screen;
+      navigate(action.screen);
       return 'Opened ' + screens[action.screen] + '. Restricted screens may require operator sign-in.';
     }
     if (action.kind === 'metrics') {
@@ -85,10 +90,10 @@ export function OracleDock({ screens, home }: Props) {
     if (action.kind === 'status') return board();
     if (action.kind === 'pause' && !currentGame()) return 'No game is running on this screen.';
     if (action.kind !== 'pause' && (!onGameScreen() || !currentGame())) {
-      const target = document.getElementById('section-vault') ? '#vault' : '#play';
-      location.hash = target;
+      const target = 'play';
+      navigate(target);
       await waitForGame();
-      if (location.hash !== target) return 'Direction canceled.';
+      if (screenId() !== target) return 'Direction canceled.';
     }
     if (epoch !== generation.current) return 'Direction canceled.';
     return currentGame()?.run(action) ?? 'The strategy table is still loading. Try again.';
