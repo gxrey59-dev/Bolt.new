@@ -233,7 +233,7 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
           <div className="min-w-0 shrink-0">
             <p className={kicker}>RISE / Operations cockpit</p>
-            <h2 className="text-2xl font-black leading-none tracking-[-.06em] text-zinc-100 sm:text-3xl">Pit Lane</h2>
+            <h2 className="text-2xl font-black leading-none tracking-[-.06em] text-zinc-100 sm:text-3xl">Operations cockpit</h2>
           </div>
           <div aria-label="Kill bar" className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 sm:order-none sm:flex-1 sm:basis-auto">
             <Badge tone={!status || stale ? 'neutral' : status.stopped ? 'red' : 'green'} label={!status || stale ? 'Status unavailable' : status.stopped ? 'Router stopped' : 'Router enabled'} />
@@ -275,7 +275,7 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
         <span className={kicker}>Owner</span>
         <span className="break-all font-mono text-zinc-200">{status?.wallet ?? 'Payee unavailable'}</span>
         <span>Receiving address only. No wallet access or spend-limit policy is editable here.</span>
-        <a href="#maintenance" className={`${actionStyle} ml-auto`}>Legacy maintenance tools</a>
+        <a href="#overview" className={`${actionStyle} ml-auto`}>Workspace overview</a>
         {onSignOut && <button type="button" onClick={onSignOut} className={actionStyle}>Sign out</button>}
         <button type="button" className={actionStyle} onClick={() => void command(control('settings'))}>Close settings</button>
       </div>}
