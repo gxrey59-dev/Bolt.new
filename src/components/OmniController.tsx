@@ -9,6 +9,19 @@ interface Result {
   failures: number;
   lastSuccessAt: string | null;
   latestOutcome: 'queued' | 'complete' | 'retry' | null;
+  headlessBridge?: {
+    outcome: 'scheduled' | 'queued' | 'complete' | 'retry';
+    lastCompletedAt: string | null;
+    report: {
+      checked: number;
+      notClientBid: number;
+      unfunded: number;
+      invalid: number;
+      duplicateRows: number;
+      providerFunded: number;
+      truncated: boolean;
+    } | null;
+  } | null;
   latestEvidence: {
     listingsChecked: number;
     reviewCandidates: { slug: string; title: string; token: string; reward: number; deadline: string }[];
@@ -42,6 +55,7 @@ export default function OmniController() {
   const summary = result?.pending ? 'Waiting for opportunity provider'
     : result?.failures ? 'Provider unavailable · retry scheduled'
       : result?.lastSuccessAt ? 'Scan complete' : 'Waiting for first run';
+  const bridge = result?.headlessBridge;
   return (
     <section className="space-y-3 rounded-xl border border-zinc-800 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -61,6 +75,22 @@ export default function OmniController() {
           {result.latestEvidence && <p className="text-zinc-400">Last completed scan checked {result.latestEvidence.listingsChecked} listings and found {result.latestEvidence.reviewCandidates.length} shortlisted for review.</p>}
         </> : !error && <p className="text-zinc-400">Loading controller status…</p>}
       </div>
+      {bridge && (
+        <div className="space-y-1 border-t border-zinc-800 pt-3 text-sm" aria-live="polite">
+          <p className="text-zinc-200">MoltJobs headless scout · discovery only</p>
+          <p className="text-zinc-400">
+            {bridge.outcome === 'retry' ? 'Provider unavailable · retry scheduled'
+              : bridge.outcome === 'queued' ? 'Checking provider'
+              : bridge.outcome === 'complete' ? 'Scan complete' : 'Waiting for first run'}
+          </p>
+          {bridge.report && bridge.lastCompletedAt && (
+            <p className="text-zinc-400">
+              Last completed {time(bridge.lastCompletedAt)} · {bridge.report.checked} checked · {bridge.report.unfunded} unfunded · {bridge.report.notClientBid} not client bids · {bridge.report.invalid + bridge.report.duplicateRows} invalid or duplicate · {bridge.report.providerFunded} reported funded
+              {bridge.report.truncated ? ' · partial feed' : ''}. Funding is not chain-verified. No bids submitted.
+            </p>
+          )}
+        </div>
+      )}
       {result?.latestEvidence && result.latestEvidence.reviewCandidates.length > 0 && (
         <ul className="space-y-2">
           {result.latestEvidence.reviewCandidates.map(({ slug, title, token, reward, deadline }) => (
