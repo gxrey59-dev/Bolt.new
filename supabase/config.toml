@@ -62,3 +62,6 @@ verify_jwt = false
 
 [functions.rise-public-status]
 verify_jwt = false
+
+[functions.rise-wallet-state]
+verify_jwt = true

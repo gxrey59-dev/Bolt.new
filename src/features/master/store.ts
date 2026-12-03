@@ -2,6 +2,9 @@ import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabase";
 import { pitRequest, type Status } from "@/lib/usePitStore";
 
+import { operatorFetch } from "@/lib/operatorAuth";
+import { reconcileWalletReadback } from "./walletReadback";
+
 export const lanes = ["intake", "settlement", "queue", "payouts"] as const;
 export type Lane = (typeof lanes)[number];
 export type LaneState = {
@@ -66,6 +69,7 @@ interface House {
   exposureAtomic: number | null;
 }
 interface Snapshot {
+  walletStatus?: string;
   house?: House;
   ownerWallet: string | null;
   lanes: Record<Lane, LaneState>;
@@ -188,9 +192,11 @@ function connect() {
     try {
       do {
         again = false;
-        const { data, error } = await supabase
-          .rpc("rise_console_snapshot")
-          .abortSignal(AbortSignal.timeout(9000));
+        const [{ data, error }, wallet] = await Promise.all([
+          supabase.rpc("rise_console_snapshot").abortSignal(AbortSignal.timeout(9000)),
+          operatorFetch("rise-wallet-state", { cache: "no-store", signal: AbortSignal.timeout(6500) })
+            .then(r => r.ok ? r.json() : null).catch(() => null),
+        ]);
         if (!alive()) return;
         if (
           error ||
@@ -199,7 +205,7 @@ function connect() {
           !Array.isArray(data.alerts)
         )
           throw Error("Console readback unavailable");
-        publish({ snapshot: data, stale: false, error: "" });
+        publish({ snapshot: { ...data, ...reconcileWalletReadback(data.lanes, wallet) }, stale: false, error: "" });
       } while (again && alive());
     } catch {
       if (alive())

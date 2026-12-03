@@ -22,3 +22,7 @@ Run `forge test --root wallet-policy` and `node --test tests/rail-wallet-preflig
 `quotes/provider-proposal.json` requests 4,000 atomic USDC per job across four services with zero operator debit. The proposed ceilings are procurement terms. A provider must agree to perform and sponsor the work. The evidence digest is SHA-256 over the exact JSON file bytes, including its final newline.
 
 Once an escrow exists, check its deployed bytecode, chain ID, immutable provider, and current quoteSequence. Generate the EIP-712 request with `node wallet-policy/quotes/prepare.mjs <escrow> <next-sequence> <unix-expiry>`. The provider reviews the evidence and signs with its own key. Submit to submitCostQuote and verify the successful Base receipt, contract address, sequence, costEvidence, costBound and costExpires on chain before publishing a verified cap. Neither this command nor the proposal initiates a payment.
+
+### Private cockpit readback
+
+After a reviewed Base deployment, set `RISE_ESCROW_ADDRESS` and `RISE_ESCROW_RUNTIME_HASH` on the private readback function. Pin the Keccak-256 hash of the independently verified deployed runtime, including its immutable configuration. The endpoint reads the four wallet stops and the reserve cage balance at the same recent Base block. Missing configuration, expired quotes, inconsistent gates, and RPC failures never confirm the corresponding controls. Binding the readback does not open paid admission or enable a transaction signer.

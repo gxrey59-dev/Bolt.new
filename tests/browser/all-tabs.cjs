@@ -35,9 +35,10 @@ async function setup(page) {
     if(u.hostname==='127.0.0.1'||u.hostname==='localhost') return route.continue();
     let body=[];
     const stamp = new Date().toISOString();
-    const protectedPath = p.includes('/swarm-wallet') || p.endsWith('/omni-bullish-scan') || /\/functions\/v1\/binance-feed\/(config|positions|dashboard-data|sprint-data|account|intrusions)$/.test(p);
+    const protectedPath = p.endsWith('/rise-wallet-state') || p.includes('/swarm-wallet') || p.endsWith('/omni-bullish-scan') || /\/functions\/v1\/binance-feed\/(config|positions|dashboard-data|sprint-data|account|intrusions)$/.test(p);
     if(protectedPath && request.method()!=='OPTIONS' && request.headers().authorization!=='Bearer '+jwt) missingAuth.push(p);
     if(p.endsWith('/rpc/is_app_operator')) body=true;
+    else if(p.endsWith('/rise-wallet-state')) body={status:'unbound'};
     else if(p.endsWith('/rpc/rise_console_snapshot')) body={asOf:stamp,lanes:Object.fromEntries(['intake','settlement','queue','payouts'].map(k=>[k,{held:false,state:['intake','queue'].includes(k)?'running':'unknown',changedAt:stamp}])),agents:[],alerts:[],recordedJobs:0};
     else if(p.endsWith('/agent-merchant/manifest')) body={verifiedJobs:{chainId:8453,feeBps:250,admission:'closed',escrowWallet:null,costUpperBoundAtomic:null}};
     else if(p.endsWith('/functions/v1/nitrous')) body={stopped:false,wallet:'0xb4d70fcfe953b9a563dd96ee59d17082db253098',paidPackUnits:0,creditsAvailable:3,revokedPacks:0,pack:null,routerRuns:[],merchant:[],operations:{

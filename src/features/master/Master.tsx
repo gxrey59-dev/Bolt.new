@@ -205,7 +205,7 @@ export default function Master() {
     (l) => !s.stale && snap?.lanes[l]?.state === "paused",
   );
   const empty = s.historyReady && snap?.recordedJobs === 0 && !s.stale;
-  const house = snap?.house,
+  const house = s.stale ? undefined : snap?.house,
     day = 86400000,
     endTime = snap ? Date.parse(snap.asOf) + 1 : 0;
   const since = endTime - 7 * day;
@@ -257,7 +257,7 @@ export default function Master() {
         .querySelector(".mc-palette li.current")
         ?.scrollIntoView({ block: "nearest" });
   }, [palette, cursor]);
-  const publishedCost = s.terms?.costUpperBoundAtomic;
+  const publishedCost = !s.stale ? house?.costAtomic : null;
   let priceWarning =
     "Live changes require wallet authorization. This form records an audited proposal.";
   if (
@@ -678,12 +678,6 @@ export default function Master() {
   const entries = actions
     .filter((a) => fuzzy(a.name.toLowerCase(), needle.toLowerCase().trim()))
     .slice(0, 120);
-  const heldAt =
-    held && snap
-      ? new Date(
-          Math.max(...lanes.map((l) => Date.parse(snap.lanes[l].changedAt))),
-        ).toISOString()
-      : null;
   function detailBody(j: Job) {
     const timeline = s.events
       .filter((e) => e.job.id === j.id)
@@ -834,6 +828,7 @@ export default function Master() {
             "mc-stop mc-" + st,
           );
         })}
+        <span className="mc-wire">{s.stale ? "Wallet readback unavailable" : snap?.walletStatus}</span>
         <span className="mc-wire">
           <i className={s.stream ? "mc-online" : ""} />
           {s.stream ? "Realtime" : "Connecting"}
@@ -841,8 +836,8 @@ export default function Master() {
       </div>
       {held && (
         <div className="mc-banner">
-          ALL STOPS ENGAGED — intake, settlement, queue, payouts halted at{" "}
-          {time(heldAt)}
+          ALL STOPS ENGAGED — intake, settlement, queue, payouts confirmed paused at{" "}
+          {time(snap?.asOf ?? null)}
         </div>
       )}
       {(notice || s.error) && (
@@ -1169,8 +1164,8 @@ export default function Master() {
                 )}
                 {dt(
                   "Cost bound",
-                  s.terms?.costUpperBoundAtomic != null
-                    ? money(Number(s.terms.costUpperBoundAtomic)) + " USDC"
+                  publishedCost != null
+                    ? money(publishedCost) + " USDC"
                     : "NO DATA",
                 )}
                 {dt("Job intake", s.terms?.admission.toUpperCase())}
