@@ -46,6 +46,7 @@ import { OracleDock } from "../oracle/OracleDock";
 import { signOutOperator } from "@/lib/operatorAuth";
 import ErrorBoundary from "@/components/ErrorBoundary";
 const WorkspacePanel = lazy(() => import("./WorkspacePanel"));
+const HedgeDesk = lazy(() => import("../hedge/HedgeDesk"));
 const filters = ["all", "executing", "escrow", "settled", "failed", "rejected"];
 const rowHeight = 56;
 const fleetRoles = ["scout", "verifier", "settler", "router"];
@@ -141,6 +142,13 @@ export default function Master() {
     return isCockpitScreen(id) ? id : "pit-lane";
   });
   const panelRef = useRef<CockpitScreen>(panel);
+  const hedgeStart = useRef<HTMLDivElement>(null);
+  const railPolicy = useRef<HTMLDivElement>(null);
+  const focusHouseRegion = (region: "hedge" | "policy") => requestAnimationFrame(() => {
+    const target = (region === "hedge" ? hedgeStart : railPolicy).current;
+    target?.scrollIntoView({ block: "start" });
+    target?.focus({ preventScroll: true });
+  });
   const deck = activeDeckSection(panel);
   const reducedMotion = useReducedMotion();
   const switchPanel = useCallback((id: string) => {
@@ -560,6 +568,10 @@ export default function Master() {
   add("alerts", "Open alert inbox", () => switchPanel("deck-alerts"));
   add("close", "Close expansion", close);
   add("runbook", "Read operating runbook", () => switchPanel("deck-runbook"));
+  add("hedge-desk", "Open Hedge Desk", () => {
+    switchPanel("deck-house");
+    focusHouseRegion("hedge");
+  });
   add("pause-feed", freeze ? "Resume stream" : "Pause stream", () =>
     setFreeze(freeze ? null : s.events),
   );
@@ -671,6 +683,7 @@ export default function Master() {
         setValue("");
         setOverride(false);
         switchPanel("deck-house");
+        focusHouseRegion("policy");
       },
       off,
     );
@@ -1252,6 +1265,12 @@ export default function Master() {
             )}
             </div>
             <div className="mc-house-content">
+            {deck === "house" && <div ref={hedgeStart} tabIndex={-1}>
+              <ErrorBoundary><Suspense fallback={<p className="mc-hedge-loading" role="status">Loading Hedge Desk…</p>}>
+                <HedgeDesk onRailPolicy={() => focusHouseRegion("policy")} />
+              </Suspense></ErrorBoundary>
+            </div>}
+            <div ref={railPolicy} tabIndex={deck === "house" ? -1 : undefined} aria-label="Rail policy">
             <Zone icon={<SlidersHorizontal />} title="House">
               <small>BASE USDC</small>
             </Zone>
@@ -1324,7 +1343,9 @@ export default function Master() {
                   {button("policy")}
                 </form>
               )}
+              {deck === "command" && button("hedge-desk", "Hedge Desk ↗")}
               {button("runbook", "Runbook ↗")}
+            </div>
             </div>
             </div>
           </div>

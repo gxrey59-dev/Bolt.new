@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { isTakeControl, oracleName, parseDirection } from './commands';
 import { VoiceInput } from './VoiceInput';
 import { currentGame, waitForGame } from './gameBridge';
+import './oracle.css';
 
 const edge = import.meta.env.VITE_SUPABASE_URL + '/functions/v1/';
 type ChatLine = { speaker: string; text: string };

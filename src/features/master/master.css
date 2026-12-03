@@ -742,6 +742,7 @@
 }
 .mc-content[hidden] { display: none; }
 .mc-content:focus-visible { outline: 1px solid #c8c8cf; outline-offset: -1px; }
+.mc .mc-hedge-loading { padding: 20px; color: var(--dim); }
 .mc-zone h2, .mc-throttle h2 { font: inherit; letter-spacing: inherit; }
 .mc-throttle h2 { text-transform: uppercase; }
 .mc .mc-tools .mc-strategy, .mc .mc-tools .mc-sections-toggle { min-height: 44px; }
@@ -808,4 +809,8 @@
   .mc-tools .mc-kill-btn { white-space: nowrap; }
   .mc .mc-confirm.mc-kill-btn { white-space: normal; line-height: 1.15; }
   .mc-columns, .mc-event { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(0, 0.8fr); }
+}
+@media (min-width: 380px) and (max-width: 515px) {
+  .mc-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .mc .mc-tabs button { font-size: 9.5px; letter-spacing: .01em; padding-inline: 1px; }
 }
