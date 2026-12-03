@@ -24,11 +24,15 @@ const settlementBlock = hash('d');
 const job = hash('e');
 const execution = hash('f');
 const signature = '0x' + '99'.repeat(64) + '1b';
+// Fixed synthetic EIP-712 test vector. This is not used by any wallet or signer.
+const verifier = '0x7e5f4552091a69125d5dfcb7b8c2659029395bdf';
+const measurementSignature = '0x3d7b22e457b45f2960481160c42696bab4b7d9cd5365cf87fe4e29e865876d620479eb4edca732a32dc7b86e6c318b83dd211939903d6ec666aeb60bfe7f3c3d1c';
 const fundedTopic = '0xbc55225eebf03c203ca476473cc48671f02484e94c512a159b49c418c95aa2f8';
 const closedTopic = '0xba185d3522f44cb51ad2700c4e850468ce7e6741323c3540dc061c0bab3230c9';
 const transferTopic = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 const authorizationTopic = '0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5';
 const args = { escrow, runtimeHash, jobId: job, fundingTx: fundHash, settlementTx: settleHash };
+const measurementArgs = { ...args, profile: 'measurement-v1', expectedTerms: job };
 
 function receipt(blockNumber, blockHash, txHash, logs) {
   return {
@@ -41,19 +45,20 @@ const transfer = (from, to, amount) => ({
   address: usdc, topics: [transferTopic, encoded(from), encoded(to)], data: encoded(amount),
 });
 
-function harness() {
+function harness({ stake = 200_000n, fee = 5_000n, signatureBytes = signature } = {}) {
   const funding = receipt('0x10', fundingBlock, fundHash, [
-    { address: escrow, topics: [fundedTopic, job, encoded(buyer), encoded(seller)], data: encoded(200_000n, job, 1000) },
+    { address: escrow, topics: [fundedTopic, job, encoded(buyer), encoded(seller)], data: encoded(stake, job, 1000) },
     { address: usdc, topics: [authorizationTopic, encoded(buyer), job], data: '0x' },
-    transfer(buyer, escrow, 200_000n),
+    transfer(buyer, escrow, stake),
   ]);
   const settlement = receipt('0x11', settlementBlock, settleHash, [
-    transfer(escrow, treasury, 5_000n),
-    transfer(escrow, seller, 195_000n),
+    transfer(escrow, treasury, fee),
+    transfer(escrow, seller, stake - fee),
     { address: escrow, topics: [closedTopic, job],
-      data: encoded(1, 200_000n, 5_000n, execution, 160, 65) + signature.slice(2).padEnd(192, '0') },
+      data: encoded(1, stake, fee, execution, 160, 65) + signatureBytes.slice(2).padEnd(192, '0') },
   ]);
-  const updated = { chain: '0x2105', finalized: '0x11', canonical: settlementBlock, operator: encoded(64), code };
+  const updated = { chain: '0x2105', finalized: '0x11', canonical: settlementBlock, operator: encoded(64), code,
+    verifier, fee, timestamp: '0x1f4' };
   const calls = [];
   const rpc = async (method, params) => {
     calls.push([method, params]);
@@ -61,13 +66,20 @@ function harness() {
     if (method === 'eth_getTransactionReceipt') return params[0] === fundHash ? funding : settlement;
     if (method === 'eth_getBlockByNumber') return params[0] === 'finalized'
       ? { hash: settlementBlock, number: updated.finalized }
-      : { hash: params[0] === '0x10' ? fundingBlock : updated.canonical, number: params[0] };
+      : { hash: params[0] === '0x10' ? fundingBlock : updated.canonical, number: params[0], timestamp: updated.timestamp };
     if (method === 'eth_getCode') return updated.code;
-    if (method === 'eth_call') return params[0].to === escrow ? encoded(treasury) : updated.operator;
+    if (method === 'eth_call') {
+      if (params[0].to !== escrow) return updated.operator;
+      if (params[0].data === '0x61d027b3') return encoded(treasury);
+      if (params[0].data === '0x2b7ac3f3') return encoded(updated.verifier);
+      if (params[0].data === '0xe147a8af' + word(stake)) return encoded(updated.fee);
+    }
     throw Error('Unexpected RPC read ' + method);
   };
   return { rpc, funding, settlement, updated, calls };
 }
+
+const measurementHarness = (input = {}) => harness({ stake: 440_000n, fee: 20_000n, signatureBytes: measurementSignature, ...input });
 
 test('reads exact L2 execution, L1 data and operator gas against canonical Base receipt blocks', async () => {
   const h = harness();
@@ -82,6 +94,9 @@ test('reads exact L2 execution, L1 data and operator gas against canonical Base 
   });
   assert.equal(evidence.gas.totalGasWei, '2228352');
   assert.equal(evidence.gas.equivalentUsdcAtomic, null);
+  assert.equal(evidence.profile, undefined);
+  assert.equal(evidence.verifier, undefined);
+  assert.equal(evidence.terms, undefined);
   for (const [method, params] of h.calls) {
     if (method === 'eth_call' || method === 'eth_getCode') {
       assert.deepEqual(params[1], { blockHash: params[1].blockHash, requireCanonical: true });
@@ -166,4 +181,48 @@ test('receipt-only smoke checks Base finality and gas without producing a settle
   assert.equal(evidence.jobId, undefined);
   assert.ok(!h.calls.some(([method]) => method === 'eth_getCode'));
   await assert.rejects(readFinalizedBaseGas({ tx: fundHash, network: 'ethereum' }, h.rpc), /mainnet or sepolia/);
+});
+
+test('measurement-v1 authenticates the report and floor-priced transfers under the pinned Base escrow', async () => {
+  const h = measurementHarness();
+  const proof = await verifyPilotGas(measurementArgs, h.rpc);
+  assert.equal(proof.profile, 'measurement-v1');
+  assert.equal(proof.verifier, verifier);
+  assert.equal(proof.terms, job);
+  assert.equal(proof.settledAt, '1970-01-01T00:08:20.000Z');
+  assert.deepEqual(proof.payment, {
+    asset: usdc, amountAtomic: '440000', sellerPayoutAtomic: '420000', treasuryFeeAtomic: '20000',
+    executionHash: execution, verifierSignature: measurementSignature,
+  });
+  assert.equal(proof.external, undefined);
+  for (const selector of ['0x2b7ac3f3', '0xe147a8af' + word(440_000n)]) {
+    const call = h.calls.find(([method, params]) => method === 'eth_call' && params[0].data === selector);
+    assert.deepEqual(call?.[1], [{ to: escrow, data: selector }, { blockHash: settlementBlock, requireCanonical: true }]);
+  }
+});
+
+test('measurement-v1 rejects wrong chain, missing/changed terms, legacy amounts, and percentage-only fees', async () => {
+  await assert.rejects(verifyPilotGas({ ...measurementArgs, network: 'sepolia' }, measurementHarness().rpc), /Base mainnet/);
+  await assert.rejects(verifyPilotGas({ ...measurementArgs, expectedTerms: undefined }, measurementHarness().rpc), /reviewed terms/);
+  await assert.rejects(verifyPilotGas({ ...measurementArgs, expectedTerms: hash('7') }, measurementHarness().rpc), /reviewed terms/);
+  await assert.rejects(verifyPilotGas(args, measurementHarness().rpc), /funding terms/);
+  await assert.rejects(verifyPilotGas(measurementArgs, harness().rpc), /funding terms/);
+  await assert.rejects(verifyPilotGas(measurementArgs, measurementHarness({ fee: 11_000n }).rpc), /signed PASS/);
+});
+
+test('measurement-v1 rejects a mismatched verifier, altered signed data, and inconsistent on-chain fee', async () => {
+  const wrongVerifier = measurementHarness();
+  wrongVerifier.updated.verifier = seller;
+  await assert.rejects(verifyPilotGas(measurementArgs, wrongVerifier.rpc), /report signer/);
+  const wrongHash = measurementHarness();
+  wrongHash.settlement.logs[2].data = encoded(1, 440_000n, 20_000n, hash('6'), 160, 65) + measurementSignature.slice(2).padEnd(192, '0');
+  await assert.rejects(verifyPilotGas(measurementArgs, wrongHash.rpc), /report signer/);
+  const highS = measurementHarness({ signatureBytes: signature });
+  await assert.rejects(verifyPilotGas(measurementArgs, highS.rpc), /low s/);
+  const wrongOnChainFee = measurementHarness();
+  wrongOnChainFee.updated.fee = 11_000n;
+  await assert.rejects(verifyPilotGas(measurementArgs, wrongOnChainFee.rpc), /escrow fee/);
+  const late = measurementHarness();
+  late.updated.timestamp = '0x3e9';
+  await assert.rejects(verifyPilotGas(measurementArgs, late.rpc), /block timestamp/);
 });

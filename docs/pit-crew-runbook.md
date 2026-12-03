@@ -1,16 +1,28 @@
 # RISE Pit Lane crew runbook
 
-**Launch posture.** The public reconciliation endpoint can accept a signed Base USDC authorization. No external paid call, completed Stripe purchase, Stripe Tax outcome, or refund has been observed. Do not promote unattended buyer spending or a paid marketplace until the applicable launch gates pass. This posture is a release decision, not a switch that closes the already-public endpoint.
+**Launch posture.** Base mainnet verified-job admission is closed. Public reconciliation is receipt recovery only. Do not present that endpoint as accepting new payments. Do not promote unattended buyer spending or a paid marketplace until the applicable launch gates pass.
 
 ## Three paths, three different things
 
 | Path | Price and money path | Verification and reversal |
 |---|---|---|
-| Public reconciliation merchant | **0.01 USDC per call**, direct transfer on Base to the merchant. No escrow. | Validate the inputs and compute the report before attempting settlement. Deliver only after verifying the matching token transfer. A retry of the same request and authorization recovers the original receipt rather than resubmitting a charge. |
+| Public reconciliation merchant | Historical **0.01 USDC** direct transfer on Base. No new payment intake. | Retry the exact original request and authorization to recover a receipt without resubmitting a charge. These legacy receipts never fund the gas flywheel. |
 | Stripe router pack | **$5 USD plus applicable tax** buys 100 QUBO runs. This is a different product, not a 100-call reconciliation pack. | Signed paid Checkout events grant credits. Refund or risk events can revoke credits, but a credit freeze is not proof that money was returned. Confirm actual refund and tax status at Stripe. |
 | Private negotiated work | **Unpaid pilot.** A quoted amount is negotiation metadata. | Buyer and seller agree to a terms hash. An independent verifier checks work. PASS does not pay the seller. FAIL does not refund nonexistent escrow. |
 
-Use Base USDC for the first external reconciliation milestone. Don't blend the Stripe price, tax, credits, or the router's compute cost into the merchant's per-call economics. At 0.01 USDC per call, one external paid call is 0.01 USDC, and 100 calls make 1 USDC in gross receipts. Neither is automatically net profit.
+Don't blend Stripe price, tax, credits or router compute cost into the Base merchant's economics. Gross receipts are not net profit.
+
+## Verified-job gas flywheel
+
+**Intended operating mode.** Gas is self-funded via treasury accumulation. It is not enabled on mainnet. The **0.002 ETH** one-time bootstrap is a seed loan from Rey, not income or a recurring commitment. The one-job measurement does not activate the flywheel.
+
+1. Credit only a finalized Base mainnet fee on an independently classified external verified job. Match the signed PASS, job terms, exact transfers and receipts. Record only the gas paid by the authorized RISE relayer. Exclude seller payout, buyer principal, the separate escrow cage, Sepolia, owner tests and legacy receipts.
+2. Set aside the actual relayer gas equivalent in **GAS RESERVE**, using the timestamped signed reference and rounding up in native USDC units. Fee revenue covers earlier recorded gas deficits and swap gas before the remainder is posted to **DISTRIBUTABLE**. This is the balance after gas, not business net profit. No automatic withdrawal is enabled.
+3. Never swap less than **1.00 USDC** (1,000,000 atomic). An approved relayer below its refill floor can use only accumulated GAS RESERVE, with a capped batch, exact allowance, minimum ETH output and an all-in gas estimate. The Base adapter unwraps to the dedicated relayer itself. Reserve spend and ETH received are reported only after a canonical finalized receipt proves both.
+4. Keep admission and the flywheel locked until Rey signs, the seed loan finalizes, and the real manifest and on-chain wallet controls match. **Pause All** stops new sends. No external capital, auto-top-up or unconfirmed proceeds. If the seed runs too low before threshold, the estimate is uneconomic, or evidence goes stale, stop. If an RPC response is lost, preserve the known hash and investigate. Do not resend automatically.
+5. Track fee revenue, relayer-paid gas per job, both USDC buckets, pending reserve, finalized ETH received net of swap gas, and gas shortfalls. Keep separate lines for actual job costs, swap fees, loan principal and the escrow cage. A Sepolia observation is not a mainnet margin.
+
+The [gas flywheel operations guide](../wallet-policy/gas-flywheel/README.md) specifies the signed activation, evidence inputs and stop procedure.
 
 ## Severity and the actual brake
 
@@ -37,7 +49,7 @@ Use Base USDC for the first external reconciliation milestone. Don't blend the S
 ## Checklist before promoting the pilot
 
 1. Prove the $5 Stripe purchase, tax handling, and refund in a **Stripe Sandbox**, including a replayed webhook, credit revocation, and reconciliation to Stripe. Do not use a real card in live mode for testing. A later genuine live sale and any genuine refund are separate production evidence.
-2. Keep the external pilot merchant-only. The policy is direct payment, no escrow. No paid private jobs, seller payouts, or delegated buyer wallet until their rails are verified. The merchant does not control external wallets, so require any buyer agent we provision to have wallet-provider spending limits before it can sign.
+2. Keep the legacy merchant receipt-recovery-only. No paid private jobs, seller payouts, or delegated buyer wallet until their rails are verified. The merchant does not control external wallets, so require any buyer agent we provision to have wallet-provider spending limits before it can sign.
 3. Drill the router and radio pause separately. Record elapsed time, the states that persisted, what bypassed each scoped control, and restoration. Do not label a local drill production proof.
 4. For a paid marketplace launch, require verified escrow, payout, dispute and recovery paths. That remains out of scope for the first reconciliation call.
 
@@ -54,4 +66,4 @@ Deliver Wednesdays at **10:00 a.m. Pacific**, starting **December 9, 2026**. Use
 | Cost per verified job vs. price | Use recorded compute, verification and settlement costs against the matching product price. If any cost is missing, mark unavailable. |
 | Seller payouts | Zero by design until a seller payout rail exists. |
 
-**December 16:** aim for **one external verified 0.01 USDC call**, or report which gate blocked it. **March 2, 2027:** choose merchant, licensor, or marketplace for the next quarter. Pause scaling if there is no repeat wallet by day 60, verified-job cost remains above the matching price for three weeks, the dispute rate exceeds 5% with the sample size reported, or there are zero external verified transactions by day 90.
+**December 16:** report the first external verified job, or report which gate blocked it. **March 2, 2027:** choose merchant, licensor, or marketplace for the next quarter. Pause scaling if there is no repeat wallet by day 60, verified-job cost remains above the matching price for three weeks, the dispute rate exceeds 5% with the sample size reported, or there are zero external verified transactions by day 90.

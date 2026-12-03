@@ -17,7 +17,19 @@ const networks = {
 const gasPriceOracle = '0x420000000000000000000000000000000000000f';
 const operatorFeeSelector = '0x275aedd2'; // getOperatorFee(uint256)
 const treasurySelector = '0x61d027b3'; // treasury()
-const expectedStake = 200_000n;
+const verifierSelector = '0x2b7ac3f3'; // verifier()
+const feeSelector = '0xe147a8af'; // fee(uint96)
+const legacyStake = 200_000n;
+export const measurementProfile = 'measurement-v1';
+const measurementStake = 440_000n;
+const measurementFloor = 20_000n;
+const feeBps = 250n;
+const secp256k1HalfOrder = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;
+const reportTypes = { Report: [
+  { name: 'job', type: 'bytes32' }, { name: 'buyer', type: 'address' }, { name: 'seller', type: 'address' },
+  { name: 'stake', type: 'uint96' }, { name: 'terms', type: 'bytes32' }, { name: 'passed', type: 'bool' },
+  { name: 'executionHash', type: 'bytes32' },
+] };
 const event = {
   funded: '0xbc55225eebf03c203ca476473cc48671f02484e94c512a159b49c418c95aa2f8',
   closed: '0xba185d3522f44cb51ad2700c4e850468ce7e6741323c3540dc061c0bab3230c9',
@@ -116,6 +128,21 @@ function finalizedHeight(config, chain, finalized) {
   return quantity(finalized.number, 'finalized block number');
 }
 
+async function recoverReportSigner(typedData) {
+  let recoverTypedDataAddress;
+  try { ({ recoverTypedDataAddress } = await import('viem')); }
+  catch { throw Error('Measurement verification requires the pinned viem dependency from npm ci'); }
+  try { return await recoverTypedDataAddress(typedData); }
+  catch { throw Error('Invalid measurement EIP-712 report signature'); }
+}
+
+function selectMeasurementProfile(network, profile, expectedTerms) {
+  if (profile === undefined && expectedTerms === undefined) return { expectedStake: legacyStake, absoluteFeeFloor: 0n };
+  if (profile !== measurementProfile || network !== 'mainnet') throw Error('Expected the Base mainnet measurement-v1 profile');
+  if (!hash(expectedTerms) || BigInt(expectedTerms) === 0n) throw Error('Measurement profile requires reviewed terms bytes32');
+  return { expectedStake: measurementStake, absoluteFeeFloor: measurementFloor };
+}
+
 // Validates receipt parsing without mistaking an unrelated transaction for a pilot job.
 export async function readFinalizedBaseGas({ tx, network = 'mainnet' }, rpc) {
   if (!hash(tx)) throw Error('Expected one public transaction hash');
@@ -133,9 +160,10 @@ export async function readFinalizedBaseGas({ tx, network = 'mainnet' }, rpc) {
   };
 }
 
-export async function verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, settlementTx, network = 'mainnet' }, rpc) {
+export async function verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, settlementTx, network = 'mainnet', profile, expectedTerms }, rpc) {
   const config = checkedNetwork(network);
   const { usdc } = config;
+  const { expectedStake, absoluteFeeFloor } = selectMeasurementProfile(network, profile, expectedTerms);
   if (!isAddress(escrow) || ![runtimeHash, jobId, fundingTx, settlementTx].every(hash) || same(fundingTx, settlementTx)) {
     throw Error('Expected escrow, reviewed runtime SHA-256, job ID and two distinct transaction hashes');
   }
@@ -162,13 +190,15 @@ export async function verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, se
   if (BigInt(stake) !== expectedStake || BigInt(terms) === 0n || BigInt(deadline) === 0n) {
     throw Error('Pilot funding terms do not match the starter job');
   }
+  if (profile === measurementProfile && !same(terms, expectedTerms)) throw Error('Measurement funding does not match reviewed terms');
   oneLog(funding, usdc, [event.authorizationUsed, addressTopic(buyer), jobId], 'pilot USDC authorization',
     (data) => data === '0x');
   verifyTransfer(funding, usdc, buyer, escrow, expectedStake, 'pilot deposit');
 
   const closed = oneLog(settlement, escrow, [event.closed, jobId], 'pilot Closed');
   const [passed, settledStake, charge, executionHash, signatureOffset, signatureLength] = words(closed.data, 9, 'pilot Closed data');
-  const expectedFee = expectedStake * 250n / 10_000n;
+  const percentageFee = expectedStake * feeBps / 10_000n;
+  const expectedFee = percentageFee < absoluteFeeFloor ? absoluteFeeFloor : percentageFee;
   const signature = '0x' + closed.data.slice(386, 516).toLowerCase();
   if (BigInt(passed) !== 1n || BigInt(settledStake) !== expectedStake || BigInt(charge) !== expectedFee ||
       BigInt(executionHash) === 0n || BigInt(signatureOffset) !== 160n || BigInt(signatureLength) !== 65n ||
@@ -184,8 +214,38 @@ export async function verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, se
   verifyTransfer(settlement, usdc, escrow, treasury, expectedFee, 'pilot treasury fee');
   verifyTransfer(settlement, usdc, escrow, seller, expectedStake - expectedFee, 'pilot seller payout');
 
+  let measurement = {};
+  if (profile === measurementProfile) {
+    if (BigInt('0x' + signature.slice(66, 130)) > secp256k1HalfOrder) throw Error('Measurement report signature must use low s');
+    const block = { blockHash: settlement.blockHash, requireCanonical: true };
+    const [verifierWord, feeWord, canonical] = await Promise.all([
+      rpc('eth_call', [{ to: escrow, data: verifierSelector }, block]),
+      rpc('eth_call', [{ to: escrow, data: feeSelector + expectedStake.toString(16).padStart(64, '0') }, block]),
+      rpc('eth_getBlockByNumber', [settlement.blockNumber, false]),
+    ]);
+    const verifier = asAddress(verifierWord, 'measurement escrow verifier');
+    if (BigInt(words(feeWord, 1, 'measurement escrow fee')[0]) !== expectedFee) throw Error('Measurement escrow fee does not match the profile');
+    if (!same(canonical?.hash, settlement.blockHash) || !same(canonical?.number, settlement.blockNumber)) {
+      throw Error('Measurement settlement timestamp requires the canonical receipt block');
+    }
+    const settledTimestamp = quantity(canonical.timestamp, 'measurement settlement block timestamp');
+    if (settledTimestamp === 0n || settledTimestamp > BigInt(deadline) || settledTimestamp > 8_640_000_000_000n) {
+      throw Error('Measurement settlement block timestamp is outside the funded terms');
+    }
+    const settledAt = new Date(Number(settledTimestamp) * 1000).toISOString();
+    const signer = await recoverReportSigner({
+      domain: { name: 'RISE Job Escrow', version: '1', chainId: 8453, verifyingContract: escrow },
+      types: reportTypes,
+      primaryType: 'Report',
+      message: { job: jobId, buyer, seller, stake: expectedStake, terms, passed: true, executionHash },
+      signature,
+    });
+    if (!isAddress(signer) || !same(signer, verifier)) throw Error('Measurement report signer does not match the escrow verifier');
+    measurement = { profile, verifier, terms, settledAt };
+  }
+
   return {
-    network: config.network, environment: config.environment, escrow, jobId, buyer, seller, treasury,
+    network: config.network, environment: config.environment, escrow, jobId, buyer, seller, treasury, ...measurement,
     payment: { asset: usdc, amountAtomic: expectedStake.toString(), treasuryFeeAtomic: expectedFee.toString(),
       sellerPayoutAtomic: (expectedStake - expectedFee).toString(), executionHash, verifierSignature: signature },
     gas: { currency: 'ETH', funding: fundingGas, settlement: settlementGas,
@@ -214,14 +274,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (network === 'sepolia') input.shift();
   try {
     const rpc = jsonRpc(process.env.BASE_RPC_URL?.trim() || checkedNetwork(network).rpcUrl);
+    let profile, expectedTerms;
+    if (input[0] === '--profile' && input[2] === '--terms') {
+      [, profile, , expectedTerms] = input.splice(0, 4);
+    }
     let report;
-    if (input[0] === '--receipt-only' && input.length === 2) {
+    if (profile === undefined && input[0] === '--receipt-only' && input.length === 2) {
       report = await readFinalizedBaseGas({ tx: input[1], network }, rpc);
     } else if (input.length === 5) {
       const [escrow, runtimeHash, jobId, fundingTx, settlementTx] = input;
-      report = await verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, settlementTx, network }, rpc);
+      report = await verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, settlementTx, network, profile, expectedTerms }, rpc);
     } else {
-      throw Error('Usage: pilot-gas.mjs [--sepolia] <escrow> <runtime-sha256> <job> <funding-tx> <settlement-tx>, or [--sepolia] --receipt-only <tx>');
+      throw Error('Usage: pilot-gas.mjs [--sepolia | --profile measurement-v1 --terms <terms-bytes32>] <escrow> <runtime-sha256> <job> <funding-tx> <settlement-tx>, or [--sepolia] --receipt-only <tx>');
     }
     console.log(JSON.stringify(report, null, 2));
   } catch (error) {
