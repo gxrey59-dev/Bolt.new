@@ -70,13 +70,34 @@ export interface RecoveryBackend {
   publicStats?(): Promise<unknown>;
 }
 export type Backend = RecoveryBackend & HistoricalDirectBackend;
+const pilotScheme = 'rise-escrow-eip3009-v1';
+const concentrationTiers = [
+  { minSettledJobs: 1, maxSettledJobs: 10, buyerMaxShareBps: 10_000 },
+  { minSettledJobs: 11, maxSettledJobs: 50, buyerMaxShareBps: 8_000 },
+  { minSettledJobs: 51, maxSettledJobs: 200, buyerMaxShareBps: 5_000 },
+  { minSettledJobs: 201, maxSettledJobs: null, buyerMaxShareBps: 2_000 },
+] as const;
 export const jobTerms = Object.freeze({
   version: 'rise-verified-job/v1', admission: 'closed', chainId: 8453, asset: ASSET,
   assetDecimals: 6, minimumStakeAtomic: '200000', feeBps: 250,
   starterProfile: {status: 'planned', tableLimitAtomic: '200000', rolling24hPerBuyerAtomic: '200000', minimumReserveAtomic: '4000000'},
   feeFormula: 'floor(stakeAtomic * feeBps / 10000)', feeTrigger: 'verified_settlement_only',
   strictPositiveMargin: true, costUpperBoundAtomic: null, escrowWallet: null,
-  reserveMultiple: 20, buyerMaxShareBps: 2000, concentrationWindowSeconds: 2592000,
+  reserveMultiple: 20, buyerMaxShareBps: null, concentrationWindowSeconds: 2592000,
+  concentrationLadder: {
+    currentTier: null,
+    verifiedSettledJobs: null,
+    countBasis: 'lifetime_successful_settlements',
+    countScope: 'escrow_contract',
+    maxTrackedBuyerWallets: 256,
+    tierSelection: 'next_settlement_ordinal',
+    plannedFirstTier: concentrationTiers[0],
+    tiers: concentrationTiers,
+  },
+  pilot: {
+    admission: 'closed', maxBuyers: 1, maxJobs: 1, scheme: pilotScheme,
+    authorization: 'ReceiveWithAuthorization', standardExactCompatible: false,
+  },
   reason: 'wallet_controls_unavailable', paymentInstructions: null
 });
 function parsePayment(value: string, now: number): Payment {
@@ -118,6 +139,11 @@ export function createMerchant(backend: RecoveryBackend | Backend, base: string,
     admission: jobTerms.admission,
     reason: jobTerms.reason,
     terms: base + '/manifest',
+    challenge: base + '/reconcile',
+    challengeMethod: 'GET',
+    challengeState: 'unavailable',
+    scheme: pilotScheme,
+    nextAction: 'wait_for_admission',
     paymentInstructions: null,
     instruction: 'Retry only an existing paid request with the original body and authorization.',
   };

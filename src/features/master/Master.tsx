@@ -218,6 +218,7 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
     endTime,
     complete,
   ).concentration;
+  const concentrationCap = s.terms?.buyerMaxShareBps;
   const priorShare = scorePeriod(
     s.events,
     endTime - 37 * day,
@@ -1123,7 +1124,7 @@ export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
                     <b
                       className={
                         (i === 4 && ratio != null && ratio < 20) ||
-                        (i === 5 && concentration != null && concentration > 20)
+                        (i === 5 && concentration != null && concentrationCap != null && concentration * 100 > concentrationCap)
                           ? "mc-danger"
                           : !score[i] || Number(score[i]) === 0
                             ? "mc-muted"

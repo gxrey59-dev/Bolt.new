@@ -44,6 +44,11 @@ contract BaseCohortEscrow is BaseJobEscrow {
         return keccak256(abi.encode(batch, index));
     }
 
+    function checkAdmission(address buyer, uint96 stake) public view override returns (bytes32, uint256, uint256) {
+        if (activeFirstBatch != 0) return ("first_batch_active", 0, stake);
+        return super.checkAdmission(buyer, stake);
+    }
+
     /// Each buyer commits to all five orders and authorizes its exact stake by signing the batch.
     /// The independent verifier attests external control of the five buyers before any token movement.
     function fundFirstBatch(
@@ -68,7 +73,10 @@ contract BaseCohortEscrow is BaseJobEscrow {
         _requireRunning(Lane.Intake);
         _requireRunning(Lane.Queue);
         (, uint256 volume) = volume30Days(address(0));
-        require(outstanding == 0 && activeFirstBatch == 0 && volume == 0, "first batch unavailable");
+        require(
+            outstanding == 0 && activeFirstBatch == 0 && volume == 0 && settledJobCount == 0,
+            "first batch unavailable"
+        );
         require(
             b.deadline > block.timestamp && b.deadline <= costExpires && b.sequence == quoteSequence, "quote window"
         );

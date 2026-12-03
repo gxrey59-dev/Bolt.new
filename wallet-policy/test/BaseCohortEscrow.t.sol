@@ -101,7 +101,7 @@ contract BaseCohortEscrowTest {
     }
 
     function signedDeposits(BaseCohortEscrow.FirstBatch memory b)
-        private returns (BaseStarterEscrow.DepositAuthorization[5] memory deposits)
+        private returns (BaseJobEscrow.DepositAuthorization[5] memory deposits)
     {
         for (uint256 i = 0; i < 5; i++) {
             address buyer = b.orders[i].buyer;
@@ -112,7 +112,7 @@ contract BaseCohortEscrowTest {
     }
 
     function signedDeposit(BaseCohortEscrow.FirstBatch memory b, uint256 index, bytes32 kind)
-        private returns (BaseStarterEscrow.DepositAuthorization memory deposit)
+        private returns (BaseJobEscrow.DepositAuthorization memory deposit)
     {
         address buyer = b.orders[index].buyer;
         bytes32 job = wallet.firstJobId(wallet.firstBatchHash(b), index);
@@ -125,7 +125,7 @@ contract BaseCohortEscrowTest {
     function testSignedUSDCDepositsUseNoAllowanceAndRefundOriginalBuyers() public {
         BaseCohortEscrow.FirstBatch memory b = orders();
         (bytes[5] memory consents, bytes memory proof) = auth(b);
-        BaseStarterEscrow.DepositAuthorization[5] memory deposits = signedDeposits(b);
+        BaseJobEscrow.DepositAuthorization[5] memory deposits = signedDeposits(b);
         token.mint(address(wallet.reserve()), 4e6);
         bytes32 id = wallet.fundFirstBatchWithAuthorization(b, consents, evidence, proof, deposits);
         require(token.balanceOf(address(wallet)) == 1e6 && token.balanceOf(address(this)) == 0);
@@ -144,7 +144,7 @@ contract BaseCohortEscrowTest {
     function testAnInvalidDepositOrPausedIntakeCannotTakeAnyStake() public {
         BaseCohortEscrow.FirstBatch memory b = orders();
         (bytes[5] memory consents, bytes memory proof) = auth(b);
-        BaseStarterEscrow.DepositAuthorization[5] memory deposits = signedDeposits(b);
+        BaseJobEscrow.DepositAuthorization[5] memory deposits = signedDeposits(b);
         token.mint(address(wallet.reserve()), 3_999_999);
         vm.expectRevert();
         wallet.fundFirstBatchWithAuthorization(b, consents, evidence, proof, deposits);

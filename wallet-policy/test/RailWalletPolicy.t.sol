@@ -129,25 +129,76 @@ contract RailWalletPolicyTest {
         expectCode(BUYER, 5e6, "reserve_shortfall");
     }
 
-    function testConcentrationColdStartExactWindowAndInflight() public {
+    function testBootstrapTierOrdinalsAndRealFirstSettlement() public {
+        require(wallet.buyerCapBpsForJob(1) == 10_000 && wallet.buyerCapBpsForJob(10) == 10_000);
+        require(wallet.buyerCapBpsForJob(11) == 8_000 && wallet.buyerCapBpsForJob(50) == 8_000);
+        require(wallet.buyerCapBpsForJob(51) == 5_000 && wallet.buyerCapBpsForJob(200) == 5_000);
+        require(wallet.buyerCapBpsForJob(201) == 2_000);
         cost(100000);
         asset.mint(address(wallet.reserve()), 100e6);
-        expectCode(BUYER, 5e6, "no_settled_history");
-        wallet.fixtureVolume(BUYER, 5e6);
-        wallet.fixtureVolume(address(1), 40e6);
+        wallet.admit("reject", BUYER, 5e6);
+        wallet.settle("reject", false);
+        require(wallet.settledJobCount() == 0);
+        wallet.admit("first", BUYER, 5e6);
+        wallet.settle("first", true);
+        require(wallet.settledJobCount() == 1);
+        (uint256 own, uint256 all) = wallet.volume30Days(BUYER);
+        require(own == 5e6 && all == 5e6);
+    }
+
+    function testConcentrationExactWindowAndInflight() public {
+        cost(100000);
+        asset.mint(address(wallet.reserve()), 100e6);
+        for (uint256 i; i < 8; ++i) wallet.fixtureVolume(BUYER, 4e6);
+        wallet.fixtureVolume(address(1), 5e6);
+        wallet.fixtureVolume(address(2), 5e6);
+        require(wallet.settledJobCount() == 10);
         wallet.admit("a", BUYER, 5e6);
         expectCode(BUYER, 5e6, "buyer_concentration");
         wallet.settle("a", false);
-        wallet.fixtureVolume(address(2), 10e6);
         wallet.admit("b", BUYER, 5e6);
         wallet.settle("b", true);
         (uint256 own, uint256 all) = wallet.volume30Days(BUYER);
-        require(own == 10e6 && all == 60e6);
+        require(own == 37e6 && all == 47e6 && wallet.settledJobCount() == 11);
         vm.warp(block.timestamp + 30 days);
         cost(100000);
         (own, all) = wallet.volume30Days(BUYER);
         require(own == 0 && all == 0);
-        expectCode(BUYER, 5e6, "no_settled_history");
+        expectCode(BUYER, 5e6, "buyer_concentration");
+    }
+
+    function testWholeBookCapRecheckedAfterCrossingBootstrapBoundary() public {
+        cost(100000);
+        asset.mint(address(wallet.reserve()), 100e6);
+        for (uint256 i; i < 9; ++i) wallet.fixtureVolume(BUYER, 5e6);
+        address entrant = address(77);
+        wallet.admit("ten", entrant, 5e6);
+        wallet.admit("eleven", entrant, 5e6);
+        wallet.settle("ten", true);
+        bytes32 code = "largest_wallet_concentration";
+        expectCode(address(88), 5e6, code);
+        vm.expectRevert(abi.encodeWithSelector(RailWalletPolicy.Rejected.selector, code, 44e6, 45e6));
+        wallet.settle("eleven", true);
+        require(wallet.settledJobCount() == 10 && wallet.outstanding() == 5e6);
+        wallet.settle("eleven", false);
+        require(wallet.outstanding() == 0 && wallet.settledJobCount() == 10);
+    }
+
+    function testConcentrationTrackingReusesAnExpiredWalletSlot() public {
+        wallet.fixtureVolume(BUYER, 5e6);
+        vm.warp(block.timestamp + 1 days);
+        for (uint160 i = 1; i < wallet.MAX_TRACKED_BUYERS(); ++i) {
+            wallet.fixtureVolume(address(i + 200), 5e6);
+        }
+        asset.mint(address(wallet.reserve()), 100e6);
+        cost(100000);
+        address entrant = address(700);
+        expectCode(entrant, 5e6, "tracked_buyers_full");
+        vm.warp(block.timestamp + 29 days);
+        cost(100000);
+        wallet.admit("replacement", entrant, 5e6);
+        wallet.settle("replacement", true);
+        expectCode(BUYER, 5e6, "tracked_buyers_full");
     }
 
     function testPauseStopsFourWalletLanesAndPreservesReservation() public {

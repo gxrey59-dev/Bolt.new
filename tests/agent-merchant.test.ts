@@ -88,20 +88,45 @@ test('production recovery backend publishes 250 bps and refuses fresh unsigned a
   assert.equal(BigInt(terms.starterProfile.minimumReserveAtomic), BigInt(terms.minimumStakeAtomic) * BigInt(terms.reserveMultiple));
   assert.equal(terms.starterProfile.status, 'planned');
   assert.equal(terms.costUpperBoundAtomic, null);
+  assert.equal(terms.buyerMaxShareBps, null);
+  assert.deepEqual(terms.concentrationLadder, {
+    currentTier: null,
+    verifiedSettledJobs: null,
+    countBasis: 'lifetime_successful_settlements',
+    countScope: 'escrow_contract',
+    maxTrackedBuyerWallets: 256,
+    tierSelection: 'next_settlement_ordinal',
+    plannedFirstTier: { minSettledJobs: 1, maxSettledJobs: 10, buyerMaxShareBps: 10_000 },
+    tiers: [
+      { minSettledJobs: 1, maxSettledJobs: 10, buyerMaxShareBps: 10_000 },
+      { minSettledJobs: 11, maxSettledJobs: 50, buyerMaxShareBps: 8_000 },
+      { minSettledJobs: 51, maxSettledJobs: 200, buyerMaxShareBps: 5_000 },
+      { minSettledJobs: 201, maxSettledJobs: null, buyerMaxShareBps: 2_000 },
+    ],
+  });
+  assert.deepEqual(terms.pilot, {
+    admission: 'closed', maxBuyers: 1, maxJobs: 1, scheme: 'rise-escrow-eip3009-v1',
+    authorization: 'ReceiveWithAuthorization', standardExactCompatible: false,
+  });
   const status = await handler(new Request(root + '/reconcile'));
   assert.equal(status.status, 200);
   assert.equal(status.headers.get('Cache-Control'), 'no-store');
   assert.equal(status.headers.get('Payment-Response'), null);
-  assert.deepEqual(await status.json(), {
+  assert.equal(status.headers.get('Payment-Required'), null);
+  const statusBody = await status.json();
+  assert.deepEqual(statusBody, {
     status: 'receipt_recovery_only', admission: 'closed', reason: 'wallet_controls_unavailable',
-    terms: root + '/manifest', paymentInstructions: null,
+    terms: root + '/manifest', challenge: root + '/reconcile', challengeMethod: 'GET',
+    challengeState: 'unavailable', scheme: 'rise-escrow-eip3009-v1', nextAction: 'wait_for_admission',
+    paymentInstructions: null,
     instruction: 'Retry only an existing paid request with the original body and authorization.',
   });
   for (const request of [req(), req(signed())]) {
     const response = await handler(request);
     assert.equal(response.status, 403);
     assert.equal(response.headers.get('Payment-Required'), null);
-    assert.equal((await response.json()).reject, 'wallet_controls_unavailable');
+    assert.equal(response.headers.get('Payment-Response'), null);
+    assert.deepEqual(await response.json(), { reject: 'wallet_controls_unavailable', ...statusBody });
   }
   const unavailable = createMerchant({ ...recovery, load: async () => { throw Error('Recovery storage down'); } }, root, () => 1000);
   assert.equal((await unavailable(req(signed()))).status, 503);

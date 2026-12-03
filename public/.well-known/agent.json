@@ -7,7 +7,8 @@
     "transport": "HTTPS/JSON",
     "a2aCompatible": false,
     "payment": "x402",
-    "paymentVersion": 2
+    "paymentVersion": 2,
+    "paymentStatus": "legacy_receipt_recovery_only"
   },
   "capabilities": [
     {
@@ -17,7 +18,8 @@
       "statusCheck": {
         "method": "GET",
         "url": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reconcile",
-        "mode": "receipt_recovery_only"
+        "mode": "receipt_recovery_only",
+        "challengeState": "unavailable"
       },
       "authentication": "none",
       "inputMediaType": "application/json",
@@ -233,6 +235,8 @@
             },
             "paymentState": "no_new_settlement_submitted",
             "action": "stop_new_request",
+            "statusMethod": "GET",
+            "statusField": "challenge",
             "retryAfterSeconds": null
           },
           "503": {

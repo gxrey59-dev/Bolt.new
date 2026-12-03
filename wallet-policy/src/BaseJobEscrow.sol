@@ -6,6 +6,20 @@ interface IPullUSDC is IBaseUSDC {
     function transferFrom(address from, address to, uint256 amount) external returns (bool);
 }
 
+interface IReceiveUSDC {
+    function receiveWithAuthorization(
+        address from,
+        address to,
+        uint256 value,
+        uint256 validAfter,
+        uint256 validBefore,
+        bytes32 nonce,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external;
+}
+
 /// Buyer-funded escrow. All amounts are native six-decimal USDC on Base.
 contract BaseJobEscrow is RailWalletPolicy {
     address public constant USDC = 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913;
@@ -16,6 +30,14 @@ contract BaseJobEscrow is RailWalletPolicy {
     address public immutable costProvider;
     address public immutable treasury;
     mapping(Lane => bool) public laneHeld;
+
+    struct DepositAuthorization {
+        uint256 validAfter;
+        uint256 validBefore;
+        uint8 v;
+        bytes32 r;
+        bytes32 s;
+    }
 
     struct Order {
         address seller;
@@ -77,7 +99,7 @@ contract BaseJobEscrow is RailWalletPolicy {
         if (laneHeld[lane]) revert Halted(lane);
     }
 
-    function checkAdmission(address buyer, uint96 stake) public view override returns (bytes32, uint256, uint256) {
+    function checkAdmission(address buyer, uint96 stake) public view virtual override returns (bytes32, uint256, uint256) {
         if (laneHeld[Lane.Intake] || laneHeld[Lane.Queue]) return ("paused", 0, stake);
         return super.checkAdmission(buyer, stake);
     }
@@ -136,6 +158,7 @@ contract BaseJobEscrow is RailWalletPolicy {
 
     function fund(bytes32 nonce, address seller, uint96 stake, bytes32 terms, uint64 deadline)
         external
+        virtual
         returns (bytes32 job)
     {
         _requireRunning(Lane.Queue);
@@ -149,6 +172,19 @@ contract BaseJobEscrow is RailWalletPolicy {
         orders[job] = Order(seller, terms, deadline);
         require(IPullUSDC(USDC).transferFrom(msg.sender, address(this), stake), "funding failed");
         emit Funded(job, msg.sender, seller, stake, terms, deadline);
+    }
+
+    function _receiveJobStake(address buyer, uint96 stake, uint64 deadline, bytes32 job, DepositAuthorization calldata deposit)
+        internal
+    {
+        require(
+            deposit.validAfter < block.timestamp && deposit.validBefore > block.timestamp
+                && deposit.validBefore <= deadline,
+            "deposit window"
+        );
+        IReceiveUSDC(USDC).receiveWithAuthorization(
+            buyer, address(this), stake, deposit.validAfter, deposit.validBefore, job, deposit.v, deposit.r, deposit.s
+        );
     }
 
     function settle(bytes32 job, bool passed, bytes32 executionHash, bytes calldata signature) external {

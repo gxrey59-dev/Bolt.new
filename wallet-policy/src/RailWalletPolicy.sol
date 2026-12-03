@@ -34,6 +34,9 @@ contract RailReserveCage {
 abstract contract RailWalletPolicy {
     uint256 public constant FEE_BPS = 250;
     uint256 public constant MINIMUM_STAKE = 200_000;
+    // Bounds worst-case read/write gas. Slots from wallets outside the rolling window are recyclable.
+    uint256 public constant MAX_TRACKED_BUYERS = 256;
+    uint256 private constant BPS = 10_000;
     uint256 public immutable tableLimit;
     uint256 public immutable dailyWalletLimit;
     IBaseUSDC public immutable asset;
@@ -41,6 +44,7 @@ abstract contract RailWalletPolicy {
     address public immutable controller;
     bool public paused = true;
     uint256 public outstanding;
+    uint256 public settledJobCount;
     uint256 public costBound;
     uint64 public costExpires;
     bytes32 public costEvidence;
@@ -68,6 +72,8 @@ abstract contract RailWalletPolicy {
     mapping(address => Point[]) private spend;
     mapping(address => Point[]) private buyerVolume;
     Point[] private totalVolume;
+    address[] private trackedBuyers;
+    mapping(address => uint256) private trackedBuyerIndex;
     event PauseSet(bool paused);
     event CostBoundSet(uint256 atomic, uint64 validThrough, bytes32 evidence);
     event ExposureReserved(bytes32 indexed job, address indexed buyer, uint96 stake);
@@ -132,14 +138,35 @@ abstract contract RailWalletPolicy {
         return uint256(stake) * FEE_BPS / 10_000;
     }
 
-    // Only this buyer's open commitments enter the projection: other buyers may all fail.
-    function _concentration(address buyer, uint256 additional) internal view returns (bytes32, uint256, uint256) {
+    /// Use the ordinal of the candidate settlement. Lifetime count only advances on successful settlement.
+    function buyerCapBpsForJob(uint256 jobNumber) public pure returns (uint256) {
+        if (jobNumber <= 10) return BPS;
+        if (jobNumber <= 50) return 8_000;
+        if (jobNumber <= 200) return 5_000;
+        return 2_000;
+    }
+
+    function _concentration(address buyer, uint96 stake, bool funding) internal view returns (bytes32, uint256, uint256) {
+        uint256 cap = buyerCapBpsForJob(settledJobCount + 1);
+        if (cap == BPS) return (0, 0, 0);
         (uint256 own, uint256 total) = volume30Days(buyer);
-        if (total == 0) return ("no_settled_history", 0, additional);
-        if (own * 5 > total) return ("buyer_concentration", total / 5, own);
-        uint256 committed = pendingStake[buyer] + additional;
-        uint256 largest = (total - own * 5) / 4;
-        if (committed > largest) return ("buyer_concentration", largest, committed);
+        // Other wallets could fail every open job. Test this buyer against all of its own commitments.
+        uint256 committed = pendingStake[buyer] + (funding ? stake : 0);
+        uint256 headroom = total * cap > own * BPS ? (total * cap - own * BPS) / (BPS - cap) : 0;
+        if (committed > headroom) return ("buyer_concentration", headroom, committed);
+
+        // Check the rest of the book against the exact one-job next settlement. Previously held USDC,
+        // other unsettled jobs and the reserve are never used to dilute incumbent concentration.
+        uint256 maxIncumbent = (total + stake) * cap / BPS;
+        bool reusable = trackedBuyers.length < MAX_TRACKED_BUYERS || trackedBuyerIndex[buyer] != 0;
+        for (uint256 i; i < trackedBuyers.length; ++i) {
+            address incumbent = trackedBuyers[i];
+            if (incumbent == buyer) continue;
+            uint256 volume = _trailing(buyerVolume[incumbent], 30 days);
+            if (volume > maxIncumbent) return ("largest_wallet_concentration", maxIncumbent, volume);
+            if (volume == 0) reusable = true;
+        }
+        if (!reusable) return ("tracked_buyers_full", MAX_TRACKED_BUYERS, MAX_TRACKED_BUYERS + 1);
         return (0, 0, 0);
     }
 
@@ -151,7 +178,7 @@ abstract contract RailWalletPolicy {
     {
         (reject, max, requested) = _checkLimits(buyer, stake);
         if (reject != 0) return (reject, max, requested);
-        return _concentration(buyer, stake);
+        return _concentration(buyer, stake, true);
     }
 
     function _checkLimits(address buyer, uint96 stake) internal view returns (bytes32, uint256, uint256) {
@@ -193,7 +220,7 @@ abstract contract RailWalletPolicy {
         Exposure memory job = jobs[id];
         require(job.stake != 0, "no active exposure");
         if (verified) {
-            (bytes32 code, uint256 maximum, uint256 requested) = _concentration(job.buyer, 0);
+            (bytes32 code, uint256 maximum, uint256 requested) = _concentration(job.buyer, job.stake, false);
             if (code != 0) revert Rejected(code, maximum, requested);
             _recordVolume(job.buyer, job.stake);
         }
@@ -209,7 +236,27 @@ abstract contract RailWalletPolicy {
     }
 
     function _recordVolume(address buyer, uint96 stake) internal {
+        if (trackedBuyerIndex[buyer] == 0) _trackSettledBuyer(buyer);
         _append(buyerVolume[buyer], stake);
         _append(totalVolume, stake);
+        ++settledJobCount;
+    }
+
+    function _trackSettledBuyer(address buyer) private {
+        uint256 len = trackedBuyers.length;
+        if (len < MAX_TRACKED_BUYERS) {
+            trackedBuyers.push(buyer);
+            trackedBuyerIndex[buyer] = len + 1;
+            return;
+        }
+        for (uint256 i; i < len; ++i) {
+            address inactive = trackedBuyers[i];
+            if (_trailing(buyerVolume[inactive], 30 days) != 0) continue;
+            delete trackedBuyerIndex[inactive];
+            trackedBuyers[i] = buyer;
+            trackedBuyerIndex[buyer] = i + 1;
+            return;
+        }
+        revert Rejected("tracked_buyers_full", MAX_TRACKED_BUYERS, MAX_TRACKED_BUYERS + 1);
     }
 }
