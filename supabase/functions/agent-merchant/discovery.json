@@ -1,0 +1,297 @@
+{
+  "schemaVersion": "rise-agent-discovery/v1",
+  "id": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/discovery",
+  "name": "RISE Agent Merchant",
+  "description": "Recover a previously paid Base USDC reconciliation report using the original input and payment authorization.",
+  "protocol": {
+    "transport": "HTTPS/JSON",
+    "a2aCompatible": false,
+    "payment": "x402",
+    "paymentVersion": 2,
+    "paymentStatus": "legacy_receipt_recovery_only"
+  },
+  "capabilities": [
+    {
+      "id": "reconcile-transaction-amounts",
+      "method": "POST",
+      "url": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reconcile",
+      "statusCheck": {
+        "method": "GET",
+        "url": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reconcile",
+        "mode": "receipt_recovery_only",
+        "challengeState": "admission_closed",
+        "nextAction": "wait_for_admission"
+      },
+      "authentication": "none",
+      "inputMediaType": "application/json",
+      "inputExample": {
+        "expected": [
+          {
+            "id": "invoice-1",
+            "amountMinor": "1250"
+          }
+        ],
+        "actual": [
+          {
+            "id": "invoice-1",
+            "amountMinor": "1249"
+          }
+        ]
+      },
+      "limits": {
+        "rowsPerList": 100,
+        "bodyBytes": 32768
+      },
+      "outputs": [
+        "matched",
+        "missing",
+        "unexpected",
+        "different",
+        "actualMinusExpectedMinor"
+      ],
+      "price": {
+        "display": "0.01 USDC",
+        "amountAtomic": "10000",
+        "unit": "call",
+        "asset": "USDC",
+        "network": "eip155:8453",
+        "scheme": "exact",
+        "settlement": "direct transfer verified on Base; not escrow",
+        "status": "historical"
+      },
+      "contract": {
+        "version": "rise-reconcile-contract/v1",
+        "rail": {
+          "protocol": "x402",
+          "version": 2,
+          "network": "eip155:8453",
+          "assetContract": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "assetDecimals": 6,
+          "amountAtomic": "10000",
+          "unit": "reconciliation-report",
+          "payTo": "0xb4d70fcFE953b9a563DD96Ee59D17082Db253098",
+          "authorization": "eip3009-transfer-with-authorization",
+          "challengeHeader": "PAYMENT-REQUIRED",
+          "authorizationHeader": "PAYMENT-SIGNATURE",
+          "receiptHeader": "PAYMENT-RESPONSE",
+          "headerEncoding": "base64-json",
+          "advertisedAuthorizationTimeoutSeconds": 300,
+          "scope": "historical_receipt_matching"
+        },
+        "settlement": {
+          "mode": "receipt_recovery_only",
+          "escrow": {
+            "supported": false,
+            "mode": "none"
+          },
+          "refund": {
+            "automatic": false,
+            "verifierFail": "no_transfer_submitted",
+            "afterTransfer": "manual_review_only"
+          }
+        },
+        "verification": {
+          "inputSchema": {
+            "type": "object",
+            "required": [
+              "expected",
+              "actual"
+            ],
+            "properties": {
+              "expected": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "amountMinor"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,80}$"
+                    },
+                    "amountMinor": {
+                      "type": "string",
+                      "pattern": "^-?(?:0|[1-9][0-9]{0,14})$"
+                    }
+                  }
+                }
+              },
+              "actual": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "amountMinor"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,80}$"
+                    },
+                    "amountMinor": {
+                      "type": "string",
+                      "pattern": "^-?(?:0|[1-9][0-9]{0,14})$"
+                    }
+                  }
+                }
+              }
+            },
+            "anyOf": [
+              {
+                "properties": {
+                  "expected": {
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "actual": {
+                    "minItems": 1
+                  }
+                }
+              }
+            ]
+          },
+          "inputSemantics": {
+            "idsUniqueWithinEachList": true,
+            "sameCurrencyAndMinorUnitRequiredOfCaller": true,
+            "sameCurrencyAndMinorUnitServerVerified": false
+          },
+          "pass": {
+            "operator": "all",
+            "predicates": [
+              "input_json_and_required_fields_valid",
+              "ids_unique_within_each_list",
+              "at_least_one_row_total",
+              "full_report_computed",
+              "payment_authorization_valid",
+              "authorized_exact_transfer_confirmed_in_base_receipt",
+              "merchant_receipt_recorded"
+            ],
+            "reportDiscrepanciesAreValid": true
+          },
+          "chainEvidence": {
+            "receiptStatus": "0x1",
+            "events": [
+              "AuthorizationUsed: same payer and nonce",
+              "Transfer: same payer, payTo, native USDC, and amountAtomic"
+            ],
+            "irreversibleFinalityGuaranteed": false
+          }
+        },
+        "limits": {
+          "rowsPerList": 100,
+          "bodyBytes": 32768,
+          "paymentSignatureHeaderCharacters": 7168,
+          "priceCeilingAtomicPerSuccessfulAuthorization": "10000",
+          "merchantEnforcedRequestsPerCallerPerMinute": null,
+          "merchantEnforcedRollingSpendCapAtomicPerCaller": null
+        },
+        "idempotency": {
+          "key": [
+            "payer_address",
+            "eip3009_nonce"
+          ],
+          "conflictStatus": 409,
+          "clientIdempotencyHeader": null,
+          "retryRequiresSameBodyAndSignature": true,
+          "replayReturnsOriginalReceipt": true
+        },
+        "outcomes": {
+          "200": {
+            "code": "report_delivered",
+            "paymentState": "matching_transfer_verified",
+            "action": "read_report_and_payment_response"
+          },
+          "202": {
+            "code": "payment_pending",
+            "paymentState": "unknown",
+            "action": "retry_same_body_and_signature",
+            "retryAfterSeconds": 3
+          },
+          "400": {
+            "code": "invalid_report_input",
+            "paymentState": "no_new_settlement_submitted",
+            "action": "fix_input"
+          },
+          "409": {
+            "code": "authorization_bound_to_different_request",
+            "paymentState": "existing_authorization_unchanged",
+            "action": "retry_original_body_and_signature"
+          },
+          "415": {
+            "code": "unsupported_media_type",
+            "paymentState": "no_new_settlement_submitted",
+            "action": "use_application_json"
+          },
+          "403": {
+            "match": {
+              "reject": "wallet_controls_unavailable",
+              "challengeState": "admission_closed"
+            },
+            "paymentState": "no_new_settlement_submitted",
+            "action": "wait_for_admission",
+            "statusMethod": "GET",
+            "statusField": "challenge",
+            "retryAfterSeconds": null
+          },
+          "503": {
+            "variants": [
+              {
+                "match": {
+                  "challengeState": "challenge_unavailable"
+                },
+                "paymentState": "unknown",
+                "action": "page_operator",
+                "replacementAuthorizationSafe": false
+              }
+            ]
+          },
+          "networkTimeout": {
+            "paymentState": "unknown",
+            "action": "retry_same_body_and_signature",
+            "replacementAuthorizationSafe": false
+          },
+          "partialResult": {
+            "supported": false,
+            "action": "do_not_treat_partial_output_as_success"
+          }
+        },
+        "reputation": {
+          "url": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reputation",
+          "method": "GET",
+          "scope": "aggregate_verified_merchant_receipts",
+          "includesInternalReceipts": true
+        }
+      },
+      "availability": "receipt_recovery_only",
+      "requiredHeaders": [
+        "Content-Type",
+        "Payment-Signature"
+      ]
+    }
+  ],
+  "links": {
+    "home": "https://wu-tang-financial-we-ktxe.bolt.host/",
+    "manifest": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest",
+    "reputation": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reputation"
+  },
+  "reputationScope": "Counts all confirmed merchant receipts, including internal proofs. Buyer wallet counts do not establish customer identity, external sales, or fee revenue.",
+  "paymentPolicy": {
+    "appliesTo": "Public reconciliation API only",
+    "mode": "receipt recovery only",
+    "verification": "Recovery checks the original authorization and request against an existing receipt. New authorizations are refused.",
+    "pending": "On HTTP 202, retry the original body and Payment-Signature after Retry-After.",
+    "refunds": "Retry the original paid request to recover delivery. If recovery fails after a verified transfer, the operator reviews a manual refund to the original payer. This API does not issue on-chain refunds.",
+    "disputes": "Operator triage target: 48 hours after receipt. The public reconciliation API has no dispute submission route.",
+    "buyerSpending": "This endpoint submits no new transfers and grants no spending authority."
+  },
+  "availability": "closed_to_new_payments",
+  "verifiedJobTerms": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest#/verifiedJobs"
+}

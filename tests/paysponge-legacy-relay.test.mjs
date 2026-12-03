@@ -52,7 +52,11 @@ test('GET preserves successful MCP result shape and fixed read-only RPC', async 
   const result = await handler(new Request(relayUrl + '?tool=transfer&chain=base', { headers: authHeader }));
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), balance);
-  const [kind, url, options] = calls[2];
+  const [handshakeKind, , handshakeOptions] = calls[2];
+  assert.equal(handshakeKind, 'provider');
+  assert.deepEqual(JSON.parse(handshakeOptions.body).method, 'initialize');
+  assert.equal(handshakeOptions.headers['mcp-session-id'], undefined);
+  const [kind, url, options] = calls[3];
   assert.equal(kind, 'provider');
   assert.equal(url, PROVIDER);
   assert.equal(options.redirect, 'error');
@@ -61,6 +65,18 @@ test('GET preserves successful MCP result shape and fixed read-only RPC', async 
   assert.deepEqual(JSON.parse(options.body), {
     jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_balance', arguments: { chain: 'all' } },
   });
+});
+
+test('provider session id from the handshake is echoed on the balance call', async () => {
+  const { handler, calls } = setup({
+    response: (target, init) => init.body.includes('initialize')
+      ? new Response(null, { status: 200, headers: { 'mcp-session-id': 'session-42' } })
+      : Response.json({ jsonrpc: '2.0', id: 1, result: balance }),
+  });
+  const result = await handler(new Request(relayUrl, { headers: authHeader }));
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), balance);
+  assert.equal(calls[3][2].headers['mcp-session-id'], 'session-42');
 });
 
 test('POST accepts only get_balance and a canonical supported chain', async () => {
