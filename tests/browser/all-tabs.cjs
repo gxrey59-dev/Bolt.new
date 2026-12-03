@@ -101,6 +101,8 @@ async function setup(page) {
           return r.top>=0 && r.bottom<=innerHeight && r.height>=44;
         })),true,'all tablet controls fit and are touch-sized');
       }
+      await page.locator('.mega-section').first().waitFor();
+      assert.equal(await page.locator('.mega-section').count(),17,'all workspaces share one document');
       const stream = page.getByRole('region',{name:'Live Stream'});
       await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).waitFor();
       assert.equal(await stream.getByText('No listed constraints',{exact:true}).count(),0);
@@ -130,7 +132,8 @@ async function setup(page) {
         if(label==='Live Execution') fx.delayHistory();
         try {
           await nav.getByRole('button',{name:label,exact:true}).click();
-          await page.getByRole('main').getByRole('heading',{name:heading}).first().waitFor();
+          const section=page.locator('.mega-section').filter({has:page.getByRole('heading',{name:label,exact:true}).and(page.locator('.mega-section-bar h2'))});
+          await section.locator('.mega-section-body').getByRole('heading',{name:heading}).first().waitFor();
           if(label==='Overview') {
             await page.getByText('Reporting',{exact:true}).waitFor();
             await page.getByRole('heading',{name:'Live Binance.US quotes'}).waitFor();
@@ -143,6 +146,8 @@ async function setup(page) {
             assert.ok(fx.blockArguments.every(value=>value==='0x12ab'));
           }
           if(label==='Revenue Vault') {
+            await section.getByRole('button',{name:'God mode',exact:true}).click();
+            await section.getByText(/Automatic paid-work scan scheduled|Paid-work scan queued|Paid-work scan completed/).waitFor();
             await page.getByText('Money stats unavailable. Retrying automatically.',{exact:true}).waitFor();
             assert.equal(await page.getByText('This panel hit a snag',{exact:true}).count(),0);
           }

@@ -1,3 +1,5 @@
+import { WorkspaceSection } from './components/WorkspaceSection';
+import { PaidJobStatus } from './features/vault/components/PaidJobStatus';
 import TerminalNav from './components/TerminalNav';
 import { OracleDock } from './features/oracle/OracleDock';
 import { lazy, Suspense, useState, useCallback, useEffect } from 'react';
@@ -43,11 +45,11 @@ const LiveExecutionDashboard = lazy(() => import('@/components/LiveExecutionDash
 const PitLane = lazy(() => import('@/components/PitLane'));
 const SignalsPro = lazy(() => import('@/components/SignalsPro'));
 
-const DATABASE_TABS = new Set<TabId>(['command', 'dashboard', 'performance', 'table', 'operations']);
+
 
 const TABS: { id: TabId; label: string; icon: typeof Monitor }[] = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'pit-lane', label: 'Pit Lane', icon: Activity },
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'sprint', label: '24h Sprint', icon: Flame },
   { id: 'live', label: 'Live Terminal', icon: Radio },
   { id: 'execution', label: 'Live Execution', icon: Activity },
@@ -78,7 +80,8 @@ function Workspace() {
   useEffect(() => {
     const sync = () => {
       const fromHash = tabFromHash();
-      setTab(fromHash ?? 'pit-lane');
+      if (fromHash) setTab(fromHash);
+      if (fromHash && fromHash !== 'play') document.getElementById('section-' + fromHash)?.scrollIntoView();
     };
     window.addEventListener('hashchange', sync);
     window.addEventListener('popstate', sync);
@@ -90,6 +93,7 @@ function Workspace() {
 
   function switchTab(next: TabId) {
     setTab(next);
+    document.getElementById('section-' + next)?.scrollIntoView();
     if (window.location.hash !== `#${next}`) {
       window.history.pushState(null, '', `#${next}`);
     }
@@ -104,8 +108,14 @@ function Workspace() {
   const [sessionError, setSessionError] = useState('');
   const { status: operatorStatus, email: operatorEmail } = useOperatorSession();
 
+  useEffect(() => {
+    const initial = tabFromHash();
+    if (operatorStatus === 'operator' && initial && initial !== 'pit-lane' && initial !== 'play') {
+      document.getElementById('section-' + initial)?.scrollIntoView();
+    }
+  }, [operatorStatus]);
+
   const fetchAll = useCallback(async () => {
-    if (tab === 'play' || !DATABASE_TABS.has(tab)) return;
     const response = await operatorFetch('binance-feed/dashboard-data', { cache: 'no-store' });
     if (!response.ok) throw new Error(`Dashboard connection returned HTTP ${response.status}.`);
     const data = await response.json() as {
@@ -119,7 +129,7 @@ function Workspace() {
     setSentiment(data.sentiment);
     setAudit(data.audit);
     setDataError('');
-  }, [tab]);
+  }, []);
 
   const refreshDashboard = useCallback(async () => {
     try {
@@ -129,7 +139,98 @@ function Workspace() {
     }
   }, [fetchAll]);
 
-  useVisibilityPolling(refreshDashboard, 10_000, operatorStatus === 'operator' && tab !== 'play' && DATABASE_TABS.has(tab));
+  useVisibilityPolling(refreshDashboard, 10_000, operatorStatus === 'operator' && tab !== 'play');
+
+  function renderPanel(id: TabId) {
+    switch (id) {
+      case 'pit-lane': return <PitLane onSignOut={() => { void signOutOperator().catch(() => setSessionError('Sign-out failed.')); }} />;
+      case 'overview': return <Overview operator={operatorStatus === 'operator'} onNavigate={switchTab} />;
+      case 'sprint': return <RevenueSprintDashboard />;
+      case 'live': return (
+        <OperatorGate status={operatorStatus}>
+          <LiveTradingDashboard />
+        </OperatorGate>
+      );
+      case 'execution': return (
+        <OperatorGate status={operatorStatus}>
+          <LiveExecutionDashboard />
+        </OperatorGate>
+      );
+      case 'command': return (
+        <>
+          <FactionGrid factions={factions} />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <SignalFeed signals={signals} />
+            <AuditFeed entries={audit} />
+          </div>
+        </>
+      );
+      case 'dashboard': return (
+        <>
+          <OperatorGate status={operatorStatus}>
+            <WithdrawalStatusBanner />
+          </OperatorGate>
+          <DashboardView factions={factions} />
+          <SentimentOverride sentiment={sentiment} />
+        </>
+      );
+      case 'performance': return (
+        <OperatorGate status={operatorStatus}><FactionPerformanceDashboard factions={factions} /></OperatorGate>
+      );
+      case 'table': return (
+        <>
+          <TableView factions={factions} />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <TreasuryTransferHistory sweeps={sweeps} />
+            <OperatorGate status={operatorStatus}>
+              <RevenueSweepPanel />
+            </OperatorGate>
+          </div>
+        </>
+      );
+      case 'operations': return (
+        <OperatorGate status={operatorStatus}>
+          <OperatorStatusCard email={operatorEmail} />
+          <BinanceFeedPanel />
+          <BinanceKeyStatusBadge />
+          <IntruderScannerPanel />
+          <WithdrawalErrorLog />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <CircuitBreakerPanel breakers={breakers} factions={factions} />
+            <SentimentOverride sentiment={sentiment} />
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <SignalFeed signals={signals} />
+            <AuditFeed entries={audit} />
+          </div>
+        </OperatorGate>
+      );
+      case 'signals-pro': return <SignalsPro />;
+      case 'swarm': return <DeFiSwarmPanel />;
+      case 'swarm-wallet': return (
+        <OperatorGate status={operatorStatus}>
+          <SwarmWalletSetup />
+        </OperatorGate>
+      );
+      case 'revenue': return (
+        <OperatorGate status={operatorStatus}>
+          <ProfitHistory />
+          <RevenueCommandCenter />
+        </OperatorGate>
+      );
+      case 'vault': return (
+        <OperatorGate status={operatorStatus}>
+          <RevenueVault />
+        </OperatorGate>
+      );
+      case 'withdrawal': return (
+        <OperatorGate status={operatorStatus}>
+          <WithdrawalPanel />
+        </OperatorGate>
+      );
+      case 'roadmap': return <BillionRoadmap />;
+    }
+  }
 
   return (
     <div className="pit-shell relative min-h-screen overflow-x-clip bg-zinc-950">
@@ -137,10 +238,10 @@ function Workspace() {
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-grid" />
       <div aria-hidden className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-cyan-500/10 blur-[120px]" />
       <div aria-hidden className="pointer-events-none absolute right-[8%] top-40 h-[280px] w-[280px] rounded-full bg-emerald-500/5 blur-[100px]" />
-      <TerminalNav tabs={TABS} active={tab} onSelect={switchTab}
+      <TerminalNav status={operatorStatus === 'operator' && tab !== 'play' ? <PaidJobStatus /> : null} tabs={TABS} active={tab} onSelect={switchTab}
         onSignOut={operatorStatus === 'operator' ? () => { void signOutOperator().catch(() => setSessionError('Sign-out failed.')); } : undefined} />
       {tab === 'play' ? (
-        <ErrorBoundary><Suspense fallback={<p className="p-6 text-zinc-100">Loading strategy table…</p>}><PlayVault /></Suspense></ErrorBoundary>
+        <ErrorBoundary><Suspense fallback={<p className="p-6 text-zinc-100">Loading strategy table…</p>}><PlayVault operator={operatorStatus === 'operator'} /></Suspense></ErrorBoundary>
       ) : operatorStatus !== 'operator' ? (
         <main id="main-content" className="pit-access">
           <div className="pit-access-title"><h2>{TABS.find(item => item.id === tab)?.label}</h2><a href="#play">Play the strategy table</a></div>
@@ -151,129 +252,24 @@ function Workspace() {
       <Suspense fallback={null}><SecurityStatusBar /></Suspense>
       <main id="main-content" className="relative mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
         {sessionError && <p role="alert" className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{sessionError}</p>}
-        {dataError && DATABASE_TABS.has(tab) ? (
+        {dataError ? (
           <div role="alert" className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
             {dataError}
           </div>
         ) : null}
-        <Suspense fallback={<div className="py-24 text-center text-sm text-zinc-500">Loading workspace…</div>}>
-        <ErrorBoundary key={tab}>
-        <div className="space-y-8 animate-rise-in">
-          {tab === 'pit-lane' && <PitLane onSignOut={() => { void signOutOperator().catch(() => setSessionError('Sign-out failed.')); }} />}
-          {tab === 'overview' && <Overview operator={operatorStatus === 'operator'} onNavigate={switchTab} />}
-          {tab === 'sprint' && (
-            <RevenueSprintDashboard />
-          )}
-
-          {tab === 'live' && (
-            <OperatorGate status={operatorStatus}>
-              <LiveTradingDashboard />
-            </OperatorGate>
-          )}
-
-          {tab === 'execution' && (
-            <OperatorGate status={operatorStatus}>
-              <LiveExecutionDashboard />
-            </OperatorGate>
-          )}
-
-          {tab === 'command' && (
-            <>
-              <FactionGrid factions={factions} />
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <SignalFeed signals={signals} />
-                <AuditFeed entries={audit} />
-              </div>
-            </>
-          )}
-
-          {tab === 'dashboard' && (
-            <>
-              <OperatorGate status={operatorStatus}>
-                <WithdrawalStatusBanner />
-              </OperatorGate>
-              <DashboardView factions={factions} />
-              <SentimentOverride sentiment={sentiment} />
-            </>
-          )}
-
-          {tab === 'performance' && (
-            <OperatorGate status={operatorStatus}><FactionPerformanceDashboard factions={factions} /></OperatorGate>
-          )}
-
-          {tab === 'table' && (
-            <>
-              <TableView factions={factions} />
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <TreasuryTransferHistory sweeps={sweeps} />
-                <OperatorGate status={operatorStatus}>
-                  <RevenueSweepPanel />
-                </OperatorGate>
-              </div>
-            </>
-          )}
-
-          {tab === 'operations' && (
-            <OperatorGate status={operatorStatus}>
-              <OperatorStatusCard email={operatorEmail} />
-              <BinanceFeedPanel />
-              <BinanceKeyStatusBadge />
-              <IntruderScannerPanel />
-              <WithdrawalErrorLog />
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <CircuitBreakerPanel breakers={breakers} factions={factions} />
-                <SentimentOverride sentiment={sentiment} />
-              </div>
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <SignalFeed signals={signals} />
-                <AuditFeed entries={audit} />
-              </div>
-            </OperatorGate>
-          )}
-
-          {tab === 'signals-pro' && <SignalsPro />}
-
-          {tab === 'swarm' && (
-            <DeFiSwarmPanel />
-          )}
-
-          {tab === 'swarm-wallet' && (
-            <OperatorGate status={operatorStatus}>
-              <SwarmWalletSetup />
-            </OperatorGate>
-          )}
-
-          {tab === 'revenue' && (
-            <OperatorGate status={operatorStatus}>
-              <ProfitHistory />
-              <RevenueCommandCenter />
-            </OperatorGate>
-          )}
-
-          {tab === 'vault' && (
-            <OperatorGate status={operatorStatus}>
-              <RevenueVault />
-            </OperatorGate>
-          )}
-
-          {tab === 'withdrawal' && (
-            <OperatorGate status={operatorStatus}>
-              <WithdrawalPanel />
-            </OperatorGate>
-          )}
-
-          {tab === 'roadmap' && (
-            <BillionRoadmap />
-          )}
+        <div className="mega-sections">
+          {TABS.map(({ id, label, icon }) => (
+            <WorkspaceSection key={id} id={id} label={label} icon={icon} selected={tab === id}>
+              {renderPanel(id)}
+            </WorkspaceSection>
+          ))}
         </div>
-        </ErrorBoundary>
-        </Suspense>
       </main>
       </>}
 
       <footer className="border-t border-zinc-800/50 bg-zinc-950 py-4">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between px-6 text-[11px] text-zinc-600">
-          <span>Smart refresh: visible tabs only</span>
+          <span>One workspace · 17 sections</span>
           <span>Exchange data and on-chain monitoring</span>
         </div>
       </footer>

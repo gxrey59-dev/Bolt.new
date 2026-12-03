@@ -12,6 +12,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import { bindGame } from '../../oracle/gameBridge';
 import { arenas } from '../../oracle/commands';
 import { soundEngine } from '../audio/soundEngine';
@@ -66,9 +67,29 @@ import { VaultGridBoard } from './VaultGridBoard';
 import { VaultLedgerPanel } from './VaultLedgerPanel';
 import { VaultLockBoard } from './VaultLockBoard';
 
-export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?: boolean }) {
+export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }: { showMoneyStats?: boolean; operator?: boolean }) {
   const store = useVaultStore();
   const { gameState, activeArena: arena, winMode: mode, stats, sessions, roundSummary } = store;
+
+  const [scoutStatus, setScoutStatus] = useState('');
+  const scanning = useRef(false);
+
+  // The operator RPC deduplicates scan requests and enforces its existing cooldown.
+  async function selectGodMode() {
+    vaultStore.update(previous => ({ ...previous, winMode: 'guaranteed-win' }));
+    if (!operator || scanning.current) return;
+    scanning.current = true;
+    setScoutStatus('Requesting a paid-work scan…');
+    try {
+      const { data, error } = await supabase.rpc('rise_omni_control', { run_now: true })
+        .abortSignal(AbortSignal.timeout(10000));
+      if (error || typeof data?.pending !== 'boolean') throw Error();
+      setScoutStatus(data.pending ? 'Paid-work scan queued.' :
+        data.failures ? 'Paid-work provider unavailable. The controller will retry.' :
+        data.action === 'scan_complete' ? 'Paid-work scan completed.' : 'Automatic paid-work scan scheduled.');
+    } catch { setScoutStatus('Paid-work scan could not be confirmed.'); }
+    finally { scanning.current = false; }
+  }
 
   const gridSession = sessions['vault-grid'];
   const nimSession = sessions['bullion-stacks'];
@@ -757,7 +778,8 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
       if (action.kind === 'arena') { handleOpenArena(action.arena); return 'Opened ' + action.arena + '.'; }
       if (action.kind === 'mode') {
         setBlunderWarning(null);
-        vaultStore.update(s => ({...s, winMode:action.mode}));
+        if (action.mode === 'guaranteed-win') void selectGodMode();
+        else vaultStore.update(s => ({...s, winMode:action.mode}));
         return action.mode === 'guaranteed-win' ? 'God mode enabled for all three practice arenas.' : 'Guided Mastery enabled.';
       }
       if (action.kind === 'round') { tour.current = []; handleDealNextRound(arena); return 'Dealt a new practice board.'; }
@@ -825,6 +847,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
             ))}
           </div>
 
+          {scoutStatus && <p role="status" className="text-xs text-emerald-200">{scoutStatus}</p>}
           {/* Win Guarantee Mode Switch */}
           <div
             role="group"
@@ -836,7 +859,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false }: { showMoneyStats?
               aria-pressed={mode === 'guaranteed-win'}
               onClick={() => {
                 setBlunderWarning(null);
-                vaultStore.update((prev) => ({ ...prev, winMode: 'guaranteed-win' }));
+                void selectGodMode();
               }}
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 mode === 'guaranteed-win'

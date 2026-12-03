@@ -17,6 +17,6 @@ export default function RevenueVault() {
     </header>
     <RevenueScore revision={ledgerRevision} />
     <CheckoutReceipts onSettlement={() => setLedgerRevision(n => n + 1)} />
-    <AlwaysWinVaultGame showMoneyStats />
+    <AlwaysWinVaultGame showMoneyStats operator />
   </div>;
 }

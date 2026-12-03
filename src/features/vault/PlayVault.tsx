@@ -1,6 +1,8 @@
 import { AlwaysWinVaultGame } from './components/AlwaysWinVaultGame';
 
-export default function PlayVault() {
+import { PaidJobStatus } from './components/PaidJobStatus';
+
+export default function PlayVault({ operator }: { operator: boolean }) {
   return <main id="main-content" className="mx-auto min-h-screen max-w-[1500px] bg-zinc-950 px-4 py-6 text-zinc-100 sm:px-8">
     <header className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-5">
       <div>
@@ -10,6 +12,7 @@ export default function PlayVault() {
       </div>
       <a href="#pit-lane" className="rounded-lg border border-zinc-600 px-3 py-2 text-sm font-semibold hover:border-pink-300">Operator workspace</a>
     </header>
-    <AlwaysWinVaultGame />
+    <PaidJobStatus />
+    <AlwaysWinVaultGame operator={operator} />
   </main>;
 }

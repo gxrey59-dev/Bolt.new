@@ -43,7 +43,8 @@ export function OracleDock({ screens, home }: Props) {
   const generation = useRef(0);
   const add = (speaker: string, text: string) => setLines((prev) => [...prev.slice(-39), { speaker, text }]);
   const screen = () => screens[location.hash.slice(1)] ?? screens[home] ?? home;
-  const board = () => screen() + (currentGame() ? ' | ' + currentGame()!.status() : '');
+  const onGameScreen = () => location.hash === '#play' || location.hash === '#vault';
+  const board = () => screen() + (onGameScreen() && currentGame() ? ' | ' + currentGame()!.status() : '');
   const execute = async (text: string, remote = false): Promise<string> => {
     const epoch = generation.current;
     const action = parseDirection(text, screens);
@@ -62,7 +63,8 @@ export function OracleDock({ screens, home }: Props) {
     if (action.kind === 'screens') return Object.values(screens).join(', ');
     if (action.kind === 'help') return help;
     if (action.kind === 'navigate') {
-      location.hash = action.screen;
+      if (location.hash === '#' + action.screen) document.getElementById('section-' + action.screen)?.scrollIntoView();
+      else location.hash = action.screen;
       return 'Opened ' + screens[action.screen] + '. Restricted screens may require operator sign-in.';
     }
     if (action.kind === 'metrics') {
@@ -82,10 +84,11 @@ export function OracleDock({ screens, home }: Props) {
     }
     if (action.kind === 'status') return board();
     if (action.kind === 'pause' && !currentGame()) return 'No game is running on this screen.';
-    if (!currentGame()) {
-      location.hash = 'play';
+    if (action.kind !== 'pause' && (!onGameScreen() || !currentGame())) {
+      const target = document.getElementById('section-vault') ? '#vault' : '#play';
+      location.hash = target;
       await waitForGame();
-      if (location.hash !== '#play') return 'Direction canceled.';
+      if (location.hash !== target) return 'Direction canceled.';
     }
     if (epoch !== generation.current) return 'Direction canceled.';
     return currentGame()?.run(action) ?? 'The strategy table is still loading. Try again.';

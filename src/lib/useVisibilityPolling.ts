@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
+
+export const PanelVisible = createContext(true);
 
 type PollCallback = () => void | Promise<void>;
 
 /** Runs one request at a time and pauses network work while the page is hidden. */
 export function useVisibilityPolling(callback: PollCallback, intervalMs: number, enabled = true) {
+  const panelVisible = useContext(PanelVisible);
   const callbackRef = useRef(callback);
 
   useEffect(() => {
@@ -11,7 +14,7 @@ export function useVisibilityPolling(callback: PollCallback, intervalMs: number,
   }, [callback]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !panelVisible) return;
 
     let disposed = false;
     let running = false;
@@ -49,5 +52,5 @@ export function useVisibilityPolling(callback: PollCallback, intervalMs: number,
       if (timer) clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [enabled, intervalMs]);
+  }, [enabled, intervalMs, panelVisible]);
 }
