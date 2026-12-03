@@ -90,16 +90,6 @@ async function setup(page) {
       const fx=await setup(page);
       await page.goto(base);
       await page.getByRole('heading',{name:'Pit Lane',exact:true,level:1}).waitFor();
-      const stream = page.getByRole('region',{name:'Live Stream'});
-      await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).waitFor();
-      assert.equal(await stream.getByText('No listed constraints',{exact:true}).count(),0);
-      assert.equal(await stream.getByText('Transfer verified',{exact:true}).count(),0);
-      await page.getByRole('button',{name:'Fixture Buyer',exact:true}).click();
-      await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).waitFor();
-      await page.getByRole('button',{name:'Unrelated Seller',exact:true}).click();
-      await stream.getByText('No matching entries for this agent.',{exact:true}).waitFor();
-      assert.equal(await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).count(),0);
-      await page.getByRole('button',{name:'All feeds',exact:true}).click();
       const nav=page.getByRole('navigation',{name:'Workspace'});
       const routes=nav.locator('.pit-grid button');
       assert.equal(await routes.count(),17);
@@ -110,6 +100,18 @@ async function setup(page) {
           const r=button.getBoundingClientRect();
           return r.top>=0 && r.bottom<=innerHeight && r.height>=44;
         })),true,'all tablet controls fit and are touch-sized');
+      }
+      const stream = page.getByRole('region',{name:'Live Stream'});
+      await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).waitFor();
+      assert.equal(await stream.getByText('No listed constraints',{exact:true}).count(),0);
+      assert.equal(await stream.getByText('Transfer verified',{exact:true}).count(),0);
+      await page.getByRole('button',{name:'Fixture Buyer',exact:true}).click();
+      await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Unrelated Seller',exact:true}).click();
+      await stream.getByText('No matching entries for this agent.',{exact:true}).waitFor();
+      assert.equal(await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).count(),0);
+      await page.getByRole('button',{name:'All feeds',exact:true}).click();
+      if(viewport.width===800 || viewport.width===1280){
         // Bolt Hosting overlays its own 42px badge after the app mounts.
         await page.evaluate(()=>{
           const badge=document.createElement('div');
