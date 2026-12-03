@@ -1,10 +1,13 @@
 .pit-shell, .pit-nav {font-family:'IBM Plex Mono',ui-monospace,SFMono-Regular,Consolas,monospace}
-.pit-nav{position:relative;z-index:2;max-width:1560px;margin:0 auto;padding:clamp(16px,3vw,40px);color:#e6edf1;background:linear-gradient(116deg,#080b10 8%,#102124 37%,#1c1924 65%,#090b0e 90%);border-block:1px solid #65747a}
+.pit-shell {color-scheme:dark}
+.pit-nav{position:relative;z-index:2;max-width:1560px;margin:0 auto;padding:clamp(14px,2vw,28px);color:#e6edf1;background:radial-gradient(ellipse at 12% 0%,#12312b 0%,transparent 55%),linear-gradient(145deg,#14191c,#08090b 70%);border-block:1px solid #33413f}
 .pit-heading,.pit-nav-meta{display:flex;justify-content:space-between;align-items:center;gap:1rem}
-.pit-heading{margin-bottom:1.1rem}.pit-heading p,.pit-nav-meta{font-size:.7rem;color:#c4d0d5;letter-spacing:.1em}.pit-heading h1{font-weight:650;font-size:clamp(2rem,4vw,3.4rem);line-height:1.1;letter-spacing:-.07em}
-.pit-nav-meta{flex-wrap:wrap;justify-content:flex-end}.pit-nav-meta button{min-height:44px;text-decoration:underline}
-.pit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:1px;background:#535f67;border:1px solid #65717a}
-.pit-grid button{min-height:44px;display:flex;align-items:center;gap:.65rem;background:#101419;padding:.7rem .8rem;font-size:.8rem;text-align:left;color:#d9e1e4;line-height:1.25}
-.pit-grid button svg{flex:none;color:#9eacb4}.pit-grid button:hover{background:#202a31}.pit-grid button[aria-current]{background:#17292a;box-shadow:inset 3px 0 #84efdf;color:#cbfff5}.pit-grid button[aria-current] svg{color:#84efdf;filter:drop-shadow(0 0 4px #409c95)}
-.pit-nav button:focus-visible{outline:2px solid #fff;outline-offset:-3px}.pit-shell .bg-grid{opacity:.26}
-@media(max-width:540px){.pit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pit-heading{align-items:flex-end}.pit-nav-meta{gap:.4rem}.pit-nav-meta span{letter-spacing:0}.pit-grid button{font-size:.73rem}.pit-nav{padding:14px}}
+.pit-heading{margin-bottom:1rem}.pit-heading p,.pit-nav-meta{font-size:.68rem;color:#a1b4b1;letter-spacing:.12em}.pit-heading h1{font-weight:750;font-size:clamp(1.7rem,3vw,2.6rem);line-height:1.15;letter-spacing:-.065em;color:#f1f5f4}
+.pit-heading p::before{content:'';display:inline-block;width:6px;height:6px;background:#6ee7b7;border-radius:50%;margin-right:8px;box-shadow:0 0 9px #34d39980;vertical-align:middle}
+.pit-nav-meta{flex-wrap:wrap;justify-content:flex-end}.pit-nav-meta button{min-height:44px;padding:0 .65rem;color:#d4dedc;text-decoration:underline;text-underline-offset:4px}
+.pit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr));gap:5px}
+.pit-grid button{min-height:44px;display:flex;align-items:center;gap:.6rem;background:linear-gradient(180deg,#191e20,#101315);border:1px solid #303a3b;border-radius:6px;padding:.6rem .75rem;font-size:.76rem;text-align:left;color:#d9e1e4;line-height:1.25;box-shadow:0 2px 0 #050606,inset 0 1px 0 #ffffff08;transition:background .15s,border-color .15s,transform .15s}
+.pit-grid button svg{flex:none;color:#91a29f}.pit-grid button:hover{background:#22312f;border-color:#607c73}.pit-grid button:active{transform:translateY(1px)}.pit-grid button[aria-current]{background:linear-gradient(180deg,#173b32,#10241f);border-color:#397b65;box-shadow:inset 3px 0 #6ee7b7,0 0 12px #10b98114;color:#d4fff0}.pit-grid button[aria-current] svg{color:#6ee7b7;filter:drop-shadow(0 0 4px #409c95)}
+.pit-nav button:focus-visible{outline:2px solid #a7f3d0;outline-offset:2px}.pit-shell .bg-grid{opacity:.18}
+@media(max-width:540px){.pit-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.pit-heading{align-items:flex-end}.pit-nav-meta{gap:.4rem}.pit-nav-meta span{letter-spacing:0}.pit-grid button{font-size:.72rem;padding:.55rem .6rem}.pit-nav{padding:14px}}
+@media(prefers-reduced-motion:reduce){.pit-grid button{transition:none}.pit-grid button:active{transform:none}}
