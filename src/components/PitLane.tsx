@@ -233,12 +233,20 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
           <div className="min-w-0 shrink-0">
             <p className={kicker}>RISE / Operations cockpit</p>
-            <h2 className="text-2xl font-black leading-none tracking-[-.06em] text-zinc-100 sm:text-3xl">Pit Lane</h2>
+            <h2 className="text-2xl font-black leading-none tracking-[-.06em] text-zinc-100 sm:text-3xl">Operations cockpit</h2>
           </div>
           <div aria-label="Kill bar" className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 sm:order-none sm:flex-1 sm:basis-auto">
             <Badge tone={!status || stale ? 'neutral' : status.stopped ? 'red' : 'green'} label={!status || stale ? 'Status unavailable' : status.stopped ? 'Router stopped' : 'Router enabled'} />
-            <button type="button" className={`${actionStyle} border-red-800/70 text-red-100`} disabled={control(status?.stopped ? 'resume' : 'stop').disabled}
-              onClick={() => void command(control(status?.stopped ? 'resume' : 'stop'))}><Power size={13} />{status?.stopped ? 'Resume router' : 'Pause router'}</button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" aria-label="Start router" title="Resumes QUBO router only; does not start trades or unlock merchant settlement"
+                disabled={control('resume').disabled}
+                onClick={() => void command(control('resume'))}
+                className="relative inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-emerald-400/60 bg-gradient-to-b from-emerald-800 via-emerald-950 to-zinc-950 px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-[.12em] text-emerald-100 shadow-[0_3px_0_#064e3b,0_0_12px_#10b98145,inset_0_1px_1px_#ffffff30] transition hover:border-emerald-300 hover:brightness-125 active:translate-y-0.5 active:shadow-[0_1px_0_#064e3b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none">
+                <Power size={14} aria-hidden />{busy ? 'Working…' : !status || stale ? 'Start unavailable' : status.stopped ? 'Start router' : 'Router enabled'}
+              </button>
+              <button type="button" className={`${actionStyle} border-red-800/70 text-red-100`} disabled={control('stop').disabled}
+                onClick={() => void command(control('stop'))}><Power size={13} />Pause router</button>
+            </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <button type="button" ref={consoleButton} aria-expanded={palette} aria-controls="pit-commands" aria-keyshortcuts="Meta+K Control+K"
@@ -275,7 +283,7 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
         <span className={kicker}>Owner</span>
         <span className="break-all font-mono text-zinc-200">{status?.wallet ?? 'Payee unavailable'}</span>
         <span>Receiving address only. No wallet access or spend-limit policy is editable here.</span>
-        <a href="#maintenance" className={`${actionStyle} ml-auto`}>Legacy maintenance tools</a>
+        <a href="#overview" className={`${actionStyle} ml-auto`}>Workspace overview</a>
         {onSignOut && <button type="button" onClick={onSignOut} className={actionStyle}>Sign out</button>}
         <button type="button" className={actionStyle} onClick={() => void command(control('settings'))}>Close settings</button>
       </div>}

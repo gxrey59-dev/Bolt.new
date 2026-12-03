@@ -14,6 +14,7 @@ test('negotiation and independent verification enforce actor scope and replay-sa
     insert into public.app_operators values ('${uid(1)}'), ('${uid(2)}');`);
   await db.exec(await readFile(new URL('../supabase/migrations/20261203001000_rise_pit_operations.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261203001200_rise_pit_radio_watchdog.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204000300_pit_fleet_capacity.sql',import.meta.url),'utf8'));
   const watch=async ()=>(await db.query('select autocash_game_private.pit_radio_watchdog() v')).rows[0].v;
   const run=async (op,actor,params={})=>(await db.query('select public.rise_pit_operations($1,$2,$3) v',[op,actor,JSON.stringify(params)])).rows[0].v;
   assert.equal((await run('snapshot',uid(5))).status,403);
@@ -76,5 +77,10 @@ test('negotiation and independent verification enforce actor scope and replay-sa
   assert.equal((await run('snapshot',op)).alerts[0].kind,'verification_failed');
   assert.equal((await run('pause',op,{deviceId:seller})).paused,true);
   assert.equal((await run('pull',seller)).status,403);
+  for(let i=0;i<64;i++) assert.equal((await run('assign',other,role('seller',uid(1000+i),12,0))).role,'seller');
+  assert.equal((await run('assign',other,role('seller',uid(2000),12,0))).status,429);
+  await db.query('insert into autocash_game_private.pit_fleet_capacity values ($1,101)',[other]);
+  for(let i=64;i<101;i++) assert.equal((await run('assign',other,role('seller',uid(1000+i),12,0))).role,'seller');
+  assert.equal((await run('assign',other,role('seller',uid(2000),12,0))).status,429);
  }finally{await db.close();}
 });

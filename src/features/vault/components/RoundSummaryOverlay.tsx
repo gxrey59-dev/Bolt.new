@@ -27,7 +27,7 @@ export function RoundSummaryOverlay({
         <div className="flex items-center gap-2.5 text-sm font-medium text-[#D4A843]">
           <Trophy className="h-4 w-4 shrink-0" />
           <span>
-            {arenaName} · {summary.mode === 'guaranteed-win' ? 'Always-Win Engine' : 'Guided Mastery'}
+            {arenaName} · {summary.mode === 'guaranteed-win' ? 'God mode' : 'Guided Mastery'}
           </span>
         </div>
 
@@ -60,7 +60,7 @@ export function RoundSummaryOverlay({
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5C17B]/25 px-4 py-2.5 text-sm font-medium text-[#E8DFC8] transition-colors duration-150 hover:border-[#D4A843] hover:text-[#F5F1E6] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A843]"
           >
             <span>
-              {summary.mode === 'guaranteed-win' ? 'Try Guided Mastery' : 'Use Always-Win'}
+              {summary.mode === 'guaranteed-win' ? 'Try Guided Mastery' : 'Use God mode'}
             </span>
             <ArrowRight className="h-4 w-4" />
           </button>

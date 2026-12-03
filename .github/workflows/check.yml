@@ -20,3 +20,8 @@ jobs:
           deno-version: v2.9.6
       - name: Type-check every Edge Function
         run: deno check --node-modules-dir=none --no-lock supabase/functions/*/index.ts
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.7.1
+      - name: Check wallet policy on a local EVM
+        run: forge test --root wallet-policy

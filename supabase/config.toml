@@ -56,3 +56,9 @@ verify_jwt = false
 
 [functions.rise-merchant-metrics]
 verify_jwt = false
+
+[functions.oracle-workspace]
+verify_jwt = false
+
+[functions.rise-public-status]
+verify_jwt = false

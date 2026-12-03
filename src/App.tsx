@@ -1,3 +1,5 @@
+import TerminalNav from './components/TerminalNav';
+import { OracleDock } from './features/oracle/OracleDock';
 import { lazy, Suspense, useState, useCallback, useEffect } from 'react';
 import { LayoutDashboard, Monitor, Table, Settings, Radio, Network, Crown, Flame, Target, BarChart3, ArrowUpFromLine, Activity, Wallet, LockKeyhole, Rss } from 'lucide-react';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
@@ -70,7 +72,7 @@ function tabFromHash(): TabId | 'play' | null {
   return TABS.find(t => t.id === id)?.id ?? null;
 }
 
-export default function App() {
+function Workspace() {
   const [tab, setTab] = useState<TabId | 'play'>(() => tabFromHash() ?? 'pit-lane');
 
   useEffect(() => {
@@ -139,17 +141,8 @@ export default function App() {
     </main>;
   }
 
-  if (tab === 'pit-lane') {
-    return <main id="main-content" className="min-h-screen bg-[#08080a] text-zinc-100">
-      <ErrorBoundary><Suspense fallback={<p role="status" className="p-6">Starting cockpit…</p>}>
-        <PitLane onSignOut={() => { void signOutOperator().then(() => setSessionError('')).catch(() => setSessionError('Sign-out failed. Try again.')); }} />
-      </Suspense></ErrorBoundary>
-      {sessionError && <p role="alert" className="p-4 text-sm text-red-300">{sessionError}</p>}
-    </main>;
-  }
-
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-zinc-950">
+    <div className="pit-shell relative min-h-screen overflow-x-clip bg-zinc-950">
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-grid" />
       <div aria-hidden className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-cyan-500/10 blur-[120px]" />
@@ -157,37 +150,7 @@ export default function App() {
       <Header factions={factions} sweeps={sweeps} operator />
       <Suspense fallback={null}><SecurityStatusBar /></Suspense>
 
-      <nav aria-label="Workspace" className="relative z-40 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1600px] gap-1 overflow-x-auto px-4 py-2 sm:px-6">
-          {TABS.map(t => {
-            const Icon = t.icon;
-            const isActive = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                onClick={() => switchTab(t.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`flex flex-shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
-                  isActive
-                    ? 'bg-zinc-800 text-zinc-100 shadow-inner shadow-black/40 ring-1 ring-zinc-700'
-                    : 'text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300'
-                }`}
-              >
-                <Icon className={`h-4 w-4 ${isActive ? 'text-cyan-400' : ''}`} />
-                {t.label}
-              </button>
-            );
-          })}
-          {(operatorStatus === 'operator' || operatorStatus === 'signed-in') && (
-            <button
-              onClick={() => { void signOutOperator().then(() => setSessionError('')).catch(error => setSessionError(error instanceof Error ? error.message : 'Sign-out failed. Please try again.')); }}
-              className="ml-auto flex-shrink-0 rounded-lg px-4 py-2 text-xs font-medium text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-zinc-300"
-            >
-              Sign out
-            </button>
-          )}
-        </div>
-      </nav>
+      <TerminalNav tabs={TABS} active={tab} onSelect={switchTab} onSignOut={() => { void signOutOperator().catch(() => setSessionError('Sign-out failed.')); }} />
 
       <main id="main-content" className="relative mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
         {sessionError && <p role="alert" className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{sessionError}</p>}
@@ -199,6 +162,7 @@ export default function App() {
         <Suspense fallback={<div className="py-24 text-center text-sm text-zinc-500">Loading workspace…</div>}>
         <ErrorBoundary key={tab}>
         <div className="space-y-8 animate-rise-in">
+          {tab === 'pit-lane' && <PitLane onSignOut={() => { void signOutOperator().catch(() => setSessionError('Sign-out failed.')); }} />}
           {tab === 'overview' && <Overview operator={operatorStatus === 'operator'} onNavigate={switchTab} />}
           {tab === 'sprint' && (
             <RevenueSprintDashboard />
@@ -317,4 +281,9 @@ export default function App() {
       </footer>
     </div>
   );
+}
+
+const oracleScreens = { ...Object.fromEntries(TABS.map(tab => [tab.id, tab.label])), play: 'Strategy Table' };
+export default function App() {
+  return <><Workspace /><OracleDock screens={oracleScreens} home='pit-lane' /></>;
 }

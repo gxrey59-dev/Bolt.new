@@ -100,11 +100,11 @@ async function setup(page) {
       await stream.getByText('No matching entries for this agent.',{exact:true}).waitFor();
       assert.equal(await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).count(),0);
       await page.getByRole('button',{name:'All feeds',exact:true}).click();
-      assert.equal(await page.getByRole('navigation',{name:'Workspace'}).count(),0,'cockpit has no legacy workspace navigation');
-      await page.getByRole('button',{name:'Cockpit settings'}).click();
-      await page.getByRole('link',{name:'Legacy maintenance tools'}).click();
-      await page.getByRole('navigation',{name:'Workspace'}).waitFor();
       const nav=page.getByRole('navigation',{name:'Workspace'});
+      const routes=nav.locator('.pit-grid button');
+      assert.equal(await routes.count(),17);
+      assert.equal(await routes.evaluateAll(buttons=>buttons.every(b=>b.offsetWidth>0 && b.getBoundingClientRect().right<=innerWidth)),true);
+      assert.equal(await nav.getByRole('button',{name:'Pit Lane',exact:true}).getAttribute('aria-current'),'page');
       for (const [label,heading] of tabs) {
         if(label==='Live Execution') fx.delayHistory();
         try {
@@ -149,7 +149,7 @@ async function setup(page) {
       await page.goto(base+'/#play');
       const operatorEntry = page.getByRole('link',{name:'Operator workspace',exact:true});
       assert.equal(await operatorEntry.getAttribute('href'),'#pit-lane');
-      console.log(`PASS ${viewport.width}px: ${tabs.length} tabs render, authenticated reads, balances render before delayed history, Polygon calls use a hex block, no browser errors`);
+      console.log(`PASS ${viewport.width}px: ${tabs.length+1} tabs render, authenticated reads, balances render before delayed history, Polygon calls use a hex block, no browser errors`);
     } finally {await browser.close();}
   }
 })().catch(error=>{console.error(error);process.exit(1);});

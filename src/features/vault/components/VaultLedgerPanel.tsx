@@ -57,7 +57,7 @@ export function VaultLedgerPanel({
           </h2>
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#34D399]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>{mode === 'guaranteed-win' ? '100% Player Win' : 'Guided 100% Win'}</span>
+            <span>{mode === 'guaranteed-win' ? 'God mode' : 'Guided 100% Win'}</span>
           </span>
         </div>
 

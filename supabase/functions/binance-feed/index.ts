@@ -620,8 +620,10 @@ async function persistExitUpdate(trade: ExitTrade, values: Record<string, unknow
 
 async function recordCloseFailure(trade: ExitTrade, quantity: number, result: ExchangeOrderResult): Promise<void> {
   const detail = result.error ?? "Exchange did not confirm the close";
-  // Losing the claim must never overwrite another operation's durable marker.
-  const persisted = result.skipFailureWrite ? { error: null } : await persistExitUpdate(trade, {
+  // An already-blocked or concurrently claimed exit is not a new exchange failure.
+  // Preserve the original reconciliation marker and audit record; never resubmit here.
+  if (result.skipFailureWrite) return;
+  const persisted = await persistExitUpdate(trade, {
     execution_error: detail,
     ...(result.orderId ? { binance_close_order_id: result.orderId } : {}),
   }, result);

@@ -30,7 +30,7 @@ function fixtures() {
     confirm: async () => chainValid, find: async () => found,
     finish: async (_p, transaction) => { if (receipt) receipt.transaction = transaction; },
   }, root, () => 1000);
-  return { handler, settles: () => settles, fail: () => { fail = true; }, recover: () => { found = tx; },
+  return { handler, loadReceipt: async () => receipt, settles: () => settles, fail: () => { fail = true; }, recover: () => { found = tx; },
     noProof: () => { chainValid = false; } };
 }
 test('public manifest and standard 402 are free, malformed authorizations and invalid work cannot settle', async () => {
@@ -75,4 +75,31 @@ test('arithmetic distinguishes missing and unexpected rows without fractional ro
   assert.deepEqual(r.entries.map(x => x.status), ['missing', 'unexpected']);
   assert.equal(r.actualMinusExpectedMinor, '-3');
   assert.throws(() => reconcile({ expected: [{ id: 'a', amountMinor: '1.00' }], actual: [] }));
+});
+
+test('production recovery backend publishes 250 bps and refuses fresh unsigned and signed payments', async () => {
+  const recovery = { load: async () => null, find: async () => null, confirm: async () => false, finish: async () => {} };
+  const handler = createMerchant(recovery, root, () => 1000);
+  const terms = (await (await handler(new Request(root + '/manifest'))).json()).verifiedJobs;
+  assert.equal(terms.feeBps, 250);
+  assert.equal(terms.minimumStakeAtomic, '5000000');
+  assert.equal(terms.costUpperBoundAtomic, null);
+  for (const request of [req(), req(signed())]) {
+    const response = await handler(request);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('Payment-Required'), null);
+    assert.equal((await response.json()).reject, 'wallet_controls_unavailable');
+  }
+});
+
+test('recovery-only handler delivers an existing receipt after authorization expiry', async () => {
+  const f = fixtures();
+  assert.equal((await f.handler(req(signed()))).status, 200);
+  const unexpected = async () => { throw Error('Stored receipt replay should only read.'); };
+  const handler = createMerchant({load:f.loadReceipt, find:unexpected, confirm:unexpected, finish:unexpected}, root, () => 2000);
+  const replay = await handler(req(signed()));
+  assert.equal(replay.status, 200);
+  assert.equal(JSON.parse(atob(replay.headers.get('Payment-Response')!)).transaction, tx);
+  assert.equal((await handler(req(signed(), {expected:[], actual:body.actual}))).status, 409);
+  assert.equal(f.settles(), 1);
 });
