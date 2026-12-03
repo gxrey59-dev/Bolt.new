@@ -25,4 +25,6 @@ Once an escrow exists, check its deployed bytecode, chain ID, immutable provider
 
 ### Private cockpit readback
 
+For deployment, read the private controller and treasury assignments from `rise_vault_wallet_settings()` (`escrow_controller` and `escrow_treasury`). Pass these as the owner and beneficiary constructor arguments. Both are distinct roles from the independent verifier and the eventual contract address.
+
 After a reviewed Base deployment, set `RISE_ESCROW_ADDRESS` and `RISE_ESCROW_RUNTIME_HASH` on the private readback function. Pin the Keccak-256 hash of the independently verified deployed runtime, including its immutable configuration. The endpoint reads the four wallet stops and the reserve cage balance at the same recent Base block. Missing configuration, expired quotes, inconsistent gates, and RPC failures never confirm the corresponding controls. Binding the readback does not open paid admission or enable a transaction signer.
