@@ -1,9 +1,9 @@
+import discoveryCard from '../../../public/.well-known/agent.json' with { type: 'json' };
 import { NETWORK, publicReputation } from '../_shared/publicReputation.ts';
 export { NETWORK };
 export const ASSET = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 export const PAY_TO = '0xb4d70fcFE953b9a563DD96Ee59D17082Db253098';
 export const AMOUNT = '10000';
-const DISCOVERY = 'https://wu-tang-financial-we-ktxe.bolt.host/.well-known/agent.json';
 export const TERMS = Object.freeze({ scheme: 'exact', network: NETWORK, amount: AMOUNT,
   asset: ASSET, payTo: PAY_TO, maxTimeoutSeconds: 300,
   extra: { name: 'USD Coin', version: '2', assetTransferMethod: 'eip3009' } });
@@ -123,6 +123,10 @@ export function createMerchant(backend: RecoveryBackend | Backend, base: string,
   return async (req: Request): Promise<Response> => {
     const path = new URL(req.url).pathname.replace(/\/$/, '');
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    if (path.endsWith('/agent-merchant/discovery')) {
+      if (req.method !== 'GET') return reply({ error: 'Use GET' }, 405, { Allow: 'GET, OPTIONS' });
+      return reply(discoveryCard);
+    }
     if (path.endsWith('/agent-merchant/reputation')) {
       if (req.method !== 'GET') return reply({ error: 'Use GET' }, 405, { Allow: 'GET, OPTIONS' });
       try {
@@ -134,11 +138,11 @@ export function createMerchant(backend: RecoveryBackend | Backend, base: string,
     }
     if (req.method === 'GET' && (path.endsWith('/agent-merchant') || path.endsWith('/agent-merchant/manifest'))) {
       if (!direct) return reply({name: 'RISE Agent Merchant', verifiedJobs: jobTerms,
-        links: {reputation: base + '/reputation', discovery: DISCOVERY},
+        links: {reputation: base + '/reputation', discovery: base + '/discovery'},
         legacy: {status: 'receipt_recovery_only', method: 'POST', url: base + '/reconcile',
           instruction: 'Retry only an existing paid request with the original body and authorization.'}});
       return reply({ name: 'RISE Agent Merchant', protocol: 'x402', x402Version: 2, resource, method: 'POST',
-        links: { discovery: DISCOVERY, reputation: `${base}/reputation` },
+        links: { discovery: base + '/discovery', reputation: `${base}/reputation` },
         price: { display: '0.01 USDC', ...TERMS }, limit: { rowsPerList: 100, bodyBytes: 32768 },
         inputExample: { expected: [{ id: 'order-1', amountMinor: '1250' }], actual: [{ id: 'order-1', amountMinor: '1249' }] },
         agentInstructions: 'POST JSON, sign the HTTP 402 terms, then retry with PAYMENT-SIGNATURE. Use one unit/currency for both lists.' });

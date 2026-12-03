@@ -10,7 +10,7 @@ const get = (path: string, init?: RequestInit) => new Request(base + path, init)
 const fail = async () => { throw Error('Paid rails must not run on discovery.'); };
 const backend = { verify: fail, settle: fail, head: fail, confirm: fail, find: fail, load: fail, claim: fail, finish: fail };
 
-test('public discovery card matches the runtime offer without claiming A2A or escrow', async () => {
+test('live discovery matches the static card and the recovery-only handler', async () => {
   const card = JSON.parse(await readFile(manifestPath, 'utf8'));
   assert.equal(card.schemaVersion, 'rise-agent-discovery/v1');
   assert.equal(card.protocol.a2aCompatible, false);
@@ -31,11 +31,19 @@ test('public discovery card matches the runtime offer without claiming A2A or es
   assert.deepEqual(contract.idempotency.key, ['payer_address', 'eip3009_nonce']);
   assert.equal(contract.outcomes['202'].action, 'retry_same_body_and_signature');
   assert.equal(contract.outcomes.networkTimeout.replacementAuthorizationSafe, false);
-  const paymentOffer = await createMerchant(backend, base)(get('/reconcile', {method:'POST'}));
-  assert.equal(paymentOffer.status, 402);
-  assert.deepEqual(JSON.parse(atob(paymentOffer.headers.get(contract.rail.challengeHeader) ?? '')).accepts, [TERMS]);
-  const response = await createMerchant(backend, base)(get('/manifest'));
-  assert.equal((await response.json()).links.reputation, base + '/reputation');
+  const handler = createMerchant({confirm: fail, find: fail, load: fail, finish: fail}, base);
+  const manifest = await (await handler(get('/manifest'))).json();
+  assert.equal(manifest.links.discovery, base + '/discovery');
+  const served = await handler(new Request(manifest.links.discovery));
+  assert.equal(served.status, 200);
+  assert.deepEqual(await served.json(), card);
+  assert.equal((await handler(get('/discovery', {method:'POST'}))).status, 405);
+  assert.equal(card.capabilities[0].availability, manifest.legacy.status);
+  assert.equal(contract.outcomes['402'], undefined);
+  const response = await handler(get('/reconcile', {method:'POST'}));
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get('Payment-Required'), null);
+  assert.deepEqual(contract.outcomes['503'].variants[0].match, {reject:(await response.json()).reject});
 });
 
 test('public reputation validates and selects fields, publishes null zero-state ratios, and never charges', async () => {

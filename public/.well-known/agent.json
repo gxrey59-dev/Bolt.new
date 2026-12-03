@@ -1,8 +1,8 @@
 {
   "schemaVersion": "rise-agent-discovery/v1",
-  "id": "https://wu-tang-financial-we-ktxe.bolt.host/.well-known/agent.json",
+  "id": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/discovery",
   "name": "RISE Agent Merchant",
-  "description": "Compare two transaction-amount lists by ID and return an auditable discrepancy report.",
+  "description": "Recover a previously paid Base USDC reconciliation report using the original input and payment authorization.",
   "protocol": {
     "transport": "HTTPS/JSON",
     "a2aCompatible": false,
@@ -67,17 +67,18 @@
           "authorizationHeader": "PAYMENT-SIGNATURE",
           "receiptHeader": "PAYMENT-RESPONSE",
           "headerEncoding": "base64-json",
-          "advertisedAuthorizationTimeoutSeconds": 300
+          "advertisedAuthorizationTimeoutSeconds": 300,
+          "scope": "historical_receipt_matching"
         },
         "settlement": {
-          "mode": "direct_after_report_validation",
+          "mode": "receipt_recovery_only",
           "escrow": {
             "supported": false,
             "mode": "none"
           },
           "refund": {
             "automatic": false,
-            "verifierFail": "do_not_submit_transfer",
+            "verifierFail": "no_transfer_submitted",
             "afterTransfer": "manual_review_only"
           }
         },
@@ -211,12 +212,6 @@
             "paymentState": "no_new_settlement_submitted",
             "action": "fix_input"
           },
-          "402": {
-            "code": "authorization_required_or_rejected",
-            "paymentState": "no_new_settlement_submitted",
-            "action": "read_payment_required",
-            "doNotReplaceAnAlreadyPendingAuthorization": true
-          },
           "409": {
             "code": "authorization_bound_to_different_request",
             "paymentState": "existing_authorization_unchanged",
@@ -228,10 +223,24 @@
             "action": "use_application_json"
           },
           "503": {
-            "code": "payment_service_unavailable",
-            "paymentState": "unknown",
-            "action": "retry_same_body_and_signature",
-            "retryAfterSeconds": 5
+            "variants": [
+              {
+                "match": {
+                  "reject": "wallet_controls_unavailable"
+                },
+                "paymentState": "no_new_settlement_submitted",
+                "action": "stop_new_request",
+                "retryAfterSeconds": null
+              },
+              {
+                "match": {
+                  "error": "Payment service unavailable. Retry with the same authorization."
+                },
+                "paymentState": "unknown",
+                "action": "retry_same_body_and_signature",
+                "retryAfterSeconds": 5
+              }
+            ]
           },
           "networkTimeout": {
             "paymentState": "unknown",
@@ -250,7 +259,11 @@
           "includesInternalReceipts": true
         }
       },
-      "availability": "receipt_recovery_only"
+      "availability": "receipt_recovery_only",
+      "requiredHeaders": [
+        "Content-Type",
+        "Payment-Signature"
+      ]
     }
   ],
   "links": {
@@ -258,15 +271,15 @@
     "manifest": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest",
     "reputation": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reputation"
   },
-  "reputationScope": "Verified merchant receipts only. Buyer wallets are not verified agent or customer identities.",
+  "reputationScope": "Counts all confirmed merchant receipts, including internal proofs. Buyer wallet counts do not establish customer identity, external sales, or fee revenue.",
   "paymentPolicy": {
     "appliesTo": "Public reconciliation API only",
     "mode": "receipt recovery only",
-    "verification": "No new payments are requested. Recover existing reports using their original authorization.",
-    "pending": "Reuse the exact request body and signed authorization. Do not sign a new payment for the same job.",
-    "refunds": "No automated on-chain refunds. If a transfer was verified but delivery failed, seek recovery using the original request. If recovery fails, the operator reviews a manual refund to the original payer.",
-    "disputes": "Manual review target is 48 hours once received. There is not yet a public dispute intake endpoint.",
-    "buyerSpending": "This API does not sign for or cap buyer wallets."
+    "verification": "Recovery checks the original authorization and request against an existing receipt. New authorizations are refused.",
+    "pending": "On HTTP 202, retry the original body and Payment-Signature after Retry-After.",
+    "refunds": "Retry the original paid request to recover delivery. If recovery fails after a verified transfer, the operator reviews a manual refund to the original payer. This API does not issue on-chain refunds.",
+    "disputes": "Operator triage target: 48 hours after receipt. The public reconciliation API has no dispute submission route.",
+    "buyerSpending": "This endpoint submits no new transfers and grants no spending authority."
   },
   "availability": "closed_to_new_payments",
   "verifiedJobTerms": "https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/manifest#/verifiedJobs"
