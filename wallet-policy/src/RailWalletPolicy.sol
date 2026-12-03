@@ -88,7 +88,7 @@ abstract contract RailWalletPolicy {
         emit PauseSet(value);
     }
 
-    function setCostBound(uint96 atomic, uint64 validThrough, bytes32 evidence) external {
+    function setCostBound(uint96 atomic, uint64 validThrough, bytes32 evidence) external virtual {
         require(msg.sender == controller && evidence != 0, "cost evidence");
         require(validThrough > block.timestamp && validThrough <= block.timestamp + 1 days, "stale cost");
         costBound = atomic;
@@ -97,7 +97,7 @@ abstract contract RailWalletPolicy {
         emit CostBoundSet(atomic, validThrough, evidence);
     }
 
-    function _requireRunning(Lane lane) internal view {
+    function _requireRunning(Lane lane) internal view virtual {
         if (paused) revert Halted(lane);
     }
 
@@ -146,6 +146,7 @@ abstract contract RailWalletPolicy {
     function checkAdmission(address buyer, uint96 stake)
         public
         view
+        virtual
         returns (bytes32 reject, uint256 max, uint256 requested)
     {
         if (paused) return ("paused", 0, stake);

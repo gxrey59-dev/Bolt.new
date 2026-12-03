@@ -1,0 +1,22 @@
+{
+  "version": "rise-provider-proposal/1",
+  "status": "unsigned_proposal",
+  "chainId": 8453,
+  "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "assetDecimals": 6,
+  "perAcceptedJobAtomic": {
+    "execution": "1000",
+    "verification": "1000",
+    "network": "1000",
+    "refund": "1000"
+  },
+  "maximumTotalAtomic": "4000",
+  "maximumOperatorDebitAtomic": "0",
+  "acceptanceWindowSeconds": 86400,
+  "obligations": [
+    "The provider sponsors all execution, verification, submission, replacement and refund costs, including Base network fees. No operator deposit, reimbursement or recourse.",
+    "The quote expiry closes admission under that quote. Coverage for jobs accepted during the window continues through confirmed payout or full refund, including retries and delayed refunds.",
+    "The provider bears costs above each ceiling. No debit to buyer principal or treasury reserve is authorized by this proposal.",
+    "Deployment sponsorship is a separate prerequisite. Signing this proposal alone does not sponsor or submit any transaction."
+  ]
+}
