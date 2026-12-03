@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
+    "framer-motion": "12.23.26",
     "lucide-react": "^0.446.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
@@ -41,5 +42,9 @@
   "engines": {
     "node": ">=24"
   },
-  "description": "Trading operations, exchange reconciliation, and paid-product revenue workspace"
+  "description": "Trading operations, exchange reconciliation, and paid-product revenue workspace",
+  "overrides": {
+    "motion-dom": "12.23.23",
+    "motion-utils": "12.23.6"
+  }
 }

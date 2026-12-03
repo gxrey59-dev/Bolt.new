@@ -120,7 +120,7 @@ function Zone({
   );
 }
 
-export default function Master() {
+export default function Master({ onOpenDeck }: { onOpenDeck?: () => void }) {
   const s = useConsole(),
     snap = s.snapshot;
   const [panel, setPanel] = useState<Screen>(() => {
@@ -799,6 +799,7 @@ export default function Master() {
           </label>
         </div>
         <div className="mc-tools">
+          {onOpenDeck && <button type="button" onClick={onOpenDeck}>RISE DECK</button>}
           {button("sections", "17 sections", "mc-sections-toggle")}
           {button("utc", utc ? "UTC" : "LOCAL")}
           <button
