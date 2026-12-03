@@ -34,6 +34,7 @@ export type Job = {
   retained: number | null;
   required: number | null;
   createdAt: string;
+  attempts?: number;
 };
 export type RadioAlert = {
   id: number;

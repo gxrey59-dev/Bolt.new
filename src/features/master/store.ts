@@ -82,6 +82,7 @@ interface Snapshot {
 }
 interface Terms {
   feeBps: number;
+  feeFloorAtomic?: string | null;
   costUpperBoundAtomic: string | null;
   escrowWallet: string | null;
   admission: string;

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DeckSection } from './deckSections';
 import type { Job, State } from './store';
+import { feeAtMinimumStake, publishedAtomic } from './merchantFee';
 
 type Props = {
   section: DeckSection;
@@ -14,9 +15,9 @@ type Props = {
 };
 
 const disconnects = {
-  forge: { heading: 'Music creation jobs', action: 'Submit music job', keys: ['MUSIC_API_URL', 'MUSIC_API_KEY'] },
-  mint: { heading: 'NFT mint', action: 'Prepare Base mint', keys: ['BASE_RPC', 'MARKETPLACE_API_URL', 'MARKETPLACE_API_KEY'] },
-  sales: { heading: 'Marketplace sales', action: 'Verify marketplace sale', keys: ['BASE_RPC', 'MARKETPLACE_API_URL', 'MARKETPLACE_API_KEY'] },
+  forge: { heading: 'Music creation jobs', action: 'Submit music job', keys: ['MUSIC_API_URL', 'MUSIC_API_KEY'], blocker: 'Bolt has no authenticated music job service for submission, status, or delivery.' },
+  mint: { heading: 'NFT mint', action: 'Prepare Base mint', keys: ['BASE_RPC', 'MARKETPLACE_API_URL', 'MARKETPLACE_API_KEY'], blocker: 'Minting needs a verified Base contract and a wallet signing flow. The private collectibles archive cannot mint.' },
+  sales: { heading: 'Marketplace sales', action: 'Verify marketplace sale', keys: ['BASE_RPC', 'MARKETPLACE_API_URL', 'MARKETPLACE_API_KEY'], blocker: 'Sales need a connected marketplace that verifies trades and royalties on Base. Stripe credits are not marketplace sales.' },
 } as const;
 
 function Readout({ children, heading, actions }: { children: ReactNode; heading: string; actions?: ReactNode }) {
@@ -40,7 +41,8 @@ export default function DeckEvidence({ section, state, wallet, job, time, money,
     const config = disconnects[section];
     return <Readout heading={config.heading} actions={button(`blocked-${section}`, config.action)}>
       <p className="mc-integration">NOT_CONNECTED</p>
-      <p>This adapter is not configured in Bolt. Server settings required</p>
+      <p>{config.blocker}</p>
+      <p>Server configuration for the adapter, once connected</p>
       <ul className="mc-env">{config.keys.map(key => <li key={key}><code>{key}</code></li>)}</ul>
       <p>NO DATA</p>
     </Readout>;
@@ -62,16 +64,41 @@ export default function DeckEvidence({ section, state, wallet, job, time, money,
   }
   if (section === 'queue') {
     const operation = state.pit?.operations;
-    const active = operation?.jobs.filter(row => ['proposed', 'queued', 'leased'].includes(row.state));
+    const jobs = Array.isArray(operation?.jobs) ? operation.jobs.slice(0, 25) : null;
+    const active = jobs?.filter(row => ['proposed', 'queued', 'leased', 'delivered'].includes(row.state));
+    const count = (stage: string) => active?.filter(row => row.state === stage).length;
+    const roles = Array.isArray(operation?.roles) ? operation.roles : [];
+    const notes = Array.isArray(operation?.messages) ? operation.messages : [];
+    const labels = new Map(roles.map(role => [role.id, role.label]));
+    const leaseUntil = (id: string) => {
+      const value = notes.find(note => note.jobId === id && note.kind === 'lease')?.payload?.leaseUntil;
+      return typeof value === 'string' && Number.isFinite(Date.parse(value)) ? value : null;
+    };
     const laneState = !state.stale ? state.snapshot?.lanes.queue?.state : 'unknown';
     return <Readout heading="Private queue" actions={button('lane-queue')}>
-      <dl>{field('Queue stop readback', (laneState ?? 'unknown').toUpperCase())}</dl>
-      {!active?.length && <p>{operation ? 'No active private jobs in the returned queue.' : 'NO DATA · Queue snapshot unavailable.'}</p>}
+      <dl>
+        {field('Queue stop readback', (laneState ?? 'unknown').toUpperCase())}
+        {field('Jobs in this snapshot', jobs?.length)}
+        {field('Proposed', count('proposed'))}
+        {field('Queued', count('queued'))}
+        {field('Leased', count('leased'))}
+        {field('Awaiting verification', count('delivered'))}
+      </dl>
+      {!active?.length && <p>{jobs ? 'No active private jobs in this snapshot.' : 'NO DATA · Queue snapshot unavailable.'}</p>}
       {!!active?.length && <ul className="mc-evidence-rows">
-        {/* The service limits its operations snapshot; only this bounded window is represented. */}
-        {active.slice(0, 50).map(row => <li key={row.id}>{badge(row.state)} <code>{row.id}</code> · Deadline {time(row.deadline)}</li>)}
+        {active.map(row => <li key={row.id}>
+          {row.state === 'delivered' ? <span className="mc-chip mc-executing">awaiting verification</span> : badge(row.state)} <code>{row.id}</code>
+          <dl>
+            {field('Seller', labels.get(row.sellerId) ?? row.sellerId)}
+            {field('Verifier', row.verifierId ? labels.get(row.verifierId) ?? row.verifierId : null)}
+            {field('Deadline', Number.isFinite(Date.parse(row.deadline)) ? <time dateTime={row.deadline} title={row.deadline}>{time(row.deadline)}</time> : null)}
+            {field('Lease attempts', typeof row.attempts === 'number' && Number.isSafeInteger(row.attempts) && row.attempts >= 0 ? row.attempts : null)}
+            {row.state === 'leased' && field('Lease expiry from recent messages', time(leaseUntil(row.id)))}
+          </dl>
+        </li>)}
       </ul>}
-      <p className="mc-muted">Work records are not settled payments. Lease and retry controls are not available here.</p>
+      <p className="mc-muted">Up to 25 recent jobs are returned. These counts measure that window, not total queue depth. Eligible expired leases retry automatically; this view does not override leases. Work records are not settled payments.</p>
+      {button('deck-stream', 'Open job stream')}
     </Readout>;
   }
   if (section === 'verifier') {
@@ -86,12 +113,16 @@ export default function DeckEvidence({ section, state, wallet, job, time, money,
   }
   if (section === 'contracts') {
     const terms = state.terms;
+    const floor = publishedAtomic(terms?.feeFloorAtomic);
+    const fee = terms ? feeAtMinimumStake(terms, terms.feeBps) : null;
     return <Readout heading="Published contracts">
       <dl>
         {field('Paid job intake', terms?.admission?.toUpperCase())}
         {field('Base escrow', terms?.escrowWallet)}
         {field('Minimum stake · atomic USDC', terms?.minimumStakeAtomic)}
         {field('Published fee · bps', terms?.feeBps)}
+        {field('Published fee floor · USDC', floor === null ? null : money(Number(floor)))}
+        {field('Fee at minimum stake · USDC', fee === null ? null : money(Number(fee)))}
       </dl>
       {button('open-discovery', 'Open discovery JSON')}
       {button('open-merchant-manifest', 'Open merchant manifest')}

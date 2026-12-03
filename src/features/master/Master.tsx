@@ -3,6 +3,8 @@ import {
   Suspense,
   useEffect,
   useCallback,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -33,6 +35,7 @@ import {
 } from "./store";
 import { verifyReceipt } from "./receipt";
 import { scorePeriod } from "./score";
+import { feeAtMinimumStake, publishedAtomic } from "./merchantFee";
 import "./master.css";
 
 import { screens, type Screen } from "./screens";
@@ -44,6 +47,9 @@ import { signOutOperator } from "@/lib/operatorAuth";
 import ErrorBoundary from "@/components/ErrorBoundary";
 const WorkspacePanel = lazy(() => import("./WorkspacePanel"));
 const filters = ["all", "executing", "escrow", "settled", "failed", "rejected"];
+const rowHeight = 56;
+const fleetRoles = ["scout", "verifier", "settler", "router"];
+const emptyFleet: Agent[] = [];
 const gaugeNames = [
   "Settled jobs · external",
   "Fee revenue · USDC",
@@ -86,9 +92,11 @@ const clock = (s: string | null | undefined, utc: boolean, ms = false) =>
         ...(ms ? { fractionalSecondDigits: 3 } : {}),
       });
 const badge = (s: string) => <span className={"mc-chip mc-" + s}>{s}</span>;
+const decimalUsdc = /^\d{1,9}(\.\d{1,6})?$/;
+const principalId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const atom = (s: string) => {
-  if (!/^\d{1,9}(\.\d{1,6})?$/.test(s))
-    throw Error("Enter a positive USDC amount with up to six decimals");
+  if (!decimalUsdc.test(s))
+    throw Error("Enter a nonnegative USDC amount with up to six decimals");
   const [a, b = ""] = s.split(".");
   return (BigInt(a) * 1000000n + BigInt(b.padEnd(6, "0"))).toString();
 };
@@ -163,7 +171,8 @@ export default function Master() {
     [query, setQuery] = useState(""),
     [utc, setUtc] = useState(false);
   const [agentId, setAgent] = useState(""),
-    [selected, setSelected] = useState<number | null>(null);
+    [selected, setSelected] = useState<number | null>(null),
+    [reveal, setReveal] = useState<{ seq: number } | null>(null);
   const [freeze, setFreeze] = useState<JobEvent[] | null>(null),
     [drawer, setDrawer] = useState(""),
     [register, setRegister] = useState(false);
@@ -192,32 +201,39 @@ export default function Master() {
     cmdInput = useRef<HTMLInputElement>(null);
   const [detailHeight, setDetailHeight] = useState(0);
   const lock = useRef(false);
-  const agents = snap?.agents ?? [],
+  const agents = snap?.agents ?? emptyFleet,
     alerts = snap?.alerts ?? [],
     unread = alerts.filter((a) => !a.acknowledged_at).length;
-  const agentById = new Map(agents.map((a) => [a.id, a]));
+  const agentById = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
   const visible = freeze ?? s.events;
-  const nameOf = (j: Job) =>
-    agentById.get(j.sellerAgentId ?? "")?.name ?? j.sellerAgentId ?? "—";
-  const items = visible.filter(
-    ({ job: j }) =>
+  const nameOf = useCallback((j: Job) =>
+    agentById.get(j.sellerAgentId ?? "")?.name ?? j.sellerAgentId ?? "—", [agentById]);
+  const items = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return visible.filter(({ job: j }) =>
       (filter === "all" ||
         j.state === (filter === "escrow" ? "funded" : filter)) &&
       [j.id, j.buyerWallet, j.buyerId, j.sellerAgentId, nameOf(j)].some((v) =>
-        v?.toLowerCase().includes(query.trim().toLowerCase()),
+        v?.toLowerCase().includes(term),
       ),
-  );
-  const active = visible.find((e) => e.seq === selected),
-    job = active?.job;
-  const idx = items.findIndex((e) => e.seq === selected),
+    );
+  }, [filter, nameOf, query, visible]);
+  const active = useMemo(() => selected === null ? undefined : visible.find(e => e.seq === selected), [selected, visible]);
+  const job = active?.job;
+  const pendingEvents = useMemo(() => {
+    if (!freeze) return 0;
+    const firstKnown = s.events.findIndex(e => e.seq <= (freeze[0]?.seq ?? 0));
+    return firstKnown === -1 ? s.events.length : firstKnown;
+  }, [freeze, s.events]);
+  const idx = useMemo(() => selected === null ? -1 : items.findIndex(e => e.seq === selected), [items, selected]),
     start = Math.max(
       0,
       Math.floor(
-        (offset - (idx >= 0 && offset >= (idx + 1) * 56 ? detailHeight : 0)) /
-          56,
+        (offset - (idx >= 0 && offset >= (idx + 1) * rowHeight ? detailHeight : 0)) /
+          rowHeight,
       ) - 3,
     );
-  const end = Math.min(items.length, start + Math.ceil(height / 56) + 8);
+  const end = Math.min(items.length, start + Math.ceil(height / rowHeight) + 8);
   const held = lanes.every(
     (l) => !s.stale && snap?.lanes[l]?.state === "paused",
   );
@@ -286,6 +302,8 @@ export default function Master() {
   const starterAmount = (value: string) => /^\d{1,15}$/.test(value) ? money(Number(value)) : null;
   const starterLimit = starter && starterAmount(starter.tableLimitAtomic);
   const starterReserve = starter && starterAmount(starter.minimumReserveAtomic);
+  const feeFloor = publishedAtomic(s.terms?.feeFloorAtomic);
+  const proposedFee = /^\d{1,5}$/.test(value) ? feeAtMinimumStake(s.terms, Number(value)) : null;
   const publishedCost = !s.stale ? house?.costAtomic : null;
   let priceWarning =
     "Live changes require wallet authorization. This form records an audited proposal.";
@@ -298,14 +316,10 @@ export default function Master() {
       "LIVE CHANGE BLOCKED — reserve or signed cost bound unverified.";
   if (
     field === "fee_bps" &&
-    /^[0-9]{1,5}$/.test(value) &&
-    publishedCost != null &&
-    s.terms?.minimumStakeAtomic
+    proposedFee != null &&
+    publishedCost != null
   ) {
-    if (
-      (BigInt(s.terms.minimumStakeAtomic) * BigInt(value)) / 10000n <=
-      BigInt(publishedCost)
-    )
+    if (proposedFee <= BigInt(publishedCost))
       priceWarning =
         "THIS PRICING IS AT OR BELOW COST-TO-SERVE (" +
         money(Number(publishedCost)) +
@@ -323,11 +337,15 @@ export default function Master() {
   const filtered = (f: string) => {
     setFilter(f);
     setSelected(null);
+    setReveal(null);
+    setOffset(0);
     list.current?.scrollTo(0, 0);
   };
   const search = (v: string) => {
     setQuery(v);
     setSelected(null);
+    setReveal(null);
+    setOffset(0);
     list.current?.scrollTo(0, 0);
   };
   const close = useCallback(() => {
@@ -335,10 +353,22 @@ export default function Master() {
     setDrawer("");
     setAgent("");
     setSelected(null);
+    setReveal(null);
     setRegister(false);
     setField(null);
     setConfirm("");
   }, []);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el?.clientHeight || !reveal || reveal.seq !== selected || idx < 0 ||
+      (deck !== "command" && deck !== "stream")) return;
+    setReveal(null);
+    const top = idx * rowHeight;
+    if (top < el.scrollTop || top + rowHeight > el.scrollTop + el.clientHeight) {
+      el.scrollTop = top;
+      setOffset(el.scrollTop);
+    }
+  }, [deck, idx, reveal, selected]);
   useEffect(() => {
     const el = list.current;
     if (!el) return;
@@ -434,7 +464,7 @@ export default function Master() {
       },
       v ? undefined : "No confirmed " + label,
     );
-  copy("wallet", "wallet", wallet);
+  copy("wallet", escrow ? "Base escrow address" : "operator wallet address", wallet);
   add(
     "verify-receipt",
     "Verify receipt signature",
@@ -546,21 +576,36 @@ export default function Master() {
     if (deck !== "fleet") switchPanel("deck-fleet");
     setRegister((v) => !v);
   }, off);
+  const registrationArgs = {
+    ...registration,
+    id: registration.id.trim(),
+    name: registration.name.trim(),
+    allowlist: [...new Set(registration.allowlist.split(",").map(x => x.trim()).filter(Boolean))],
+  };
+  const registrationError = !principalId.test(registrationArgs.id)
+    ? "Enter an existing agent account UUID"
+    : Array.from(registrationArgs.name).length < 1 || Array.from(registrationArgs.name).length > 60
+      ? "Enter a name of 1–60 characters"
+      : !decimalUsdc.test(registrationArgs.cap)
+        ? "Enter a nonnegative USDC amount with up to six decimals"
+        : !fleetRoles.includes(registrationArgs.role) || registrationArgs.allowlist.some(x => x !== "reconcile")
+          ? "Use a listed role and the supported reconcile endpoint"
+          : undefined;
+  function changeRegistration(update: Partial<typeof registration>) {
+    setRegistration(current => ({ ...current, ...update }));
+    setConfirm("");
+  }
   add(
     "save-agent",
     "Save agent registration",
     async () => {
       await control("register", {
-        ...registration,
-        cap: atom(registration.cap),
-        allowlist: registration.allowlist
-          .split(",")
-          .map((x) => x.trim())
-          .filter(Boolean),
+        ...registrationArgs,
+        cap: atom(registrationArgs.cap),
       });
       setRegister(false);
     },
-    !register ? "Open registration" : off,
+    !register ? "Open registration" : off ?? registrationError,
     true,
   );
   for (const a of agents) {
@@ -578,19 +623,22 @@ export default function Master() {
       true,
     );
   }
-  const select = (e: JobEvent) => {
-    setDetailHeight(0);
-    setSelected(selected === e.seq ? null : e.seq);
-  };
-  for (const e of visible)
-    add("job-" + e.seq, "Open job " + e.job.id + " " + e.job.state, () => {
+  const jobAction = (e: JobEvent, toggle = false): Action => ({
+    id: "job-" + e.seq,
+    name: "Open job " + e.job.id + " " + e.job.state,
+    run: () => {
       if (!items.some((row) => row.seq === e.seq)) {
         filtered("all");
-        setQuery("");
+        search("");
       }
+      if (freeze && !visible.some(row => row.seq === e.seq)) setFreeze(null);
       if (deck !== "command" && deck !== "stream") switchPanel("deck-stream");
-      select(e);
-    });
+      const next = toggle && selected === e.seq ? null : e.seq;
+      if (next !== selected) setDetailHeight(0);
+      setSelected(next);
+      setReveal(next === null ? null : { seq: next });
+    },
+  });
   if (needle.toLowerCase().startsWith("search job "))
     add("typed-search", needle, () => {
       if (deck !== "command" && deck !== "stream") switchPanel("deck-stream");
@@ -693,9 +741,10 @@ export default function Master() {
     off,
   );
   const index = new Map(actions.map((a) => [a.id, a]));
-  function button(id: string, body?: ReactNode, cls = "") {
-    const a = index.get(id);
+  function button(action: string | Action, body?: ReactNode, cls = "") {
+    const a = typeof action === "string" ? index.get(action) : action;
     if (!a) return null;
+    const id = a.id;
     return (
       <button
         type="button"
@@ -727,9 +776,14 @@ export default function Master() {
       {v}
     </Datum>
   );
-  const entries = actions
-    .filter((a) => fuzzy(a.name.toLowerCase(), needle.toLowerCase().trim()))
-    .slice(0, 120);
+  const commandQuery = needle.toLowerCase().trim();
+  const entries = palette ? actions.filter((a) => fuzzy(a.name, commandQuery)).slice(0, 120) : [];
+  if (palette && entries.length < 120) {
+    for (const e of visible) {
+      if (fuzzy("Open job " + e.job.id + " " + e.job.state, commandQuery)) entries.push(jobAction(e));
+      if (entries.length >= 120) break;
+    }
+  }
   function detailBody(j: Job) {
     const timeline = s.events
       .filter((e) => e.job.id === j.id)
@@ -804,7 +858,7 @@ export default function Master() {
         {unique.length ? (
           unique.map((id) => {
             const e = jobs.find((z) => z.job.id === id)!;
-            return button("job-" + e.seq, short(id) + " · " + e.job.state);
+            return button(jobAction(e), short(id) + " · " + e.job.state);
           })
         ) : (
           <p>No recorded jobs</p>
@@ -956,7 +1010,7 @@ export default function Master() {
                     required={k !== "allowlist"}
                     value={registration[k]}
                     onChange={(e) =>
-                      setRegistration({ ...registration, [k]: e.target.value })
+                      changeRegistration({ [k]: e.target.value })
                     }
                   />
                 </label>
@@ -966,14 +1020,15 @@ export default function Master() {
                 <select
                   value={registration.role}
                   onChange={(e) =>
-                    setRegistration({ ...registration, role: e.target.value })
+                    changeRegistration({ role: e.target.value })
                   }
                 >
-                  {["scout", "verifier", "settler", "router"].map((v) => (
+                  {fleetRoles.map((v) => (
                     <option key={v}>{v}</option>
                   ))}
                 </select>
               </label>
+              {registrationError && <p>{registrationError}</p>}
               {button("save-agent")}
             </form>
           )}
@@ -1039,9 +1094,8 @@ export default function Master() {
           />
           {freeze &&
             button(
-              "pause-feed",
-              s.events.filter((e) => e.seq > (freeze[0]?.seq ?? 0)).length +
-                " new events",
+              { id: "resume-pending", name: "Resume stream and show new events", run: () => setFreeze(null) },
+              pendingEvents + " new events",
             )}
           <div className="mc-columns">
             <span>TIME / JOB</span>
@@ -1066,7 +1120,7 @@ export default function Master() {
             )}
             <div
               style={{
-                height: items.length * 56 + (idx >= 0 ? detailHeight : 0),
+                height: items.length * rowHeight + (idx >= 0 ? detailHeight : 0),
                 position: "relative",
               }}
             >
@@ -1080,14 +1134,14 @@ export default function Master() {
                       left: 0,
                       right: 0,
                       top:
-                        (start + i) * 56 +
+                        (start + i) * rowHeight +
                         (idx >= 0 && start + i > idx ? detailHeight : 0),
                     }}
                   >
                     <button
                       className={"mc-event mc-row-" + j.state}
                       aria-expanded={selected === e.seq}
-                      onClick={() => void execute(index.get("job-" + e.seq))}
+                      onClick={() => void execute(jobAction(e, true))}
                     >
                       <span>
                         {time(e.at, true)}
@@ -1220,6 +1274,7 @@ export default function Master() {
                     </>,
                   ),
                 )}
+                {dt("Published fee floor", feeFloor === null ? "—" : money(Number(feeFloor)) + " USDC/job")}
                 {dt("Reserve", noEscrow ? "NO ESCROW" : evidence?.reserve === "custody_unverified" ? "CUSTODY UNVERIFIED" : money(house?.reserveAtomic))}
                 {dt("Reserve ratio", evidence?.reserve === "shortfall" ? <span className="mc-danger">{ratioText} · SHORTFALL</span> : ratioText)}
                 {dt(
@@ -1397,7 +1452,7 @@ export default function Master() {
             {entries.map((a, i) => (
               <li key={a.id} className={cursor === i ? "current" : ""}>
                 {button(
-                  a.id,
+                  a,
                   <>
                     <span>{a.name}</span>
                     <small>{a.off ?? "↵"}</small>
