@@ -55,7 +55,7 @@ contract BaseJobEscrowTest {
     address constant buyer = address(100);
     address constant seller = address(101);
     bytes32 constant terms = keccak256("fixture terms");
-    bytes32 constant evidence = keccak256("test agreement");
+    bytes32 constant evidence = 0x3513a11d5c2fd36e6707d470eb805ddcd3d302d997444eb379edb833f86b7bea;
     bytes32 constant execution = keccak256("fixture result");
     bytes32 constant quoteType = keccak256(
         "CostQuote(uint96 execution,uint96 verification,uint96 network,uint96 refund,uint64 expiry,bytes32 evidence,uint64 sequence)"
@@ -115,6 +115,25 @@ contract BaseJobEscrowTest {
         wallet.submitCostQuote(1000, 1000, 1000, 1000, expiry, evidence, 1, correct);
         vm.expectRevert();
         wallet.setCostBound(0, expiry, evidence);
+    }
+
+    function testEvenProviderSignedQuotesNeedReviewedTermsAndEachComponentWithinCap() public {
+        bytes32 other = keccak256("different terms");
+        bytes memory sig = sign(43, keccak256(abi.encode(quoteType, 1000, 1000, 1000, 1000, expiry, other, 1)));
+        vm.expectRevert();
+        wallet.submitCostQuote(1000, 1000, 1000, 1000, expiry, other, 1, sig);
+        sig = sign(43, keccak256(abi.encode(quoteType, 0, 0, 0, 1001, expiry, evidence, 1)));
+        vm.expectRevert();
+        wallet.submitCostQuote(0, 0, 0, 1001, expiry, evidence, 1, sig);
+        require(wallet.quoteSequence() == 0 && wallet.costEvidence() == bytes32(0));
+    }
+
+    function testOperatorAndTreasuryCannotBeTheCostSponsor() public {
+        address verifier = vm.addr(42);
+        vm.expectRevert();
+        new BaseJobEscrow(address(this), address(2), verifier, address(this), 5e6, 10e6);
+        vm.expectRevert();
+        new BaseJobEscrow(address(this), address(2), verifier, address(2), 5e6, 10e6);
     }
 
     function testPassRequiresBoundVerdictAndPaysExactNetOnce() public {

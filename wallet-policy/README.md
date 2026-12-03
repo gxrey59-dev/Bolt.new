@@ -19,7 +19,7 @@ Run `forge test --root wallet-policy` and `node --test tests/rail-wallet-preflig
 
 ## Proposed provider quote
 
-`quotes/provider-proposal.json` requests 4,000 atomic USDC per job across four services with zero operator debit. The proposed ceilings are procurement terms. A provider must agree to perform and sponsor the work. The evidence digest is SHA-256 over the exact JSON file bytes, including its final newline.
+`quotes/provider-proposal.json` requests 4,000 atomic USDC per job across four services with zero operator debit. The proposed ceilings are procurement terms. A provider must agree to perform and sponsor the work. The wallet pins the SHA-256 digest of the exact JSON file bytes, including its final newline. Each of the four signed components must be at most 1,000 atomic USDC. The cost issuer must have a different address from the controller and treasury. A different agreement requires a reviewed wallet release.
 
 Once an escrow exists, check its deployed bytecode, chain ID, immutable provider, and current quoteSequence. Generate the EIP-712 request with `node wallet-policy/quotes/prepare.mjs <escrow> <next-sequence> <unix-expiry>`. The provider reviews the evidence and signs with its own key. Submit to submitCostQuote and verify the successful Base receipt, contract address, sequence, costEvidence, costBound and costExpires on chain before publishing a verified cap. Neither this command nor the proposal initiates a payment.
 

@@ -21,6 +21,7 @@ contract BaseCohortEscrowTest {
         vm.etch(address(token), type(EscrowTestToken).runtimeCode);
         wallet = new BaseCohortEscrow(address(this), address(this), vm.addr(42), vm.addr(43), stake, stake);
         expiry = uint64(block.timestamp + 3600);
+        bytes32 costTerms = wallet.COST_TERMS_HASH();
         bytes32 quote = keccak256(
             abi.encode(
                 keccak256(
@@ -31,11 +32,11 @@ contract BaseCohortEscrowTest {
                 1000,
                 1000,
                 expiry,
-                evidence,
+                costTerms,
                 1
             )
         );
-        wallet.submitCostQuote(1000, 1000, 1000, 1000, expiry, evidence, 1, sign(43, quote));
+        wallet.submitCostQuote(1000, 1000, 1000, 1000, expiry, costTerms, 1, sign(43, quote));
         wallet.pauseAll(false);
     }
 
