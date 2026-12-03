@@ -2,7 +2,7 @@ import { WorkspaceSection } from './components/WorkspaceSection';
 import { PaidJobStatus } from './features/vault/components/PaidJobStatus';
 import TerminalNav from './components/TerminalNav';
 import { OracleDock } from './features/oracle/OracleDock';
-import { lazy, Suspense, useState, useCallback, useEffect } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
 import { LayoutDashboard, Monitor, Table, Settings, Radio, Network, Crown, Flame, Target, BarChart3, ArrowUpFromLine, Activity, Wallet, LockKeyhole, Rss } from 'lucide-react';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
 import type { TabId, Faction, Signal, Sweep, CircuitBreaker, Sentiment, AuditEntry } from '@/lib/types';
@@ -77,11 +77,41 @@ function tabFromHash(): TabId | 'play' | null {
 function Workspace() {
   const [tab, setTab] = useState<TabId | 'play'>(() => tabFromHash() ?? 'pit-lane');
 
+  const stopJump = useRef<() => void>(() => {});
+  const reveal = useCallback((id: TabId) => {
+    stopJump.current();
+    const target = document.getElementById('section-' + id);
+    if (!target) return;
+    const align = () => target.scrollIntoView({ behavior: 'instant', block: 'start' });
+    align();
+    // Neighboring live panels can grow as their data arrives. Keep the destination
+    // in view until layout settles or the operator takes over scrolling.
+    const observer = new ResizeObserver(align);
+    const listener = new AbortController();
+    const stop = () => {
+      observer.disconnect();
+      listener.abort();
+      window.clearTimeout(timer);
+    };
+    const timer = window.setTimeout(stop, 5000);
+    for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+      window.addEventListener(event, stop, { signal: listener.signal, passive: true, capture: true });
+    }
+    const parent = target.parentElement;
+    for (const panel of Array.from(parent?.children ?? [])) {
+      observer.observe(panel);
+      if (panel === target) break;
+    }
+    stopJump.current = stop;
+  }, []);
+  useEffect(() => () => stopJump.current(), []);
+
   useEffect(() => {
     const sync = () => {
       const fromHash = tabFromHash();
       if (fromHash) setTab(fromHash);
-      if (fromHash && fromHash !== 'play') document.getElementById('section-' + fromHash)?.scrollIntoView();
+      if (fromHash && fromHash !== 'play') reveal(fromHash);
+      else stopJump.current();
     };
     window.addEventListener('hashchange', sync);
     window.addEventListener('popstate', sync);
@@ -89,11 +119,11 @@ function Workspace() {
       window.removeEventListener('hashchange', sync);
       window.removeEventListener('popstate', sync);
     };
-  }, []);
+  }, [reveal]);
 
   function switchTab(next: TabId) {
     setTab(next);
-    document.getElementById('section-' + next)?.scrollIntoView();
+    reveal(next);
     if (window.location.hash !== `#${next}`) {
       window.history.pushState(null, '', `#${next}`);
     }
@@ -111,9 +141,9 @@ function Workspace() {
   useEffect(() => {
     const initial = tabFromHash();
     if (operatorStatus === 'operator' && initial && initial !== 'pit-lane' && initial !== 'play') {
-      document.getElementById('section-' + initial)?.scrollIntoView();
+      reveal(initial);
     }
-  }, [operatorStatus]);
+  }, [operatorStatus, reveal]);
 
   const fetchAll = useCallback(async () => {
     const response = await operatorFetch('binance-feed/dashboard-data', { cache: 'no-store' });

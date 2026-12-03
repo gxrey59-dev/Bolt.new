@@ -63,7 +63,7 @@ export function OracleDock({ screens, home }: Props) {
     if (action.kind === 'screens') return Object.values(screens).join(', ');
     if (action.kind === 'help') return help;
     if (action.kind === 'navigate') {
-      if (location.hash === '#' + action.screen) document.getElementById('section-' + action.screen)?.scrollIntoView();
+      if (location.hash === '#' + action.screen) window.dispatchEvent(new HashChangeEvent('hashchange'));
       else location.hash = action.screen;
       return 'Opened ' + screens[action.screen] + '. Restricted screens may require operator sign-in.';
     }

@@ -134,6 +134,11 @@ async function setup(page) {
           await nav.getByRole('button',{name:label,exact:true}).click();
           const section=page.locator('.mega-section').filter({has:page.getByRole('heading',{name:label,exact:true}).and(page.locator('.mega-section-bar h2'))});
           await section.locator('.mega-section-body').getByRole('heading',{name:heading}).first().waitFor();
+          await page.waitForFunction(label=>{
+            const title=[...document.querySelectorAll('.mega-section-bar h2')].find(e=>e.textContent===label);
+            const y=title?.getBoundingClientRect().top;
+            return y>=0 && y<innerHeight/2;
+          },label);
           if(label==='Overview') {
             await page.getByText('Reporting',{exact:true}).waitFor();
             await page.getByRole('heading',{name:'Live Binance.US quotes'}).waitFor();
