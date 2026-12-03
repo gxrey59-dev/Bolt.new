@@ -19,6 +19,11 @@ export function isTakeControl(text: string): boolean {
   return /^(take control|take over|give me control|my turn|let me play)( of the game| of the bot| the game| the bot)?$/.test(normalize(text));
 }
 
+// Pairing may only be initiated locally by the person using the Bolt tab.
+export function isPairRequest(text: string): boolean {
+  return /^(?:pair(?: with (?:my )?chatgpt| chatgpt| and optimi[sz]e)?|connect (?:my )?chatgpt)$/.test(normalize(text));
+}
+
 export function parseDirection(text: string, screens: Record<string, string>): Direction | null {
   const s = normalize(text);
   if (

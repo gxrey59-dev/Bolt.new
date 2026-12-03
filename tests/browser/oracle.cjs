@@ -23,7 +23,7 @@ async function testPairing(browser, url) {
   const page = await browser.newPage({ viewport: { width: 800, height: 1080 }, hasTouch: true });
   try {
     const errors = [];
-    const room = { step: 0, pending: null, latest: null, acks: [], ended: false, expired: false };
+    const room = { step: 0, pending: null, latest: null, acks: [], ended: false, expired: false, pairRequests: 0 };
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(require('./operator-session.cjs').setOperatorSession);
     await page.addInitScript(() => {
@@ -48,6 +48,7 @@ async function testPairing(browser, url) {
       assert.equal(request.method(), 'POST');
       const json = (value, status = 200) => route.fulfill({ json: value, status, headers: corsHeaders });
       if (match[1] === 'pair') {
+        room.pairRequests++;
         Object.assign(room, { step: 0, pending: null, latest: null, ended: false, expired: false });
         return json({ host: fixtureHost, code: fixtureCode, expiresIn: 1800 });
       }
@@ -69,24 +70,30 @@ async function testPairing(browser, url) {
     await page.goto(url.href + '#play');
     await page.getByRole('button', { name: 'Open Oracle' }).tap();
     const pair = page.getByRole('button', { name: 'Pair with my ChatGPT' });
-    await pair.tap();
+    const direction = page.getByRole('textbox', { name: 'Your direction' });
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    const log = page.getByRole('log', { name: 'Oracle conversation' });
+    await direction.fill('Pair and optimize');
+    await send.tap();
     const prompt = page.getByRole('textbox', { name: 'ChatGPT pairing prompt' });
     await prompt.waitFor();
     assert.match(await prompt.inputValue(), new RegExp(fixtureCode));
     assert.match(await prompt.inputValue(), /direct_workspace/);
+    await log.getByText(/Copy the pairing prompt below/).waitFor();
+    await direction.fill('Pair with ChatGPT');
+    await send.tap();
+    await log.getByText(/A pairing room is already open/).waitFor();
+    assert.equal(room.pairRequests, 1);
     const copy = page.getByRole('button', { name: 'Copy pairing prompt' });
     await copy.tap();
     assert.equal(await page.evaluate(() => globalThis.testCopiedPrompt), await prompt.inputValue());
 
     await page.evaluate(() => { globalThis.testBlockClipboard = true; });
     await copy.tap();
-    const log = page.getByRole('log', { name: 'Oracle conversation' });
     await log.getByText(/Pairing prompt selected/).waitFor();
     assert.equal(await prompt.evaluate(el => el.selectionStart === 0 && el.selectionEnd === el.value.length), true);
 
     const question = 'How should I plan my next move?';
-    const direction = page.getByRole('textbox', { name: 'Your direction' });
-    const send = page.getByRole('button', { name: 'Send', exact: true });
     await direction.fill(question);
     await send.tap();
     await log.getByText(/Queued for your Oracle chat/).waitFor();

@@ -1,6 +1,6 @@
 import { MessageCircle, X } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { isTakeControl, oracleName, parseDirection } from './commands';
+import { isPairRequest, isTakeControl, oracleName, parseDirection } from './commands';
 import { VoiceInput } from './VoiceInput';
 import { currentGame, waitForGame } from './gameBridge';
 import './oracle.css';
@@ -17,7 +17,7 @@ type Props = {
   onNavigate?: (screen: string) => void;
 };
 const help =
-  'Try “list tabs”, “open Performance”, “show public revenue”, “God mode”, “play all three arenas”, “open Vault Lock”, “play B2”, “take 2 from stack A”, “hint” or “pause”. Pair ChatGPT for free-form coaching.';
+  'Try “list tabs”, “open Performance”, “show public revenue”, “God mode”, “play all three arenas”, “open Vault Lock”, “play B2”, “take 2 from stack A”, “hint” or “pause”. To connect ChatGPT, type “pair” or tap “Pair with my ChatGPT”.';
 
 async function hostCall(path: string, host = '', body = {}) {
   const response = await fetch(edge + 'oracle-workspace/' + path, {
@@ -208,6 +208,7 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
       active.current = next;
       setRoom(next);
       setConnection('Connecting…');
+      add('Oracle', 'Copy the pairing prompt below and paste it into your ChatGPT Oracle chat. Keep this Bolt tab open.');
     } catch (e) {
       setConnection(e instanceof Error ? e.message : 'Pairing failed.');
     } finally {
@@ -234,6 +235,14 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
     add('You', text);
     if (isTakeControl(text)) {
       takeControl();
+      return;
+    }
+    if (isPairRequest(text)) {
+      if (active.current) {
+        add('Oracle', 'A pairing room is already open. Use the pairing prompt below if you have not connected yet.');
+      } else {
+        await pair();
+      }
       return;
     }
     ++generation.current;
@@ -332,10 +341,10 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
             )
             : (
               <details className='text-sm' open>
-                <summary>ChatGPT pairing · 30 minutes</summary>
+                <summary>ChatGPT pairing prompt · 30-minute room</summary>
                 <p className='my-2 text-zinc-300'>
-                  Share this code only in your Oracle chat. It grants control of navigation and practice play
-                  in this open tab. Free-form questions and replies are shared with that session.
+                  Copy the prompt below into your ChatGPT Oracle chat. This only connects navigation and
+                  practice play in this open tab. It does not start or stop Bolt’s background workers.
                 </p>
                 <code className='break-all select-all'>{room.code}</code>
                 <textarea
