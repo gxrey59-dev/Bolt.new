@@ -77,12 +77,17 @@ test('arithmetic distinguishes missing and unexpected rows without fractional ro
   assert.throws(() => reconcile({ expected: [{ id: 'a', amountMinor: '1.00' }], actual: [] }));
 });
 
-test('production recovery backend publishes 250 bps and refuses fresh unsigned and signed payments', async () => {
+test('production recovery backend publishes the planned one-job price without opening payment admission', async () => {
   const recovery = { load: async () => null, find: async () => null, confirm: async () => false, finish: async () => {} };
   const handler = createMerchant(recovery, root, () => 1000);
   const terms = (await (await handler(new Request(root + '/manifest'))).json()).verifiedJobs;
   assert.equal(terms.feeBps, 250);
-  assert.equal(terms.minimumStakeAtomic, '200000');
+  assert.equal(terms.minimumStakeAtomic, '440000');
+  assert.equal(terms.feeFloorAtomic, '20000');
+  assert.equal(terms.feeFormula, 'max(floor(stakeAtomic * feeBps / 10000), feeFloorAtomic)');
+  assert.equal(terms.admission, 'closed');
+  assert.equal(terms.escrowWallet, null);
+  assert.equal(terms.paymentInstructions, null);
   assert.equal(terms.starterProfile.tableLimitAtomic, terms.minimumStakeAtomic);
   assert.equal(terms.starterProfile.rolling24hPerBuyerAtomic, terms.minimumStakeAtomic);
   assert.equal(BigInt(terms.starterProfile.minimumReserveAtomic), BigInt(terms.minimumStakeAtomic) * BigInt(terms.reserveMultiple));
@@ -105,7 +110,7 @@ test('production recovery backend publishes 250 bps and refuses fresh unsigned a
     ],
   });
   assert.deepEqual(terms.pilot, {
-    admission: 'closed', maxBuyers: 1, maxJobs: 1, scheme: 'rise-escrow-eip3009-v1',
+    admission: 'closed', maxBuyers: 1, maxJobs: 1, batchEntryPoint: null, scheme: 'rise-escrow-eip3009-v1',
     authorization: 'ReceiveWithAuthorization', standardExactCompatible: false,
     challengeState: 'admission_closed', nextAction: 'wait_for_admission',
   });

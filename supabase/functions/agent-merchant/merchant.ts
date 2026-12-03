@@ -83,9 +83,9 @@ const concentrationTiers = [
 ] as const;
 export const jobTerms = Object.freeze({
   version: 'rise-verified-job/v1', admission: 'closed', chainId: 8453, asset: ASSET,
-  assetDecimals: 6, minimumStakeAtomic: '200000', feeBps: 250,
-  starterProfile: {status: 'planned', tableLimitAtomic: '200000', rolling24hPerBuyerAtomic: '200000', minimumReserveAtomic: '4000000'},
-  feeFormula: 'floor(stakeAtomic * feeBps / 10000)', feeTrigger: 'verified_settlement_only',
+  assetDecimals: 6, minimumStakeAtomic: '440000', feeBps: 250, feeFloorAtomic: '20000',
+  starterProfile: {status: 'planned', tableLimitAtomic: '440000', rolling24hPerBuyerAtomic: '440000', minimumReserveAtomic: '8800000'},
+  feeFormula: 'max(floor(stakeAtomic * feeBps / 10000), feeFloorAtomic)', feeTrigger: 'verified_settlement_only',
   strictPositiveMargin: true, costUpperBoundAtomic: null, escrowWallet: null,
   reserveMultiple: 20, buyerMaxShareBps: null, concentrationWindowSeconds: 2592000,
   concentrationLadder: {
@@ -99,7 +99,7 @@ export const jobTerms = Object.freeze({
     tiers: concentrationTiers,
   },
   pilot: {
-    admission: 'closed', maxBuyers: 1, maxJobs: 1, scheme: pilotScheme,
+    admission: 'closed', maxBuyers: 1, maxJobs: 1, batchEntryPoint: null, scheme: pilotScheme,
     authorization: 'ReceiveWithAuthorization', standardExactCompatible: false,
     ...challengeStates.closed,
   },
