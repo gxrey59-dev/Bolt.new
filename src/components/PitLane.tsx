@@ -237,8 +237,16 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
           </div>
           <div aria-label="Kill bar" className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-2 sm:order-none sm:flex-1 sm:basis-auto">
             <Badge tone={!status || stale ? 'neutral' : status.stopped ? 'red' : 'green'} label={!status || stale ? 'Status unavailable' : status.stopped ? 'Router stopped' : 'Router enabled'} />
-            <button type="button" className={`${actionStyle} border-red-800/70 text-red-100`} disabled={control(status?.stopped ? 'resume' : 'stop').disabled}
-              onClick={() => void command(control(status?.stopped ? 'resume' : 'stop'))}><Power size={13} />{status?.stopped ? 'Resume router' : 'Pause router'}</button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" aria-label="Start router" title="Resumes QUBO router only; does not start trades or unlock merchant settlement"
+                disabled={control('resume').disabled}
+                onClick={() => void command(control('resume'))}
+                className="relative inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-emerald-300 bg-gradient-to-b from-emerald-500 via-emerald-700 to-emerald-950 px-6 py-3 text-xs font-black uppercase tracking-widest text-white shadow-[0_5px_0_#064e3b,0_0_24px_#10b98180,inset_0_2px_2px_#ffffff55] transition hover:brightness-125 active:translate-y-1 active:shadow-[0_1px_0_#064e3b,0_0_12px_#10b98180] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300 disabled:cursor-not-allowed disabled:opacity-50">
+                <Power size={19} aria-hidden />{busy ? 'Working…' : !status || stale ? 'Start unavailable' : status.stopped ? 'Start router' : 'Router enabled'}
+              </button>
+              <button type="button" className={`${actionStyle} border-red-800/70 text-red-100`} disabled={control('stop').disabled}
+                onClick={() => void command(control('stop'))}><Power size={13} />Pause router</button>
+            </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <button type="button" ref={consoleButton} aria-expanded={palette} aria-controls="pit-commands" aria-keyshortcuts="Meta+K Control+K"
