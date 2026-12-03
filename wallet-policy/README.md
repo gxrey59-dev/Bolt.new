@@ -60,3 +60,22 @@ records no fees until verified settlement. The standalone approval-based
 entry point stays available. A successful relay must be confirmed against
 the pinned escrow and Base receipts before a resource server reports funding
 success. Neither payment authorizations nor this code provide deployment gas.
+
+### Measure the pilot after Base finality
+
+When there are real funding and settlement hashes, verify both against the
+reviewed pilot deployment. Use the SHA-256 of the independently reviewed,
+deployed runtime bytes including its immutable values. Use a Base archive RPC
+if the public endpoint cannot serve historical block-hash reads.
+
+```sh
+node wallet-policy/pilot-gas.mjs \
+  "$ESCROW" "$REVIEWED_RUNTIME_SHA256" "$JOB_ID" "$FUNDING_TX" "$SETTLEMENT_TX"
+```
+
+The report checks the Base USDC transfers, the escrow's signed PASS event,
+and finality. It totals the two transactions' L2 execution, L1 data, and
+operator gas in wei. Add separately measured deployment and retry fees if
+reporting the fully loaded cost. The report never invents a USDC conversion.
+Account for an operator-funded rehearsal as an internal proof, with no
+external revenue or external buyer credit.
