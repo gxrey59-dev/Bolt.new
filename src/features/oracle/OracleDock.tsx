@@ -6,6 +6,10 @@ import { currentGame, waitForGame } from './gameBridge';
 import './oracle.css';
 
 const edge = import.meta.env.VITE_SUPABASE_URL + '/functions/v1/';
+const hostedBolt = 'https://wu-tang-financial-we-ktxe.bolt.host';
+function pairingServerHost(): string {
+  try { return new URL(edge).host; } catch { return 'Unavailable'; }
+}
 type ChatLine = { speaker: string; text: string };
 type Room = { host: string; code: string };
 type Ack = { ack: number; result: string };
@@ -43,6 +47,7 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
   const [room, setRoom] = useState<Room | null>(null);
   const [pairing, setPairing] = useState(false);
   const [connection, setConnection] = useState('');
+  const [pairingUnreachable, setPairingUnreachable] = useState(false);
   const log = useRef<HTMLDivElement>(null);
   const pairingPrompt = useRef<HTMLTextAreaElement>(null);
   const active = useRef<Room | null>(null);
@@ -191,6 +196,7 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
   async function pair() {
     if (pairing || active.current) return;
     setPairing(true);
+    setPairingUnreachable(false);
     const epoch = generation.current;
     try {
       const next: Room = await hostCall('pair');
@@ -210,7 +216,14 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
       setConnection('Connecting…');
       add('Oracle', 'Copy the pairing prompt below and paste it into your ChatGPT Oracle chat. Keep this Bolt tab open.');
     } catch (e) {
-      setConnection(e instanceof Error ? e.message : 'Pairing failed.');
+      if (epoch !== generation.current) return;
+      // A browser does not expose the HTTP status of a refused CORS preflight.
+      if (e instanceof TypeError || (e instanceof Error && 'status' in e && e.status === 403)) {
+        setPairingUnreachable(true);
+        setConnection('This tab could not reach Oracle pairing.');
+      } else {
+        setConnection(e instanceof Error ? e.message : 'Pairing failed.');
+      }
     } finally {
       setPairing(false);
     }
@@ -225,6 +238,7 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
     if (old) void hostCall('end', old.host).catch(() => {});
     currentGame()?.run({ kind: 'pause' });
     setConnection('');
+    setPairingUnreachable(false);
     add('Oracle', 'You have control. Remote directions are disconnected and autoplay is paused.');
   }
   async function submit(e: FormEvent) {
@@ -329,6 +343,20 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
             onError={() =>
               add('Oracle', 'Dictation unavailable. Type your direction or use your keyboard microphone.')}
           />
+          {!room && pairingUnreachable && (
+            <div className='space-y-2 text-sm text-zinc-300'>
+              {(window.origin !== hostedBolt || window.top !== window) && (
+                <a href={hostedBolt + '/'} className='text-cyan-300 underline' target='_blank' rel='noreferrer'>
+                  Open hosted Bolt dashboard
+                </a>
+              )}
+              <details>
+                <summary>Connection details</summary>
+                <p className='break-all'>Browser origin: {window.origin === 'null' ? 'Sandboxed preview (no origin)' : window.origin}</p>
+                <p className='break-all'>Pairing server: {pairingServerHost()}</p>
+              </details>
+            </div>
+          )}
           {!room
             ? (
               <button

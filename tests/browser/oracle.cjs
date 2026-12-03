@@ -24,6 +24,7 @@ async function testPairing(browser, url) {
   try {
     const errors = [];
     const room = { step: 0, pending: null, latest: null, acks: [], ended: false, expired: false, pairRequests: 0 };
+    let blockPairing = true;
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(require('./operator-session.cjs').setOperatorSession);
     await page.addInitScript(() => {
@@ -44,6 +45,8 @@ async function testPairing(browser, url) {
       }
       const match = /\/functions\/v1\/oracle-workspace\/(pair|sync|end)$/.exec(target.pathname);
       if (!match) return route.abort();
+      // A rejected CORS preflight surfaces to fetch as a network failure.
+      if (blockPairing && match[1] === 'pair') return route.abort('failed');
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders });
       assert.equal(request.method(), 'POST');
       const json = (value, status = 200) => route.fulfill({ json: value, status, headers: corsHeaders });
@@ -70,6 +73,15 @@ async function testPairing(browser, url) {
     await page.goto(url.href + '#play');
     await page.getByRole('button', { name: 'Open Oracle' }).tap();
     const pair = page.getByRole('button', { name: 'Pair with my ChatGPT' });
+    await pair.tap();
+    const fallback = page.getByRole('link', { name: 'Open hosted Bolt dashboard' });
+    await fallback.waitFor({ timeout: 4000 });
+    assert.equal(await fallback.getAttribute('href'), 'https://wu-tang-financial-we-ktxe.bolt.host/');
+    await page.getByText('Connection details', { exact: true }).tap();
+    await page.getByText('Browser origin: ' + url.origin, { exact: true }).waitFor();
+    await page.getByText('Pairing server: bydbweyercozwdxcbase.supabase.co', { exact: true }).waitFor();
+    assert.equal(room.pairRequests, 0);
+    blockPairing = false;
     const direction = page.getByRole('textbox', { name: 'Your direction' });
     const send = page.getByRole('button', { name: 'Send', exact: true });
     const log = page.getByRole('log', { name: 'Oracle conversation' });
@@ -77,6 +89,7 @@ async function testPairing(browser, url) {
     await send.tap();
     const prompt = page.getByRole('textbox', { name: 'ChatGPT pairing prompt' });
     await prompt.waitFor();
+    await fallback.waitFor({ state: 'detached' });
     assert.match(await prompt.inputValue(), new RegExp(fixtureCode));
     assert.match(await prompt.inputValue(), /direct_workspace/);
     await log.getByText(/Copy the pairing prompt below/).waitFor();
@@ -127,7 +140,7 @@ async function testPairing(browser, url) {
     await page.getByText('Pairing expired', { exact: true }).waitFor();
     await pair.waitFor();
     assert.deepEqual(errors, []);
-    console.log('Oracle pairing, clipboard fallback, two queued replies, verified navigation, takeover and expiry passed with a mock room.');
+    console.log('Oracle blocked-preview recovery, pairing retry, clipboard fallback, queued replies, verified navigation, takeover and expiry passed with fixtures.');
   } finally {
     await page.close();
   }
