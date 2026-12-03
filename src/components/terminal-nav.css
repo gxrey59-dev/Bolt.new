@@ -8,3 +8,17 @@
 .pit-grid button svg{flex:none;color:#9eacb4}.pit-grid button:hover{background:#202a31}.pit-grid button[aria-current]{background:#17292a;box-shadow:inset 3px 0 #84efdf;color:#cbfff5}.pit-grid button[aria-current] svg{color:#84efdf;filter:drop-shadow(0 0 4px #409c95)}
 .pit-nav button:focus-visible{outline:2px solid #fff;outline-offset:-3px}.pit-shell .bg-grid{opacity:.26}
 @media(max-width:540px){.pit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pit-heading{align-items:flex-end}.pit-nav-meta{gap:.4rem}.pit-nav-meta span{letter-spacing:0}.pit-grid button{font-size:.73rem}.pit-nav{padding:14px}}
+
+.pit-play,.pit-access-title a{display:inline-flex;align-items:center;min-height:44px;color:#bef6e4;text-decoration:underline;text-underline-offset:4px}
+.pit-access{position:relative;margin:auto;max-width:38rem;padding:18px 20px 6rem}
+.pit-access-title{display:flex;align-items:center;justify-content:space-between;gap:1rem;color:#dae5e8}
+.pit-access-title h2{font-size:1.15rem;font-weight:600}.pit-access-title a{font-size:.78rem}
+.oracle-dock{position:fixed;z-index:65;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));max-width:calc(100vw - 32px);font-family:ui-monospace,monospace}
+.oracle-dialog{max-width:100%;overscroll-behavior:contain}
+.oracle-bubble{min-height:48px;display:flex;align-items:center;gap:.65rem;margin-left:auto;padding:.65rem 1.1rem;border:1px solid #f5abc9;border-radius:2rem;background:linear-gradient(145deg,#37212f,#17141d);color:#ffdfed;box-shadow:0 3px 20px #08080dd9,0 0 11px #ff82b72b;font-size:.9rem;font-weight:650}
+.oracle-bubble:focus-visible{outline:2px solid white;outline-offset:3px}
+@media (min-width:600px) and (max-width:1400px){
+  .pit-nav{padding:16px 20px 20px}.pit-heading{margin-bottom:12px}.pit-heading h1{font-size:2.25rem}
+  .pit-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.pit-grid button{min-height:48px;line-height:1.15}
+}
+@media (min-width:1000px) and (max-width:1400px){.pit-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}

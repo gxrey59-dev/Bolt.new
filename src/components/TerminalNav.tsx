@@ -12,7 +12,7 @@ export default function TerminalNav<T extends string>({ tabs, active, onSelect, 
   return <nav className="pit-nav" aria-label="Workspace">
     <div className="pit-heading">
       <div><p>RISE / OPERATOR TERMINAL</p><h1>Pit Lane</h1></div>
-      <div className="pit-nav-meta"><span>{tabs.length} sections</span>{onSignOut && <button onClick={onSignOut}>Sign out</button>}</div>
+      <div className="pit-nav-meta"><a className="pit-play" href="#play" aria-current={active === 'play' ? 'page' : undefined}>Strategy Table</a><span>{tabs.length} tabs</span>{onSignOut && <button onClick={onSignOut}>Sign out</button>}</div>
     </div>
     <div className="pit-grid">
       {tabs.map(({ id, label, icon: Icon }) => <button type="button" key={id} onClick={() => onSelect(id)}

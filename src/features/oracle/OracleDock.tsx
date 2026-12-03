@@ -1,3 +1,4 @@
+import { MessageCircle, X } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { oracleName, parseDirection } from './commands';
 import { VoiceInput } from './VoiceInput';
@@ -223,10 +224,10 @@ export function OracleDock({ screens, home }: Props) {
   return (
     <aside
       aria-label='Oracle assistant'
-      className='fixed bottom-3 right-3 z-[60] max-w-[calc(100vw-1.5rem)] text-zinc-100'
+      className='oracle-dock text-zinc-100'
     >
       {open && (
-        <section className='mb-2 flex max-h-[74dvh] w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-3 overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-950 p-4 shadow-2xl'>
+        <section id='oracle-chat' className='oracle-dialog mb-2 flex max-h-[74dvh] w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-3 overflow-y-auto rounded-2xl border border-zinc-700 bg-zinc-950 p-4 shadow-2xl'>
           <header className='flex items-start justify-between gap-3'>
             <div>
               <h2 className='font-semibold'>{oracleName}</h2>
@@ -324,10 +325,11 @@ export function OracleDock({ screens, home }: Props) {
       <button
         aria-label={open ? 'Hide Oracle' : 'Open Oracle'}
         aria-expanded={open}
+        aria-controls='oracle-chat'
         onClick={() => setOpen(!open)}
-        className='ml-auto block rounded-full border border-pink-300/60 bg-zinc-950 px-4 py-2 font-semibold text-pink-200 shadow-lg'
+        className='oracle-bubble'
       >
-        {open ? 'Hide Oracle' : 'Oracle'}
+        {open ? <X aria-hidden='true' size={20} /> : <MessageCircle aria-hidden='true' size={20} />}{open ? 'Close chat' : 'Ask Oracle'}
       </button>
     </aside>
   );

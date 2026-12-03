@@ -1,7 +1,7 @@
 import { AlwaysWinVaultGame } from './components/AlwaysWinVaultGame';
 
 export default function PlayVault() {
-  return <main className="mx-auto min-h-screen max-w-[1500px] bg-zinc-950 px-4 py-6 text-zinc-100 sm:px-8">
+  return <main id="main-content" className="mx-auto min-h-screen max-w-[1500px] bg-zinc-950 px-4 py-6 text-zinc-100 sm:px-8">
     <header className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-5">
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest text-pink-300">RISE Financial Vault</p>

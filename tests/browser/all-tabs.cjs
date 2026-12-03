@@ -82,14 +82,14 @@ async function setup(page) {
 }
 
 (async()=>{
-  for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+  for (const viewport of [{width:800,height:1280},{width:1280,height:800},{width:1440,height:900},{width:390,height:844}]) {
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage','--single-process']});
     try {
-      const page=await browser.newPage({viewport});
+      const page=await browser.newPage({viewport,hasTouch:viewport.width===800 || viewport.width===1280});
       page.setDefaultTimeout(10000);
       const fx=await setup(page);
       await page.goto(base);
-      await page.getByRole('heading',{name:'Pit Lane',exact:true}).waitFor();
+      await page.getByRole('heading',{name:'Pit Lane',exact:true,level:1}).waitFor();
       const stream = page.getByRole('region',{name:'Live Stream'});
       await stream.getByText('Verification pending · 3 locked constraints',{exact:true}).waitFor();
       assert.equal(await stream.getByText('No listed constraints',{exact:true}).count(),0);
@@ -105,6 +105,17 @@ async function setup(page) {
       assert.equal(await routes.count(),17);
       assert.equal(await routes.evaluateAll(buttons=>buttons.every(b=>b.offsetWidth>0 && b.getBoundingClientRect().right<=innerWidth)),true);
       assert.equal(await nav.getByRole('button',{name:'Pit Lane',exact:true}).getAttribute('aria-current'),'page');
+      if(viewport.width===800 || viewport.width===1280){
+        assert.equal(await routes.evaluateAll(buttons=>buttons.every(button=>{
+          const r=button.getBoundingClientRect();
+          return r.top>=0 && r.bottom<=innerHeight && r.height>=44;
+        })),true,'all tablet controls fit and are touch-sized');
+        await page.getByRole('button',{name:'Open Oracle'}).tap();
+        await page.getByRole('textbox',{name:'Your direction'}).fill('status');
+        await page.getByRole('button',{name:'Send',exact:true}).tap();
+        await page.getByRole('log').getByText('Oracle Pit Lane',{exact:true}).waitFor();
+        await page.getByRole('button',{name:'Hide Oracle'}).tap();
+      }
       for (const [label,heading] of tabs) {
         if(label==='Live Execution') fx.delayHistory();
         try {
@@ -147,6 +158,7 @@ async function setup(page) {
       assert.deepEqual(fx.missingAuth,[]);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'page overflows viewport');
       await page.goto(base+'/#play');
+      assert.equal(await page.getByRole('navigation',{name:'Workspace'}).locator('.pit-grid button').count(),17);
       const operatorEntry = page.getByRole('link',{name:'Operator workspace',exact:true});
       assert.equal(await operatorEntry.getAttribute('href'),'#pit-lane');
       console.log(`PASS ${viewport.width}px: ${tabs.length+1} tabs render, authenticated reads, balances render before delayed history, Polygon calls use a hex block, no browser errors`);

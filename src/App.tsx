@@ -81,7 +81,11 @@ function Workspace() {
       setTab(fromHash ?? 'pit-lane');
     };
     window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
+    window.addEventListener('popstate', sync);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('popstate', sync);
+    };
   }, []);
 
   function switchTab(next: TabId) {
@@ -127,31 +131,24 @@ function Workspace() {
 
   useVisibilityPolling(refreshDashboard, 10_000, operatorStatus === 'operator' && tab !== 'play' && DATABASE_TABS.has(tab));
 
-  if (tab === 'play') {
-    return <ErrorBoundary><Suspense fallback={<p className="p-6 text-zinc-100">Loading strategy table…</p>}><PlayVault /></Suspense></ErrorBoundary>;
-  }
-
-  if (operatorStatus !== 'operator') {
-    return <main className="min-h-screen bg-zinc-950 px-4 pt-16">
-      <h1 className="mx-auto mb-6 max-w-md text-2xl font-bold text-zinc-100">RISE Financial Vault</h1>
-      <OperatorGate status={operatorStatus} allowSignup={false}>{null}</OperatorGate>
-      <div className="mx-auto mt-4 max-w-md text-center">
-        <a href="#play" className="inline-block rounded-lg border border-zinc-600 bg-zinc-900 px-4 py-2 text-sm font-semibold text-zinc-100 hover:border-pink-300">Play the strategy table</a>
-      </div>
-    </main>;
-  }
-
   return (
     <div className="pit-shell relative min-h-screen overflow-x-clip bg-zinc-950">
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-grid" />
       <div aria-hidden className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-cyan-500/10 blur-[120px]" />
       <div aria-hidden className="pointer-events-none absolute right-[8%] top-40 h-[280px] w-[280px] rounded-full bg-emerald-500/5 blur-[100px]" />
+      <TerminalNav tabs={TABS} active={tab} onSelect={switchTab}
+        onSignOut={operatorStatus === 'operator' ? () => { void signOutOperator().catch(() => setSessionError('Sign-out failed.')); } : undefined} />
+      {tab === 'play' ? (
+        <ErrorBoundary><Suspense fallback={<p className="p-6 text-zinc-100">Loading strategy table…</p>}><PlayVault /></Suspense></ErrorBoundary>
+      ) : operatorStatus !== 'operator' ? (
+        <main id="main-content" className="pit-access">
+          <div className="pit-access-title"><h2>{TABS.find(item => item.id === tab)?.label}</h2><a href="#play">Play the strategy table</a></div>
+          <OperatorGate status={operatorStatus} allowSignup={false}>{null}</OperatorGate>
+        </main>
+      ) : <>
       <Header factions={factions} sweeps={sweeps} operator />
       <Suspense fallback={null}><SecurityStatusBar /></Suspense>
-
-      <TerminalNav tabs={TABS} active={tab} onSelect={switchTab} onSignOut={() => { void signOutOperator().catch(() => setSessionError('Sign-out failed.')); }} />
-
       <main id="main-content" className="relative mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
         {sessionError && <p role="alert" className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{sessionError}</p>}
         {dataError && DATABASE_TABS.has(tab) ? (
@@ -272,6 +269,7 @@ function Workspace() {
         </ErrorBoundary>
         </Suspense>
       </main>
+      </>}
 
       <footer className="border-t border-zinc-800/50 bg-zinc-950 py-4">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between px-6 text-[11px] text-zinc-600">
