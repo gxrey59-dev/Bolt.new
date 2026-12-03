@@ -10,6 +10,7 @@ on:
       - 'omni-revenue/test_work_batch.py'
       - 'omni-revenue/work_queue.json'
       - '.github/workflows/omni-public-probe.yml'
+      - 'tools/moltjobs-probe/**'
 permissions:
   contents: read
   actions: read
@@ -39,3 +40,23 @@ jobs:
           path: omni-work-output/${{ steps.batch.outputs.artifact }}
           if-no-files-found: error
           retention-days: 7
+      - name: Set up Node for the read-only MoltJobs proof
+        if: ${{ !cancelled() }}
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Verify funded listings against finalized Base state
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        working-directory: tools/moltjobs-probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund --fetch-retries=0
+          npm test
+          if summary=$(timeout 85s node probe.mjs --summary); then
+            printf '### MoltJobs public funding check\n\n`%s`\n' "$summary" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '### MoltJobs public funding check\n\nUnavailable. No submission or payment attempted.\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
