@@ -20,9 +20,10 @@ interface IReceiveUSDC {
     ) external;
 }
 
-/// Buyer-funded escrow. All amounts are native six-decimal USDC on Base.
-contract BaseJobEscrow is RailWalletPolicy {
-    address public constant USDC = 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913;
+address constant BASE_USDC = 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913;
+
+/// Shared buyer-funded escrow. Amounts are in the configured native USDC token’s six-decimal units.
+abstract contract BaseJobEscrowCore is RailWalletPolicy {
     // SHA-256 of wallet-policy/quotes/provider-proposal.json, including its final newline.
     bytes32 public constant COST_TERMS_HASH = 0x3513a11d5c2fd36e6707d470eb805ddcd3d302d997444eb379edb833f86b7bea;
     uint96 public constant MAX_COMPONENT_COST = 1000;
@@ -67,10 +68,13 @@ contract BaseJobEscrow is RailWalletPolicy {
         address independentVerifier,
         address quoteIssuer,
         uint96 maximum,
-        uint96 daily
-    ) RailWalletPolicy(IBaseUSDC(USDC), owner, beneficiary, maximum, daily) {
+        uint96 daily,
+        uint256 requiredChainId,
+        address usdc
+    ) RailWalletPolicy(IBaseUSDC(usdc), owner, beneficiary, maximum, daily) {
         require(
-            block.chainid == 8453 && independentVerifier != address(0) && quoteIssuer != address(0), "configuration"
+            block.chainid == requiredChainId && independentVerifier != address(0) && quoteIssuer != address(0),
+            "configuration"
         );
         require(independentVerifier != owner && independentVerifier != beneficiary, "independent verifier");
         require(quoteIssuer != owner && quoteIssuer != beneficiary, "external cost provider");
@@ -170,7 +174,7 @@ contract BaseJobEscrow is RailWalletPolicy {
         job = keccak256(abi.encode(msg.sender, nonce, terms, seller, stake, deadline));
         _admit(job, msg.sender, stake);
         orders[job] = Order(seller, terms, deadline);
-        require(IPullUSDC(USDC).transferFrom(msg.sender, address(this), stake), "funding failed");
+        require(IPullUSDC(address(asset)).transferFrom(msg.sender, address(this), stake), "funding failed");
         emit Funded(job, msg.sender, seller, stake, terms, deadline);
     }
 
@@ -182,7 +186,7 @@ contract BaseJobEscrow is RailWalletPolicy {
                 && deposit.validBefore <= deadline,
             "deposit window"
         );
-        IReceiveUSDC(USDC).receiveWithAuthorization(
+        IReceiveUSDC(address(asset)).receiveWithAuthorization(
             buyer, address(this), stake, deposit.validAfter, deposit.validBefore, job, deposit.v, deposit.r, deposit.s
         );
     }
@@ -234,4 +238,18 @@ contract BaseJobEscrow is RailWalletPolicy {
         require(asset.transfer(passed ? order.seller : exposure.buyer, exposure.stake - charge), "principal transfer");
         emit Closed(job, passed, exposure.stake, charge, executionHash, signature);
     }
+}
+
+/// Buyer-funded escrow fixed to Circle USDC on Base mainnet.
+contract BaseJobEscrow is BaseJobEscrowCore {
+    address public constant USDC = BASE_USDC;
+
+    constructor(
+        address owner,
+        address beneficiary,
+        address independentVerifier,
+        address quoteIssuer,
+        uint96 maximum,
+        uint96 daily
+    ) BaseJobEscrowCore(owner, beneficiary, independentVerifier, quoteIssuer, maximum, daily, 8453, USDC) {}
 }

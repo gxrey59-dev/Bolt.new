@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { verifyPilotGas } from '../wallet-policy/pilot-gas.mjs';
+import { verifyPilotGas, readFinalizedBaseGas } from '../wallet-policy/pilot-gas.mjs';
 
 const address = (byte) => '0x' + byte.repeat(40);
 const hash = (byte) => '0x' + byte.repeat(64);
@@ -135,4 +135,35 @@ test('does not reward a gas-free deposit receipt or reverted settlement', async 
   const reverted = harness();
   reverted.settlement.status = '0x0';
   await assert.rejects(verifyPilotGas(args, reverted.rpc), /unsuccessful/);
+});
+
+test('only an explicit Sepolia run reports native test USDC and SANDBOX evidence', async () => {
+  const h = harness();
+  const testUsdc = '0x036cbd53842c5426634e7929541ec2318f3dcf7e';
+  h.updated.chain = '0x14a34';
+  for (const receipt of [h.funding, h.settlement]) {
+    for (const log of receipt.logs) if (log.address === usdc) log.address = testUsdc;
+  }
+  await assert.rejects(verifyPilotGas(args, h.rpc), /Base mainnet/);
+  const evidence = await verifyPilotGas({ ...args, network: 'sepolia' }, h.rpc);
+  assert.equal(evidence.network, 'eip155:84532');
+  assert.equal(evidence.environment, 'SANDBOX');
+  assert.equal(evidence.payment.asset, testUsdc);
+  assert.equal(evidence.gas.equivalentUsdcAtomic, null);
+  h.funding.logs[1].address = usdc;
+  await assert.rejects(verifyPilotGas({ ...args, network: 'sepolia' }, h.rpc), /USDC authorization/);
+});
+
+test('receipt-only smoke checks Base finality and gas without producing a settled-job result', async () => {
+  const h = harness();
+  h.updated.chain = '0x14a34';
+  h.funding.logs = [];
+  const evidence = await readFinalizedBaseGas({ tx: fundHash, network: 'sepolia' }, h.rpc);
+  assert.equal(evidence.evidence, 'receipt_fee_only');
+  assert.equal(evidence.environment, 'SANDBOX');
+  assert.equal(evidence.gas.totalGasWei, '1114176');
+  assert.equal(evidence.payment, undefined);
+  assert.equal(evidence.jobId, undefined);
+  assert.ok(!h.calls.some(([method]) => method === 'eth_getCode'));
+  await assert.rejects(readFinalizedBaseGas({ tx: fundHash, network: 'ethereum' }, h.rpc), /mainnet or sepolia/);
 });

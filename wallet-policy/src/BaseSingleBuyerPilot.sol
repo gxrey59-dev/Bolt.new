@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import "./BaseJobEscrow.sol";
 
 /// A one-use starter deployment. It has no first-batch entry point.
-contract BaseSingleBuyerPilot is BaseJobEscrow {
+abstract contract BaseSingleBuyerPilotCore is BaseJobEscrowCore {
     bytes32 public constant PILOT_ORDER_TYPE = keccak256(
         "PilotOrder(address buyer,address seller,uint96 stake,bytes32 terms,uint64 deadline,uint64 quoteSequence,bytes32 nonce)"
     );
@@ -20,8 +20,19 @@ contract BaseSingleBuyerPilot is BaseJobEscrow {
         bytes32 nonce;
     }
 
-    constructor(address owner, address beneficiary, address verifier_, address quoteIssuer, address buyer)
-        BaseJobEscrow(owner, beneficiary, verifier_, quoteIssuer, uint96(MINIMUM_STAKE), uint96(MINIMUM_STAKE))
+    constructor(
+        address owner,
+        address beneficiary,
+        address verifier_,
+        address quoteIssuer,
+        address buyer,
+        uint256 requiredChainId,
+        address usdc
+    )
+        BaseJobEscrowCore(
+            owner, beneficiary, verifier_, quoteIssuer, uint96(MINIMUM_STAKE), uint96(MINIMUM_STAKE),
+            requiredChainId, usdc
+        )
     {
         require(
             buyer != address(0) && buyer != owner && buyer != beneficiary && buyer != verifier_
@@ -71,4 +82,13 @@ contract BaseSingleBuyerPilot is BaseJobEscrow {
         _receiveJobStake(pilotBuyer, stake, order.deadline, job, deposit);
         emit Funded(job, pilotBuyer, order.seller, stake, order.terms, order.deadline);
     }
+}
+
+/// One-use starter fixed to Circle USDC on Base mainnet.
+contract BaseSingleBuyerPilot is BaseSingleBuyerPilotCore {
+    address public constant USDC = BASE_USDC;
+
+    constructor(address owner, address beneficiary, address verifier_, address quoteIssuer, address buyer)
+        BaseSingleBuyerPilotCore(owner, beneficiary, verifier_, quoteIssuer, buyer, 8453, USDC)
+    {}
 }

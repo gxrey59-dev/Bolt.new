@@ -4,8 +4,16 @@ import { pathToFileURL } from 'node:url';
 // Read-only evidence for the two successful pilot transactions. Deployment and failed attempts
 // are outside this per-job total. A Base archive RPC must support canonical block-hash reads.
 // Pin the SHA-256 of reviewed deployed runtime bytes independently of the evidence RPC.
-const chainId = '0x2105';
-const usdc = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const networks = {
+  mainnet: {
+    chainId: '0x2105', network: 'eip155:8453', chainName: 'Base mainnet', environment: 'MAINNET',
+    rpcUrl: 'https://mainnet.base.org', usdc: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+  },
+  sepolia: {
+    chainId: '0x14a34', network: 'eip155:84532', chainName: 'Base Sepolia', environment: 'SANDBOX',
+    rpcUrl: 'https://sepolia.base.org', usdc: '0x036cbd53842c5426634e7929541ec2318f3dcf7e',
+  },
+};
 const gasPriceOracle = '0x420000000000000000000000000000000000000f';
 const operatorFeeSelector = '0x275aedd2'; // getOperatorFee(uint256)
 const treasurySelector = '0x61d027b3'; // treasury()
@@ -56,13 +64,13 @@ function oneLog(receipt, address, topics, label, matchesData = () => true) {
   return matches[0];
 }
 
-function verifyTransfer(receipt, from, to, value, label) {
+function verifyTransfer(receipt, usdc, from, to, value, label) {
   oneLog(receipt, usdc, [event.transfer, addressTopic(from), addressTopic(to)], label,
     (data) => BigInt(words(data, 1, label + ' amount')[0]) === value);
 }
 
 function finalizedReceipt(receipt, tx, escrow, finalized) {
-  if (!receipt || !same(receipt.transactionHash, tx) || !same(receipt.to, escrow) ||
+  if (!receipt || !same(receipt.transactionHash, tx) || (escrow !== null && !same(receipt.to, escrow)) ||
       !isAddress(receipt.from) || receipt.status !== '0x1' || !hash(receipt.blockHash) ||
       !Array.isArray(receipt.logs)) throw Error('Invalid or unsuccessful pilot receipt: ' + tx);
   if (!['0x0', '0x1', '0x2', '0x4'].includes(receipt.type)) throw Error('Unsupported pilot transaction type');
@@ -76,14 +84,14 @@ async function readFee(rpc, receipt, runtimeHash, escrow) {
   const l1DataFeeWei = quantity(receipt.l1Fee, 'l1Fee');
   const [canonical, code, opFee] = await Promise.all([
     rpc('eth_getBlockByNumber', [receipt.blockNumber, false]),
-    rpc('eth_getCode', [escrow, block]),
+    escrow ? rpc('eth_getCode', [escrow, block]) : null,
     rpc('eth_call', [{ to: gasPriceOracle, data: operatorFeeSelector + gasUsed.toString(16).padStart(64, '0') }, block]),
   ]);
   if (!same(canonical?.hash, receipt.blockHash) || !same(canonical?.number, receipt.blockNumber)) {
     throw Error('Pilot receipt is not on the canonical Base chain');
   }
-  if (typeof code !== 'string' || !/^0x(?:[0-9a-f]{2})+$/i.test(code) ||
-      !same('0x' + createHash('sha256').update(Buffer.from(code.slice(2), 'hex')).digest('hex'), runtimeHash)) {
+  if (escrow && (typeof code !== 'string' || !/^0x(?:[0-9a-f]{2})+$/i.test(code) ||
+      !same('0x' + createHash('sha256').update(Buffer.from(code.slice(2), 'hex')).digest('hex'), runtimeHash))) {
     throw Error('Pilot escrow runtime does not match reviewed deployed code');
   }
 
@@ -98,7 +106,36 @@ async function readFee(rpc, receipt, runtimeHash, escrow) {
   };
 }
 
-export async function verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, settlementTx }, rpc) {
+function checkedNetwork(network) {
+  if (!Object.hasOwn(networks, network)) throw Error('Expected mainnet or sepolia');
+  return networks[network];
+}
+
+function finalizedHeight(config, chain, finalized) {
+  if (chain !== config.chainId || !hash(finalized?.hash)) throw Error('Finalized ' + config.chainName + ' block required');
+  return quantity(finalized.number, 'finalized block number');
+}
+
+// Validates receipt parsing without mistaking an unrelated transaction for a pilot job.
+export async function readFinalizedBaseGas({ tx, network = 'mainnet' }, rpc) {
+  if (!hash(tx)) throw Error('Expected one public transaction hash');
+  const config = checkedNetwork(network);
+  const [chain, finalized, receipt] = await Promise.all([
+    rpc('eth_chainId', []),
+    rpc('eth_getBlockByNumber', ['finalized', false]),
+    rpc('eth_getTransactionReceipt', [tx]),
+  ]);
+  finalizedReceipt(receipt, tx, null, finalizedHeight(config, chain, finalized));
+  return {
+    evidence: 'receipt_fee_only',
+    network: config.network, environment: config.environment,
+    gas: await readFee(rpc, receipt, null, null),
+  };
+}
+
+export async function verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, settlementTx, network = 'mainnet' }, rpc) {
+  const config = checkedNetwork(network);
+  const { usdc } = config;
   if (!isAddress(escrow) || ![runtimeHash, jobId, fundingTx, settlementTx].every(hash) || same(fundingTx, settlementTx)) {
     throw Error('Expected escrow, reviewed runtime SHA-256, job ID and two distinct transaction hashes');
   }
@@ -108,8 +145,7 @@ export async function verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, se
     rpc('eth_getTransactionReceipt', [fundingTx]),
     rpc('eth_getTransactionReceipt', [settlementTx]),
   ]);
-  if (chain !== chainId || !hash(finalized?.hash)) throw Error('Finalized Base mainnet block required');
-  const finalizedNumber = quantity(finalized.number, 'finalized block number');
+  const finalizedNumber = finalizedHeight(config, chain, finalized);
   for (const [receipt, tx] of [[funding, fundingTx], [settlement, settlementTx]]) {
     finalizedReceipt(receipt, tx, escrow, finalizedNumber);
   }
@@ -128,7 +164,7 @@ export async function verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, se
   }
   oneLog(funding, usdc, [event.authorizationUsed, addressTopic(buyer), jobId], 'pilot USDC authorization',
     (data) => data === '0x');
-  verifyTransfer(funding, buyer, escrow, expectedStake, 'pilot deposit');
+  verifyTransfer(funding, usdc, buyer, escrow, expectedStake, 'pilot deposit');
 
   const closed = oneLog(settlement, escrow, [event.closed, jobId], 'pilot Closed');
   const [passed, settledStake, charge, executionHash, signatureOffset, signatureLength] = words(closed.data, 9, 'pilot Closed data');
@@ -145,11 +181,11 @@ export async function verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, se
     rpc('eth_call', [{ to: escrow, data: treasurySelector }, { blockHash: settlement.blockHash, requireCanonical: true }]),
   ]);
   const treasury = asAddress(treasuryCall, 'treasury');
-  verifyTransfer(settlement, escrow, treasury, expectedFee, 'pilot treasury fee');
-  verifyTransfer(settlement, escrow, seller, expectedStake - expectedFee, 'pilot seller payout');
+  verifyTransfer(settlement, usdc, escrow, treasury, expectedFee, 'pilot treasury fee');
+  verifyTransfer(settlement, usdc, escrow, seller, expectedStake - expectedFee, 'pilot seller payout');
 
   return {
-    network: 'eip155:8453', escrow, jobId, buyer, seller, treasury,
+    network: config.network, environment: config.environment, escrow, jobId, buyer, seller, treasury,
     payment: { asset: usdc, amountAtomic: expectedStake.toString(), treasuryFeeAtomic: expectedFee.toString(),
       sellerPayoutAtomic: (expectedStake - expectedFee).toString(), executionHash, verifierSignature: signature },
     gas: { currency: 'ETH', funding: fundingGas, settlement: settlementGas,
@@ -159,11 +195,11 @@ export async function verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, se
 }
 
 function jsonRpc(url) {
-  if (!url) throw Error('Set BASE_RPC_URL to a Base mainnet archive RPC URL');
+  if (!url) throw Error('Set BASE_RPC_URL to an archive RPC for the selected Base network');
   return async (method, params) => {
     const response = await fetch(url, {
       method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(6000),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) throw Error('Base RPC unavailable');
     const body = await response.json();
@@ -173,13 +209,23 @@ function jsonRpc(url) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [escrow, runtimeHash, jobId, fundingTx, settlementTx] = process.argv.slice(2);
+  const input = process.argv.slice(2);
+  const network = input[0] === '--sepolia' ? 'sepolia' : 'mainnet';
+  if (network === 'sepolia') input.shift();
   try {
-    console.log(JSON.stringify(await verifyPilotGas({
-      escrow, runtimeHash, jobId, fundingTx, settlementTx,
-    }, jsonRpc(process.env.BASE_RPC_URL?.trim() || 'https://mainnet.base.org')), null, 2));
+    const rpc = jsonRpc(process.env.BASE_RPC_URL?.trim() || checkedNetwork(network).rpcUrl);
+    let report;
+    if (input[0] === '--receipt-only' && input.length === 2) {
+      report = await readFinalizedBaseGas({ tx: input[1], network }, rpc);
+    } else if (input.length === 5) {
+      const [escrow, runtimeHash, jobId, fundingTx, settlementTx] = input;
+      report = await verifyPilotGas({ escrow, runtimeHash, jobId, fundingTx, settlementTx, network }, rpc);
+    } else {
+      throw Error('Usage: pilot-gas.mjs [--sepolia] <escrow> <runtime-sha256> <job> <funding-tx> <settlement-tx>, or [--sepolia] --receipt-only <tx>');
+    }
+    console.log(JSON.stringify(report, null, 2));
   } catch (error) {
-    console.error('Pilot gas evidence unavailable: ' + error.message);
+    console.error('Gas evidence unavailable: ' + error.message);
     process.exitCode = 1;
   }
 }

@@ -1,0 +1,7 @@
+{
+  "name": "rise-sepolia-rehearsal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "viem": "2.21.55" }
+}
