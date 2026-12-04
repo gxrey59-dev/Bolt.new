@@ -58,6 +58,7 @@ const ProfitHistory = lazy(() => import("@/components/ProfitHistory"));
 const RevenueSprintDashboard = lazy(
   () => import("@/components/RevenueSprintDashboard"),
 );
+const PowerStation = lazy(() => import("@/features/xmen/PowerStation"));
 const OmniController = lazy(() => import("@/components/OmniController"));
 const BillionRoadmap = lazy(() => import("@/components/BillionRoadmap"));
 const WithdrawalPanel = lazy(() => import("@/components/WithdrawalPanel"));
@@ -121,7 +122,7 @@ export default function WorkspacePanel({
   useVisibilityPolling(
     refreshDashboard,
     10_000,
-    operatorStatus === "operator" && panel !== "play" && panel !== "wolverine",
+    operatorStatus === "operator" && panel !== "play" && panel !== "wolverine" && panel !== "x-men",
   );
 
   function renderPanel(id: TabId) {
@@ -234,6 +235,8 @@ export default function WorkspacePanel({
             <WithdrawalPanel />
           </OperatorGate>
         );
+      case "x-men":
+        return <OperatorGate status={operatorStatus}><PowerStation /></OperatorGate>;
       case "wolverine":
         return <OperatorGate status={operatorStatus}><OmniController recoveryView /></OperatorGate>;
       case "roadmap":

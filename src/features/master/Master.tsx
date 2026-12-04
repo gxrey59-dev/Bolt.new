@@ -14,6 +14,7 @@ import {
   Activity,
   Bell,
   CircleStop,
+  Orbit,
   Command as Cmd,
   Copy,
   Gamepad2,
@@ -42,6 +43,7 @@ import { screens, type Screen } from "./screens";
 import { activeDeckSection, cockpitScreens, deckLabels, deckSections, isCockpitScreen, type CockpitScreen } from "./deckSections";
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import DeckEvidence from "./DeckEvidence";
+import PowerOverlayHost from "../xmen/PowerOverlayHost";
 import { OracleDock } from "../oracle/OracleDock";
 import { signOutOperator } from "@/lib/operatorAuth";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -164,6 +166,7 @@ export default function Master() {
       <ErrorBoundary label="Pit Lane" resetKey={panel} reloadScreen={panel}>
         <Cockpit panel={panel} switchPanel={switchPanel} getScreen={getScreen} />
       </ErrorBoundary>
+      <PowerOverlayHost />
       <ErrorBoundary label="Oracle" reloadScreen={panel}>
         <OracleDock screens={cockpitScreens} listedScreens={deckLabels} home="pit-lane"
           getScreen={getScreen} onNavigate={switchPanel} />
@@ -932,6 +935,10 @@ function Cockpit({ panel, switchPanel, getScreen }: {
         </div>
         <div className="mc-tools">
           {button("section-play", <><Gamepad2 size={16} /><span className="mc-tool-label">Strategy Table</span></>, "mc-strategy")}
+          <button type="button" className="mc-powers" aria-label="Use X-Men powers" aria-haspopup="dialog" title="Use X-Men powers"
+            onClick={() => window.dispatchEvent(new Event('rise:open-xmen'))}>
+            <Orbit size={16} /><span className="mc-tool-label">Powers</span>
+          </button>
           {button("sections", <><SlidersHorizontal size={16} /><span className="mc-tool-label">Workspace tools</span></>, "mc-sections-toggle")}
           {button("utc", utc ? "UTC" : "LOCAL", "mc-time-tool")}
           <button

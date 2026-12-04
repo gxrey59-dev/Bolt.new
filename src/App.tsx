@@ -3,6 +3,7 @@ import OperatorGate from "@/components/OperatorGate";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { useOperatorSession } from "@/lib/useOperatorSession";
 import { OracleDock } from "@/features/oracle/OracleDock";
+import PowerOverlayHost from "@/features/xmen/PowerOverlayHost";
 import { screens } from "@/features/master/screens";
 
 const Master = lazy(() => import("@/features/master/Master"));
@@ -26,6 +27,7 @@ export default function App() {
               <Practice operator={false} />
             </Suspense>
           </ErrorBoundary>
+          <PowerOverlayHost publicPractice />
           <ErrorBoundary label="Oracle">
             <OracleDock screens={screens} home="play" />
           </ErrorBoundary>

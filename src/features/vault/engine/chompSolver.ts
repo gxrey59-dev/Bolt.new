@@ -1,4 +1,4 @@
-import { SolverInsight, TurnOwner } from '../types/game';
+import type { SolverInsight, TurnOwner } from '../types/game';
 
 export const CHOMP_ROWS = 5;
 export const CHOMP_COLS = 7;

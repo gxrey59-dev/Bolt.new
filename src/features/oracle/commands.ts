@@ -8,7 +8,7 @@ export type GameAction =
   | { kind: 'cell'; cell: string }
   | { kind: 'take'; pile: number; count: number }
   | { kind: 'mode'; mode: 'guided-mastery' | 'guaranteed-win' };
-export type Direction = GameAction | { kind: 'navigate'; screen: string } | { kind: 'metrics' } | {
+export type Direction = GameAction | { kind: 'navigate'; screen: string } | { kind: 'metrics' } | { kind: 'powers' } | {
   kind: 'help';
 } | { kind: 'screens' };
 
@@ -45,6 +45,7 @@ export function parseDirection(text: string, screens: Record<string, string>): D
   if (/^(status|where am i|what.s the score|show (the )?board)$/.test(s)) return { kind: 'status' };
   if (/^(new round|next round|deal( a)? new board)$/.test(s)) return { kind: 'round' };
   if (/^(list (screens|tabs)|show (all )?tabs)$/.test(s)) return { kind: 'screens' };
+  if (/^(?:(?:open|use|show) )?(?:team powers|x[ -]?men powers|powers)$/.test(s)) return { kind: 'powers' };
   if (/^(help|commands|what can you do)$/.test(s)) return { kind: 'help' };
   if (
     /^(metrics|merchant metrics|show (public |merchant )?revenue|what did i earn|how much did (i|we) earn)$/

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { bindGame } from '../../oracle/gameBridge';
+import { bindPowerArena, playsArenaMove } from '../../xmen/arenaBridge';
+import { arenaTactic, type ArenaMove } from '../../xmen/arenaTactics';
 import { arenas } from '../../oracle/commands';
 import { soundEngine } from '../audio/soundEngine';
 import {
@@ -95,6 +97,12 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
   const nimSession = sessions['bullion-stacks'];
   const lockSession = sessions['vault-lock'];
   const activeSession = sessions[arena];
+  const [powerEffect, setPowerEffect] = useState<{
+    session: typeof activeSession; move: ArenaMove; text: string;
+  } | null>(null);
+  const effect = powerEffect?.session === activeSession ? powerEffect : null;
+  const [shieldedSession, setShieldedSession] = useState<typeof activeSession | null>(null);
+  const protectMove = mode === 'guided-mastery' || shieldedSession === activeSession;
 
   const [blunderWarning, setBlunderWarning] = useState<BlunderWarning | null>(null);
   const [autoRunActive, setAutoRunActive] = useState(false);
@@ -516,7 +524,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
       if (gameState !== 'PLAYING' || gridSession.turn !== 'PLAYER' || autoRunActive) return;
       if (col >= gridSession.heights[row]) return;
 
-      if (mode === 'guided-mastery' && isChompMoveBlunder(gridSession.heights, row, col)) {
+      if (protectMove && isChompMoveBlunder(gridSession.heights, row, col)) {
         const optimal = solveChomp(gridSession.heights).bestMove;
         soundEngine.playGuardIntercept();
         vaultStore.update((prev) => ({
@@ -531,7 +539,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
             row === CHOMP_ALARM_ROW && col === CHOMP_ALARM_COL
               ? 'Alarm Bar E1'
               : `Bar ${formatChompCoord(row, col)}`,
-          reason: 'Guided Mastery intercepted a suboptimal staircase cut.',
+          reason: 'The move guard intercepted a suboptimal staircase cut.',
           recommendedSummary: `Cut ${formatChompCoord(optimal.row, optimal.col)}`,
         });
         return;
@@ -540,7 +548,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
       setPaused(false);
       commitChompMove(row, col, 'PLAYER');
     },
-    [autoRunActive, commitChompMove, gameState, gridSession.heights, gridSession.turn, mode]
+    [autoRunActive, commitChompMove, gameState, gridSession.heights, gridSession.turn, protectMove]
   );
 
   const handlePlayerNimSelect = useCallback(
@@ -548,7 +556,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
       if (gameState !== 'PLAYING' || nimSession.turn !== 'PLAYER' || autoRunActive) return;
       if (removeCount <= 0 || removeCount > nimSession.piles[pileIndex]) return;
 
-      if (mode === 'guided-mastery' && isNimMoveBlunder(nimSession.piles, pileIndex, removeCount)) {
+      if (protectMove && isNimMoveBlunder(nimSession.piles, pileIndex, removeCount)) {
         const optimal = solveNim(nimSession.piles).bestMove;
         soundEngine.playGuardIntercept();
         vaultStore.update((prev) => ({
@@ -560,7 +568,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
         }));
         setBlunderWarning({
           attemptedSummary: `${STACK_LABELS[pileIndex]} (-${removeCount})`,
-          reason: 'Guided Mastery intercepted a move that leaves non-zero XOR parity.',
+          reason: 'The move guard intercepted a move that leaves non-zero XOR parity.',
           recommendedSummary: `Take ${optimal.removeCount} from ${STACK_LABELS[optimal.pileIndex]}`,
         });
         return;
@@ -569,7 +577,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
       setPaused(false);
       commitNimMove(pileIndex, removeCount, 'PLAYER');
     },
-    [autoRunActive, commitNimMove, gameState, mode, nimSession.piles, nimSession.turn]
+    [autoRunActive, commitNimMove, gameState, protectMove, nimSession.piles, nimSession.turn]
   );
 
   const handlePlayerLockSelect = useCallback(
@@ -577,7 +585,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
       if (gameState !== 'PLAYING' || lockSession.turn !== 'PLAYER' || autoRunActive) return;
       if (lockSession.board[index] !== null) return;
 
-      if (mode === 'guided-mastery' && isLockMoveBlunder(lockSession.board, index)) {
+      if (protectMove && isLockMoveBlunder(lockSession.board, index)) {
         const optimal = solveLock(lockSession.board, 'PLAYER').bestMove;
         soundEngine.playGuardIntercept();
         vaultStore.update((prev) => ({
@@ -589,7 +597,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
         }));
         setBlunderWarning({
           attemptedSummary: `Dial ${LOCK_CELL_LABELS[index]}`,
-          reason: 'Guided Mastery intercepted a dial that gives away lane priority.',
+          reason: 'The move guard intercepted a dial that gives away lane priority.',
           recommendedSummary: `Seal ${LOCK_CELL_LABELS[optimal]}`,
         });
         return;
@@ -598,8 +606,39 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
       setPaused(false);
       commitLockMove(index, 'PLAYER');
     },
-    [autoRunActive, commitLockMove, gameState, lockSession.board, lockSession.turn, mode]
+    [autoRunActive, commitLockMove, gameState, lockSession.board, lockSession.turn, protectMove]
   );
+
+  useLayoutEffect(() => {
+    const position = () => {
+      const current = vaultStore.getSnapshot();
+      if (current.gameState !== 'PLAYING' || current.activeArena !== arena || current.winMode !== mode ||
+          current.sessions[arena] !== activeSession || activeSession.turn !== 'PLAYER' || activeSession.completed || autoRunActive) return null;
+      return current;
+    };
+    return bindPowerArena({ position, apply(id, signal) {
+      const current = position();
+      if (!current) return 'Wait for your turn, then start a new operation.';
+      const board = arena === 'vault-grid' ? { arena, heights: gridSession.heights }
+        : arena === 'bullion-stacks' ? { arena, piles: nimSession.piles } : { arena, board: lockSession.board };
+      const plan = arenaTactic(id, signal, board, activeSession.history[0]?.summary);
+      if (!plan) return 'No playable power move remains on this board.';
+      if (playsArenaMove(id)) {
+        const move = plan.move;
+        if (move.arena === 'vault-grid') handlePlayerChompSelect(move.row, move.col);
+        else if (move.arena === 'bullion-stacks') handlePlayerNimSelect(move.pileIndex, move.removeCount);
+        else handlePlayerLockSelect(move.index);
+        if (vaultStore.getSnapshot().sessions[arena].history.length <= activeSession.history.length) {
+          return 'The normal move guard intercepted this play. Your turn is open.';
+        }
+      }
+      if (id === 'shield') setShieldedSession(activeSession);
+      if (id === 'restore') setBlunderWarning(null);
+      setPowerEffect({ session: activeSession, ...plan });
+      return plan.text;
+    } });
+  }, [activeSession, arena, mode, autoRunActive, gridSession.heights, nimSession.piles, lockSession.board,
+    handlePlayerChompSelect, handlePlayerNimSelect, handlePlayerLockSelect]);
 
   const executePlayerOptimalMove = useCallback(() => {
     if (gameState !== 'PLAYING' || activeSession.turn !== 'PLAYER') return;
@@ -803,7 +842,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
         if (arena !== 'bullion-stacks' || action.count > nimSession.piles[action.pile]) return 'That stack move is unavailable.';
         handlePlayerNimSelect(action.pile,action.count);
       }
-      return vaultStore.getSnapshot().sessions[arena].history.length > previous ? status() : 'Guided Mastery intercepted the move. Ask for a hint.';
+      return vaultStore.getSnapshot().sessions[arena].history.length > previous ? status() : 'The move guard intercepted the play. Ask for a hint.';
     }});
   });
 
@@ -848,6 +887,10 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
           </div>
 
           {scoutStatus && <p role="status" className="text-xs text-emerald-200">{scoutStatus}</p>}
+          <button type="button" onClick={() => window.dispatchEvent(new Event('rise:open-xmen'))}
+            className="rounded-lg border border-amber-300/50 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-300/10">
+            Use X-Men powers
+          </button>
           {/* Win Guarantee Mode Switch */}
           <div
             role="group"
@@ -944,6 +987,9 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
               </div>
             </div>
 
+            {effect && <p role="status" className="mb-4 rounded-lg border border-amber-300/30 px-3 py-2 text-sm text-amber-100">
+              {effect.text}
+            </p>}
             {blunderWarning && (
               <div
                 role="alert"
@@ -993,7 +1039,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
                   disabled={
                     gridSession.turn !== 'PLAYER' || gameState !== 'PLAYING' || autoRunActive
                   }
-                  hintMove={chompHint}
+                  hintMove={effect?.move.arena === 'vault-grid' ? effect.move : chompHint}
                   lastMove={gridSession.lastMove}
                   onSelectBar={handlePlayerChompSelect}
                 />
@@ -1005,7 +1051,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
                   disabled={
                     nimSession.turn !== 'PLAYER' || gameState !== 'PLAYING' || autoRunActive
                   }
-                  hintMove={nimHint}
+                  hintMove={effect?.move.arena === 'bullion-stacks' ? effect.move : nimHint}
                   onTakeChips={handlePlayerNimSelect}
                 />
               )}
@@ -1017,7 +1063,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
                   disabled={
                     lockSession.turn !== 'PLAYER' || gameState !== 'PLAYING' || autoRunActive
                   }
-                  hintIndex={lockHint}
+                  hintIndex={effect?.move.arena === 'vault-lock' ? effect.move.index : lockHint}
                   onSelectCell={handlePlayerLockSelect}
                 />
               )}

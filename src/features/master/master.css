@@ -814,3 +814,5 @@
   .mc-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .mc .mc-tabs button { font-size: 9.5px; letter-spacing: .01em; padding-inline: 1px; }
 }
+
+.mc .mc-tools .mc-powers { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }

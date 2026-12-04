@@ -1,4 +1,4 @@
-import { SolverInsight, TurnOwner } from '../types/game';
+import type { SolverInsight, TurnOwner } from '../types/game';
 
 export interface NimMove {
   pileIndex: number;

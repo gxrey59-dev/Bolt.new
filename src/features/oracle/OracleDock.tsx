@@ -21,7 +21,7 @@ type Props = {
   onNavigate?: (screen: string) => void;
 };
 const help =
-  'Try “list tabs”, “open Performance”, “show public revenue”, “God mode”, “play all three arenas”, “open Vault Lock”, “play B2”, “take 2 from stack A”, “hint” or “pause”. To connect ChatGPT, type “pair” or tap “Pair with my ChatGPT”.';
+  'Try “list tabs”, “open X-Men powers”, “open Performance”, “show public revenue”, “God mode”, “play all three arenas”, “open Vault Lock”, “play B2”, “take 2 from stack A”, “hint” or “pause”. To connect ChatGPT, type “pair” or tap “Pair with my ChatGPT”.';
 
 async function hostCall(path: string, host = '', body = {}) {
   const response = await fetch(edge + 'oracle-workspace/' + path, {
@@ -82,6 +82,10 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
     }
     if (action.kind === 'screens') return (listedScreens ?? Object.values(screens)).join(', ');
     if (action.kind === 'help') return help;
+    if (action.kind === 'powers' || (action.kind === 'navigate' && action.screen === 'x-men' && onGameScreen())) {
+      window.dispatchEvent(new Event('rise:open-xmen'));
+      return 'Opened X-Men powers.';
+    }
     if (action.kind === 'navigate') {
       navigate(action.screen);
       return 'Opened ' + screens[action.screen] + '. Restricted screens may require operator sign-in.';

@@ -1,4 +1,4 @@
-import { SolverInsight, TurnOwner } from '../types/game';
+import type { SolverInsight, TurnOwner } from '../types/game';
 
 export type LockCell = TurnOwner | null;
 
