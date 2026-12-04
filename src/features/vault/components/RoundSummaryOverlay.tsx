@@ -1,9 +1,12 @@
 import { ArrowRight, RotateCcw, Trophy } from 'lucide-react';
+import { RoundBuyerOffer } from './RoundBuyerOffer';
 import { ARENA_LIST, RoundSummaryData } from '../types/game';
 
 interface RoundSummaryOverlayProps {
   summary: RoundSummaryData;
   streak: number;
+  workStatus: string;
+  onReviewWork: () => void;
   onPlayAgain: () => void;
   onSwitchMode: () => void;
 }
@@ -11,6 +14,8 @@ interface RoundSummaryOverlayProps {
 export function RoundSummaryOverlay({
   summary,
   streak,
+  workStatus,
+  onReviewWork,
   onPlayAgain,
   onSwitchMode,
 }: RoundSummaryOverlayProps) {
@@ -23,7 +28,7 @@ export function RoundSummaryOverlay({
       aria-labelledby="round-summary-title"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[#E5C17B]/28 bg-[#0D2119] p-7 shadow-2xl">
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E5C17B]/28 bg-[#0D2119] p-7 shadow-2xl">
         <div className="flex items-center gap-2.5 text-sm font-medium text-[#D4A843]">
           <Trophy className="h-4 w-4 shrink-0" />
           <span>
@@ -37,7 +42,10 @@ export function RoundSummaryOverlay({
         >
           {summary.headline}
         </h2>
-        <p className="mt-2.5 text-sm leading-relaxed text-[#C2D1C8]">Round finished. No money was earned or moved by playing.</p>
+        <p className="mt-2.5 text-sm leading-relaxed text-[#C2D1C8]">Practice round complete. A buyer can use the link below to order from RISE.</p>
+        <RoundBuyerOffer key={summary.arena} arena={summary.arena} />
+        {workStatus && <p role="status" className="mt-2 text-sm text-emerald-200">{workStatus}</p>}
+        <button type="button" className="mt-4 rounded-lg bg-emerald-300 px-4 py-2 font-semibold text-zinc-950" onClick={onReviewWork}>Open live work</button>
         <div className="mt-4 flex flex-wrap gap-4 text-xs text-[#9AB0A4] tabular-nums">
           <span>Win streak: {streak}</span>
           <span>Turns played: {summary.movesPlayed}</span>
@@ -51,7 +59,7 @@ export function RoundSummaryOverlay({
             className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#D4A843] px-5 py-2.5 text-sm font-semibold text-[#091812] transition-colors duration-150 hover:bg-[#E5BC5E] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C17B]"
           >
             <RotateCcw className="h-4 w-4" />
-            <span>Next Guaranteed Round</span>
+            <span>Next practice round</span>
           </button>
 
           <button

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { vaultCall } from '../api';
 
 interface LedgerScore {
@@ -14,6 +14,7 @@ function isLedgerScore(value: LedgerScore | null): value is LedgerScore {
 }
 
 export function RevenueScore({ revision }: { revision: number }) {
+  const titleId = useId();
   const [score, setScore] = useState<LedgerScore | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
 
@@ -37,8 +38,8 @@ export function RevenueScore({ revision }: { revision: number }) {
   }, [revision]);
 
   return (
-    <section aria-labelledby="revenue-score-title" className="rounded-xl border border-emerald-400/30 bg-emerald-950/25 p-5">
-      <h2 id="revenue-score-title" className="text-sm font-semibold uppercase tracking-wider text-emerald-300">Verified revenue score</h2>
+    <section aria-labelledby={titleId} className="rounded-xl border border-emerald-400/30 bg-emerald-950/25 p-5">
+      <h2 id={titleId} className="text-sm font-semibold uppercase tracking-wider text-emerald-300">Verified revenue score</h2>
       <div role="status" className="mt-2 font-mono text-3xl font-bold text-white">
         {score ? usd.format(score.verifiedOrdersRevenueUsd) : status === 'unavailable' ? 'Unavailable' : 'Checking ledger…'}
       </div>

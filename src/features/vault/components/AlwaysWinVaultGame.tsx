@@ -64,6 +64,9 @@ import {
 } from '../types/game';
 import { BullionStacksBoard } from './BullionStacksBoard';
 import { ProofRulesModal } from './ProofRulesModal';
+import OmniController from '@/components/OmniController';
+import { RevenueScore } from './RevenueScore';
+import { RoundBuyerOffer } from './RoundBuyerOffer';
 import { RoundSummaryOverlay } from './RoundSummaryOverlay';
 import { VaultGridBoard } from './VaultGridBoard';
 import { VaultLedgerPanel } from './VaultLedgerPanel';
@@ -77,8 +80,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
   const scanning = useRef(false);
 
   // The operator RPC deduplicates scan requests and enforces its existing cooldown.
-  async function selectGodMode() {
-    vaultStore.update(previous => ({ ...previous, winMode: 'guaranteed-win' }));
+  const requestPaidWork = useCallback(async () => {
     if (!operator || scanning.current) return;
     scanning.current = true;
     setScoutStatus('Requesting a paid-work scan…');
@@ -91,7 +93,16 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
         data.action === 'scan_complete' ? 'Paid-work scan completed.' : 'Automatic paid-work scan scheduled.');
     } catch { setScoutStatus('Paid-work scan could not be confirmed.'); }
     finally { scanning.current = false; }
+  }, [operator]);
+
+  function selectGodMode() {
+    vaultStore.update(previous => ({ ...previous, winMode: 'guaranteed-win' }));
+    return requestPaidWork();
   }
+
+  const [liveWork, setLiveWork] = useState(false);
+  const workPanel = useRef<HTMLElement>(null);
+  const [reviewedRound, setReviewedRound] = useState<typeof roundSummary>(null);
 
   const gridSession = sessions['vault-grid'];
   const nimSession = sessions['bullion-stacks'];
@@ -213,9 +224,9 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
           },
         };
       });
-
+      void requestPaidWork();
     },
-    [clearScheduledTimers]
+    [clearScheduledTimers, requestPaidWork]
   );
 
   const commitChompMove = useCallback(
@@ -848,6 +859,16 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
 
   return (
     <div className="space-y-6">
+      <section ref={workPanel} tabIndex={-1} aria-label="Live work" className="rounded-xl border border-emerald-800 p-4 text-sm text-zinc-200">
+        <button type="button" aria-expanded={liveWork} className="font-semibold text-emerald-300 underline" onClick={() => setLiveWork(open => !open)}>
+          {liveWork ? 'Close live work' : 'Open live work'}
+        </button>
+        <p className="mt-1">Prepare a buyer link for this arena. Operators can also scout paid work and check settled checkout revenue.</p>
+        {liveWork && <div className="mt-3 space-y-3">
+          <RoundBuyerOffer key={arena} arena={arena} />
+          {operator ? <><OmniController /><RevenueScore revision={0} /></> : <a className="underline" href="#pit-lane">Sign in for the work scout and checkout ledger</a>}
+        </div>}
+      </section>
       {/* Arena & Win Engine Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5C17B]/14 pb-5">
         <div>
@@ -1149,9 +1170,15 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
         </div>
       </div>
 
-      {gameState === 'ROUND_SUMMARY' && roundSummary && (
+      {gameState === 'ROUND_SUMMARY' && roundSummary && roundSummary !== reviewedRound && (
         <RoundSummaryOverlay
           summary={roundSummary}
+          workStatus={operator ? scoutStatus : ''}
+          onReviewWork={() => {
+            setReviewedRound(roundSummary);
+            setLiveWork(true);
+            workPanel.current?.focus();
+          }}
           streak={stats.currentStreak}
           onPlayAgain={() => handleDealNextRound(arena)}
           onSwitchMode={() =>
