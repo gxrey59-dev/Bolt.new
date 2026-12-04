@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { scoutRecovery } from '@/lib/scoutRecovery';
 import { supabase } from '@/lib/supabase';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
+import FiveEngineStatus from './FiveEngineStatus';
 
 interface Opportunity {
   slug: string;
@@ -82,6 +83,7 @@ export default function OmniController({ recoveryView = false }: { recoveryView?
           {running ? 'Requesting…' : 'Queue opportunity scan'}
         </button>
       </div>
+      {recoveryView && <FiveEngineStatus />}
       <p className="text-sm text-zinc-400">Superteam and MoltJobs scan independently. Each keeps its last completed report while it retries failed reads.</p>
       {error && <p role="alert" className="text-sm text-amber-300">Controller status unavailable. Any results below are from the last successful read.</p>}
       <div aria-live="polite" className="space-y-2 text-sm">

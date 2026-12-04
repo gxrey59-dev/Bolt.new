@@ -21,8 +21,8 @@ export async function signOutOperator(): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function checkIsOperator(): Promise<boolean> {
-  const { data, error } = await supabase.rpc('is_app_operator');
+export async function checkIsOperator(signal: AbortSignal): Promise<boolean> {
+  const { data, error } = await supabase.rpc('is_app_operator').abortSignal(signal);
   if (error) throw new Error(error.message);
   return data === true;
 }

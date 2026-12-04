@@ -12,6 +12,20 @@
 
 Don't blend Stripe price, tax, credits or router compute cost into the Base merchant's economics. Gross receipts are not net profit.
 
+## Five headless engines
+
+After applying `20261205025000_rise_five_engines.sql`, open **Wolverine** in the private workspace (or ask Oracle to “open Wolverine”). The read-only status panel separates the latest scheduled tick from the latest worker result. A running clock does not prove that a provider scan succeeded. `No candidates` means there was nothing to verify, not that the proof engine failed.
+
+| Engine | Scheduled job | Work |
+|---|---|---|
+| Superteam scout | `rise-omni-controller` | Discover listings for review. |
+| MoltJobs scout | `rise-moltjobs-scout` | Screen open paid listings, with no bid or application. |
+| TaskMarket scout | `rise-taskmarket-scout` | Screen public bounty briefs and provider-reported rewards, with no submission. |
+| Escrow proof | `rise-escrow-proof` | Check reported MoltJobs funding against finalized Base data. A proof is not a payout. |
+| Pit watchdog | `rise-pit-radio-watchdog` | Alert or expire unpaid private leases and deadlines. |
+
+The migration keeps the previous cadence. It replaces the shared MoltJobs command rather than leaving a second copy active. For rollback, disable the two new cron jobs before restoring the previous shared command to `rise-moltjobs-scout`. Don't change operator permissions, trading, payouts, or the merchant release hold to troubleshoot these engines.
+
 ## Verified-job gas flywheel
 
 **Intended operating mode.** Gas is self-funded via treasury accumulation. It is not enabled on mainnet. The **0.002 ETH** one-time bootstrap is a seed loan from Rey, not income or a recurring commitment. The one-job measurement does not activate the flywheel.

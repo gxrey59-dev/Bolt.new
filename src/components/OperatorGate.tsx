@@ -6,6 +6,7 @@ import { hasDatabaseAccess } from '@/lib/supabase';
 
 interface Props {
   status: OperatorStatus;
+  onRetry?: () => void;
   children: ReactNode;
   allowSignup?: boolean;
 }
@@ -14,12 +15,26 @@ type Mode = 'sign-in' | 'sign-up';
 
 const inputClass = 'w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20';
 
-export default function OperatorGate({ status, children, allowSignup = true }: Props) {
+export default function OperatorGate({ status, onRetry, children, allowSignup = true }: Props) {
   if (status === 'operator') return <>{children}</>;
   if (status === 'loading') {
     return (
-      <div className="flex justify-center py-24 text-zinc-500">
-        <Loader2 className="h-5 w-5 animate-spin" />
+      <div role="status" className="flex items-center justify-center gap-2 py-24 text-zinc-400">
+        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+        Verifying operator access…
+      </div>
+    );
+  }
+  if (status === 'unavailable') {
+    return (
+      <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8">
+        <div role="alert" className="space-y-1">
+          <h2 className="text-base font-semibold text-zinc-100">Operator verification is unavailable</h2>
+          <p className="text-sm text-zinc-400">The workspace remains locked until access is verified.</p>
+        </div>
+        {onRetry && <button type="button" onClick={onRetry} className="rounded-lg border border-zinc-700 px-4 py-2.5 text-sm text-zinc-100 hover:bg-zinc-800">
+          Retry verification
+        </button>}
       </div>
     );
   }

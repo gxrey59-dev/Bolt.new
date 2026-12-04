@@ -21,8 +21,10 @@ async function exercise(browser) {
   }, { jwt, userId });
   let badQueue = true;
   let blockWorkspace = true;
+  let blockEngineStatus = false;
   const controls = [];
   const scanRequests = [];
+  const engineRequests = [];
   const unexpectedWrites = [];
   await page.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname;
@@ -31,8 +33,17 @@ async function exercise(browser) {
       return route.continue();
     }
     let result = [];
+    let status = 200;
     if (req.method() !== 'OPTIONS') {
       if (path.endsWith('/rpc/is_app_operator')) result = true;
+      else if (path.endsWith('/rpc/rise_engine_status')) {
+        engineRequests.push(req.method());
+        const checkedAt = new Date().toISOString();
+        status = blockEngineStatus ? 503 : 200;
+        result = { version: 1, checkedAt, engines: ['superteam','moltjobs','taskmarket','escrow_proof','pit_watchdog']
+          .map(id => ({ id, outcome: id === 'escrow_proof' ? 'no_candidates' : 'complete', observedAt: checkedAt,
+            clock: id === 'taskmarket' ? 'stale' : 'running', tickAt: checkedAt })) };
+      }
       else if (path.endsWith('/rpc/rise_omni_control')) {
         scanRequests.push(req.postDataJSON());
         const stamp = new Date().toISOString();
@@ -55,7 +66,7 @@ async function exercise(browser) {
         factions: [], signals: [], sweeps: [], breakers: [], sentiment: null, audit: [],
       };
     }
-    await route.fulfill({ json: result, headers: {
+    await route.fulfill({ status, json: result, headers: {
       'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*',
       'Access-Control-Allow-Methods': 'GET, POST, HEAD, OPTIONS',
     } });
@@ -110,6 +121,15 @@ async function exercise(browser) {
   await page.getByText('Superteam · Provider unavailable · retry scheduled').waitFor();
   await page.getByText(/Last completed scan checked 8 listings. Historical report/).waitFor();
   await page.getByText(/^Latest report.*5 checked/).waitFor();
+  await page.getByRole('heading', { name: 'Five headless engines' }).waitFor();
+  const escrow = page.getByRole('listitem').filter({ hasText: 'Escrow proof' });
+  await escrow.getByText('No candidates · Clock running').waitFor();
+  await page.getByRole('listitem').filter({ hasText: 'TaskMarket scout' }).getByText('Complete · Clock stale').waitFor();
+  blockEngineStatus = true;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByRole('alert').filter({ hasText: 'Showing stale data from the last successful read.' }).waitFor();
+  await escrow.getByText('No candidates · Clock running').waitFor();
+  assert.ok(engineRequests.length >= 2 && engineRequests.every(method => method === 'GET'));
   assert.ok(scanRequests.length > 0);
   assert.ok(scanRequests.every(row => row.run_now === false), 'opening Wolverine scheduled a job');
   assert.equal(controls.length, 1, 'recovery replayed a control operation');
@@ -124,6 +144,6 @@ async function exercise(browser) {
   });
   try {
     await exercise(browser);
-    console.log('PASS Wolverine UI: panel containment, live Oracle, navigation, manual rebuild, lazy import recovery and single control submission');
+    console.log('PASS Wolverine UI: panel recovery and five-engine GET status, with stale readback when refresh fails');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

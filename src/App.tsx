@@ -12,14 +12,14 @@ const Master = lazy(() => import("@/features/master/Master"));
 const Practice = lazy(() => import("@/features/vault/PlayVault"));
 
 export default function App() {
-  const { status } = useOperatorSession();
+  const { status, retry } = useOperatorSession();
   const [route, setRoute] = useState(location.hash);
   useEffect(() => {
     const sync = () => setRoute(location.hash);
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  const publicView = status !== "operator" && status !== "loading";
+  const publicView = status === "signed-out" || status === "signed-in";
   const practice = route === "#play" && publicView;
   if (route === "#daemon-capital" && publicView) return (
     <ErrorBoundary label="Daemon Capital">
@@ -51,7 +51,7 @@ export default function App() {
           </ErrorBoundary>
         </>
       ) : (
-        <OperatorGate status={status} allowSignup={false}>
+        <OperatorGate status={status} onRetry={retry} allowSignup={false}>
           <Suspense fallback={<p role="status">Loading Pit Lane…</p>}>
             <Master />
           </Suspense>

@@ -35,10 +35,10 @@ export function PrivateCatalog() {
 }
 
 export function PrivateCollectibles() {
-  const { status } = useOperatorSession();
+  const { status, retry } = useOperatorSession();
   return <main className="mx-auto max-w-2xl space-y-5 px-4 py-12">
     <h1 className="text-2xl font-semibold text-pink-200">RISE Editions · Private Archive</h1>
-    <OperatorGate status={status} allowSignup={false}><PrivateCatalog /></OperatorGate>
+    <OperatorGate status={status} onRetry={retry} allowSignup={false}><PrivateCatalog /></OperatorGate>
   </main>;
 }
 
