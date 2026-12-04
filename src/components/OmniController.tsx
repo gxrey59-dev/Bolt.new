@@ -2,6 +2,14 @@ import { useCallback, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
 
+interface Opportunity {
+  slug: string;
+  title: string;
+  token: string;
+  reward: number;
+  deadline: string;
+}
+
 interface Result {
   action: string | null;
   nextRunAt: string;
@@ -24,7 +32,8 @@ interface Result {
   } | null;
   latestEvidence: {
     listingsChecked: number;
-    reviewCandidates: { slug: string; title: string; token: string; reward: number; deadline: string }[];
+    reviewCandidates: Opportunity[];
+    humanReviewCandidates?: Opportunity[];
   } | null;
 }
 const time = (value: string) => new Date(value).toLocaleString();
@@ -72,7 +81,7 @@ export default function OmniController() {
           <p className="text-zinc-200">{summary}</p>
           {!result.pending && <p className="text-zinc-400">Next automatic scan {time(result.nextRunAt)}</p>}
           {result.lastSuccessAt && <p className="text-zinc-400">Last completed {time(result.lastSuccessAt)}</p>}
-          {result.latestEvidence && <p className="text-zinc-400">Last completed scan checked {result.latestEvidence.listingsChecked} listings and found {result.latestEvidence.reviewCandidates.length} shortlisted for review.</p>}
+          {result.latestEvidence && <p className="text-zinc-400">Checked {result.latestEvidence.listingsChecked} listings. {result.latestEvidence.reviewCandidates.length} accept agent submissions.</p>}
         </> : !error && <p className="text-zinc-400">Loading controller status…</p>}
       </div>
       {bridge && (
@@ -97,6 +106,20 @@ export default function OmniController() {
             <li key={slug} className="rounded-md bg-zinc-950 p-3 text-sm text-zinc-200">{title} · {reward} {token} listed · deadline {time(deadline)}</li>
           ))}
         </ul>
+      )}
+      {Boolean(result?.latestEvidence?.humanReviewCandidates?.length) && (
+        <section className="space-y-2">
+          <h4 className="text-sm font-semibold text-zinc-200">Opportunities for you to enter personally</h4>
+          <p className="text-xs text-zinc-400">Open the brief for eligibility, prize splits and submission terms.</p>
+          <ul className="space-y-2">
+            {result?.latestEvidence?.humanReviewCandidates?.map(({ slug, title, reward, token, deadline }) => (
+              <li key={slug} className="rounded-md bg-zinc-950 p-3 text-sm text-zinc-200">
+                <a className="underline" href={`https://superteam.fun/earn/listing/${encodeURIComponent(slug)}`} target="_blank" rel="noreferrer">{title}</a>
+                <span> · {reward} {token} listed · due {time(deadline)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </section>
   );
