@@ -134,14 +134,50 @@ function Zone({
   );
 }
 
+// Inline panel JSX must run inside the boundary, not while rendering the shell.
+function DeckContent({ children }: { children: () => ReactNode }) {
+  return <>{children()}</>;
+}
+
 export default function Master() {
-  const s = useConsole(),
-    snap = s.snapshot;
   const [panel, setPanel] = useState<CockpitScreen>(() => {
     const id = location.hash.slice(1);
     return isCockpitScreen(id) ? id : "pit-lane";
   });
   const panelRef = useRef<CockpitScreen>(panel);
+  const switchPanel = useCallback((id: string) => {
+    if (isCockpitScreen(id)) {
+      const target = id === "deck-command" ? "pit-lane" : id;
+      panelRef.current = target;
+      setPanel(target);
+    }
+  }, []);
+  useEffect(() => {
+    const sync = () => switchPanel(location.hash.slice(1));
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [switchPanel]);
+
+  const getScreen = useCallback(() => panelRef.current, []);
+  return (
+    <main className="mc" aria-label="RISE Pit Lane operator cockpit">
+      <ErrorBoundary label="Pit Lane" resetKey={panel} reloadScreen={panel}>
+        <Cockpit panel={panel} switchPanel={switchPanel} getScreen={getScreen} />
+      </ErrorBoundary>
+      <ErrorBoundary label="Oracle" reloadScreen={panel}>
+        <OracleDock screens={cockpitScreens} listedScreens={deckLabels} home="pit-lane"
+          getScreen={getScreen} onNavigate={switchPanel} />
+      </ErrorBoundary>
+    </main>
+  );
+}
+
+function Cockpit({ panel, switchPanel, getScreen }: {
+  panel: CockpitScreen;
+  switchPanel: (id: string) => void;
+  getScreen: () => CockpitScreen;
+}) {
+  const s = useConsole(), snap = s.snapshot;
   const hedgeStart = useRef<HTMLDivElement>(null);
   const railPolicy = useRef<HTMLDivElement>(null);
   const focusHouseRegion = (region: "hedge" | "policy") => requestAnimationFrame(() => {
@@ -151,13 +187,6 @@ export default function Master() {
   });
   const deck = activeDeckSection(panel);
   const reducedMotion = useReducedMotion();
-  const switchPanel = useCallback((id: string) => {
-    if (isCockpitScreen(id)) {
-      const target = id === "deck-command" ? "pit-lane" : id;
-      panelRef.current = target;
-      setPanel(target);
-    }
-  }, []);
   function moveTab(event: ReactKeyboardEvent<HTMLDivElement>) {
     const current = deckSections.indexOf(deck ?? "command");
     const next = event.key === "Home" ? 0 : event.key === "End" ? deckSections.length - 1
@@ -169,11 +198,6 @@ export default function Master() {
     switchPanel(`deck-${id}`);
     document.getElementById(`rise-tab-${id}`)?.focus();
   }
-  useEffect(() => {
-    const sync = () => switchPanel(location.hash.slice(1));
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, [switchPanel]);
 
   const [filter, setFilter] = useState("all"),
     [query, setQuery] = useState(""),
@@ -204,8 +228,8 @@ export default function Master() {
   const [offset, setOffset] = useState(0),
     [height, setHeight] = useState(600);
   const input = useRef<HTMLInputElement>(null),
-    list = useRef<HTMLDivElement>(null),
-    detail = useRef<HTMLDivElement>(null),
+    [list, setList] = useState<HTMLDivElement | null>(null),
+    [detail, setDetail] = useState<HTMLDivElement | null>(null),
     cmdInput = useRef<HTMLInputElement>(null);
   const [detailHeight, setDetailHeight] = useState(0);
   const lock = useRef(false);
@@ -347,14 +371,14 @@ export default function Master() {
     setSelected(null);
     setReveal(null);
     setOffset(0);
-    list.current?.scrollTo(0, 0);
+    list?.scrollTo(0, 0);
   };
   const search = (v: string) => {
     setQuery(v);
     setSelected(null);
     setReveal(null);
     setOffset(0);
-    list.current?.scrollTo(0, 0);
+    list?.scrollTo(0, 0);
   };
   const close = useCallback(() => {
     setPalette(false);
@@ -367,7 +391,7 @@ export default function Master() {
     setConfirm("");
   }, []);
   useLayoutEffect(() => {
-    const el = list.current;
+    const el = list;
     if (!el?.clientHeight || !reveal || reveal.seq !== selected || idx < 0 ||
       (deck !== "command" && deck !== "stream")) return;
     setReveal(null);
@@ -376,21 +400,21 @@ export default function Master() {
       el.scrollTop = top;
       setOffset(el.scrollTop);
     }
-  }, [deck, idx, reveal, selected]);
+  }, [deck, idx, list, reveal, selected]);
   useEffect(() => {
-    const el = list.current;
+    const el = list;
     if (!el) return;
     const ob = new ResizeObserver(() => setHeight(el.clientHeight));
     ob.observe(el);
     return () => ob.disconnect();
-  }, []);
+  }, [list]);
   useEffect(() => {
-    const el = detail.current;
+    const el = detail;
     if (!el) return;
     const ob = new ResizeObserver(() => setDetailHeight(el.offsetHeight));
     ob.observe(el);
     return () => ob.disconnect();
-  }, [selected, idx, start, end]);
+  }, [detail]);
   useEffect(() => {
     if (!confirm) return;
     const t = setTimeout(() => setConfirm(""), 5000);
@@ -423,14 +447,14 @@ export default function Master() {
         )
       ) {
         e.preventDefault();
-        const current = activeDeckSection(panelRef.current);
+        const current = activeDeckSection(getScreen());
         if (current !== "command" && current !== "stream") switchPanel("deck-stream");
         requestAnimationFrame(() => input.current?.focus());
       }
     };
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [close, switchPanel]);
+  }, [close, getScreen, switchPanel]);
   const wallet = s.stale ? null : escrow ?? snap?.ownerWallet ?? null;
   const actions: Action[] = [];
   function add(
@@ -803,7 +827,7 @@ export default function Master() {
       .slice()
       .reverse();
     return (
-      <div className="mc-job-detail" ref={detail}>
+      <div className="mc-job-detail" ref={setDetail}>
         <h3>Job detail</h3>
         <dl>
           {dt("Job ID", j.id)}
@@ -881,7 +905,7 @@ export default function Master() {
     );
   }
   return (
-    <main className="mc" aria-label="RISE Pit Lane operator cockpit">
+    <>
       <header className="mc-kill">
         <h1>
           <Activity size={19} />
@@ -984,7 +1008,7 @@ export default function Master() {
             {button("section-pit-lane", "Back to Command")}
           </Zone>
           <div className="mc-scroll">
-            <ErrorBoundary key={panel}>
+            <ErrorBoundary key={panel} label={screens[panel as Screen]} reloadScreen={panel}>
               <Suspense fallback={<p>Loading section…</p>}>
                 <WorkspacePanel panel={panel as Screen} switchTab={switchPanel} />
               </Suspense>
@@ -994,6 +1018,8 @@ export default function Master() {
       )}
       <div className="mc-content" role={deck ? "tabpanel" : undefined} id={deck ? `rise-panel-${deck}` : undefined}
         aria-labelledby={deck ? `rise-tab-${deck}` : undefined} tabIndex={deck ? 0 : undefined} hidden={!deck}>
+      <ErrorBoundary label={deck?.toUpperCase()} resetKey={panel} reloadScreen={panel}>
+      <DeckContent>{() => <>
       <div className="mc-work" data-deck-view={deck ?? ""}>
         <section className="mc-fleet">
           <Zone icon={<Users />} title="Fleet">
@@ -1117,7 +1143,7 @@ export default function Master() {
           </div>
           <div
             className="mc-events"
-            ref={list}
+            ref={setList}
             onScroll={(e) => setOffset(e.currentTarget.scrollTop)}
           >
             {!items.length && (
@@ -1266,7 +1292,7 @@ export default function Master() {
             </div>
             <div className="mc-house-content">
             {deck === "house" && <div ref={hedgeStart} tabIndex={-1}>
-              <ErrorBoundary><Suspense fallback={<p className="mc-hedge-loading" role="status">Loading Hedge Desk…</p>}>
+              <ErrorBoundary label="Hedge Desk" reloadScreen={panel}><Suspense fallback={<p className="mc-hedge-loading" role="status">Loading Hedge Desk…</p>}>
                 <HedgeDesk onRailPolicy={() => focusHouseRegion("policy")} />
               </Suspense></ErrorBoundary>
             </div>}
@@ -1419,14 +1445,9 @@ export default function Master() {
           </p>
         </section>
       )}
+      </>}</DeckContent>
+      </ErrorBoundary>
       </div>
-      <OracleDock
-        screens={cockpitScreens}
-        listedScreens={deckLabels}
-        home="pit-lane"
-        getScreen={() => panelRef.current}
-        onNavigate={switchPanel}
-      />
       {drawer === "sections" && (
         <aside className="mc-inbox">
           <Zone icon={<Activity />} title="Workspace sections">
@@ -1484,6 +1505,6 @@ export default function Master() {
           </ul>
         </aside>
       )}
-    </main>
+    </>
   );
 }

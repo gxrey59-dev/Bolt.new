@@ -1,10 +1,8 @@
-import { createSharedRead } from './sharedRead';
+import { fetchOperatorRequest } from './operatorTransport';
 import { hasDatabaseAccess, supabase } from '@/lib/supabase';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const shareRead = createSharedRead<Response>();
-const shareable = new Set(['binance-feed/config','binance-feed/positions','binance-feed/dashboard-data','binance-feed/account','binance-account/overview']);
 
 export async function signInWithEmail(email: string, password: string): Promise<void> {
   if (!hasDatabaseAccess) throw new Error('Sign-in is not configured for this deployment. Contact the app owner.');
@@ -39,10 +37,5 @@ export async function operatorFetch(path: string, init: RequestInit = {}): Promi
   headers.set('Authorization', `Bearer ${token}`);
   headers.set('apikey', ANON_KEY);
   const url = `${SUPABASE_URL}/functions/v1/${path}`;
-  if ((init.method ?? 'GET').toUpperCase() === 'GET' && shareable.has(path) && !init.body && !init.headers) {
-    const result = await shareRead(token + ':' + path, () => fetch(url,
-      { ...init, headers, cache: 'no-store', signal: AbortSignal.timeout(20_000) }), init.signal ?? undefined);
-    return result.clone();
-  }
-  return fetch(url, { ...init, headers, signal: init.signal ?? AbortSignal.timeout(20_000) });
+  return fetchOperatorRequest(path, url, token, headers, init);
 }

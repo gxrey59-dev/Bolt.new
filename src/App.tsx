@@ -16,20 +16,27 @@ export default function App() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
+  const practice = publicPlay && status !== "operator" && status !== "loading";
   return (
-    <ErrorBoundary>
-      <Suspense fallback={<p role="status">Loading Pit Lane…</p>}>
-        {publicPlay && status !== "operator" && status !== "loading" ? (
-          <>
-            <Practice operator={false} />
+    <ErrorBoundary label="Pit Lane" resetKey={practice ? "practice" : status}>
+      {practice ? (
+        <>
+          <ErrorBoundary label="Strategy Table">
+            <Suspense fallback={<p role="status">Loading Strategy Table…</p>}>
+              <Practice operator={false} />
+            </Suspense>
+          </ErrorBoundary>
+          <ErrorBoundary label="Oracle">
             <OracleDock screens={screens} home="play" />
-          </>
-        ) : (
-          <OperatorGate status={status} allowSignup={false}>
+          </ErrorBoundary>
+        </>
+      ) : (
+        <OperatorGate status={status} allowSignup={false}>
+          <Suspense fallback={<p role="status">Loading Pit Lane…</p>}>
             <Master />
-          </OperatorGate>
-        )}
-      </Suspense>
+          </Suspense>
+        </OperatorGate>
+      )}
     </ErrorBoundary>
   );
 }
