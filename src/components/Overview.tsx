@@ -97,6 +97,7 @@ export default function Overview({ operator, onNavigate }: { operator: boolean; 
           <h2 className="max-w-xl text-3xl font-semibold leading-tight tracking-tight text-white sm:text-5xl">Every position.<br />Every payment.<br /><span className="text-cyan-300">A clearer picture.</span></h2>
           <p className="mt-5 max-w-lg text-sm leading-6 text-zinc-400">Follow trading activity, reconcile exchange holdings, and manage your paid products from one workspace.</p>
           <div className="mt-6 flex flex-wrap gap-3">
+            {operator && <button type="button" onClick={() => onNavigate('live')} className="flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/60 px-5 text-sm font-semibold text-emerald-200 hover:bg-emerald-400/10">OEM Start Trades <ArrowRight className="h-4 w-4" /></button>}
             <button onClick={() => onNavigate('execution')} className="flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-cyan-200">Open Live Execution <ArrowRight className="h-4 w-4" /></button>
             <button onClick={() => onNavigate('revenue')} className="min-h-11 rounded-xl border border-zinc-600 px-5 text-sm font-medium text-zinc-200 hover:bg-white/5">Review revenue</button>
           </div>

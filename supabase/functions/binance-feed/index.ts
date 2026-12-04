@@ -793,11 +793,8 @@ async function executeTrade(
   // flat 80% buffer, any balance under ~$6.90 clamps the order below the
   // exchange minimum and the engine can never open a trade again.
   const affordableCap = availableBalance * (availableBalance < 20 ? 0.98 : 0.8);
-  // Buffer above the exchange minimum so rounding to the lot size cannot drop the order below it
-  const liveFloor = minNotional * 1.1;
-  let positionValue = isLive
-    ? Math.min(Math.max(sizedPosition, liveFloor), affordableCap)
-    : Math.min(sizedPosition, affordableCap);
+  // An exchange minimum can disqualify an entry but cannot enlarge its allocation.
+  let positionValue = Math.min(sizedPosition, affordableCap);
   if (isLive && positionValue < minNotional) return { tradeId: null, reasoning: `Position value ${positionValue.toFixed(2)} below exchange minimum`, error: null };
   let quantity = positionValue / currentPrice;
 
@@ -1556,6 +1553,8 @@ Deno.serve(async (req: Request) => {
       const priceDataMap = new Map<string, PriceData>();
       const tradesOpened: string[] = [];
       const bearishSymbols = new Set<string>();
+      const entryPermission = config.paperMode ? { data: true, error: null } : await supabase.rpc("rise_live_entry_permission");
+      const entriesEnabled = !entryPermission.error && entryPermission.data === true;
       const allowedFactionsBySymbol = await getAllowedFactionsBySymbol();
       const btcCandles = await fetchCandles("BTCUSDT", "1h", 100).catch(() => [] as Candle[]);
       const btcClosedCloses = btcCandles.slice(-1)[0]?.closeTime > Date.now() ? btcCandles.slice(0, -1).map((c) => c.close) : btcCandles.map((c) => c.close);
@@ -1603,6 +1602,12 @@ Deno.serve(async (req: Request) => {
               reasoning: signal.reasoning + " [bearish: exit held position, no new long]", price: currentPrice, strength: signal.strength,
               tradeId: null, indicators: signal.indicators, skippedByWinRate: false,
             });
+            continue;
+          }
+          if (!entriesEnabled) {
+            signals.push({ symbol, faction: await pickFaction(symbol), strategy: signal.strategy, side: signal.side,
+              reasoning: signal.reasoning + " [live entry permission stopped or unavailable]", price: currentPrice,
+              strength: signal.strength, tradeId: null, indicators: signal.indicators, skippedByWinRate: false });
             continue;
           }
           if (signal.side === "long" && !btcRegimeBullish) {

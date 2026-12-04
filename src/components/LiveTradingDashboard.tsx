@@ -10,6 +10,7 @@ import { FACTIONS, TRADING_PAIRS } from '@/lib/constants';
 import { operatorFetch } from '@/lib/operatorAuth';
 import { fetchOpenPositions, closeAllPositions, fetchLivePrices } from '@/lib/engine';
 import type { OpenPosition, PaperTrade } from '@/lib/types';
+import GodModeTrading from '@/components/GodModeTrading';
 import TradingOracle from '@/components/TradingOracle';
 import { describeClosePositions, positionUnrealizedPnl, totalPositionPnl, recordedTradeStats, readTradingResponse } from '@/lib/tradingStatus';
 
@@ -191,6 +192,7 @@ export default function LiveTradingDashboard() {
 
   return (
     <section className="space-y-5">
+      <GodModeTrading />
       <TradingOracle />
 
       {/* Header Bar */}

@@ -13,6 +13,8 @@ const appUrl = process.env.APP_URL || 'http://127.0.0.1:5176';
     page.on('pageerror', error => errors.push(error.message));
     let positionsFailed = false;
     let closeCalls = 0;
+    const changes = [];
+    const entryControl = { enabled: false, revision: 0, live: true, halted: false, scheduled: true, maxPositionPct: 10, maxDailyLossPct: 5 };
     await page.addInitScript(setOperatorSession);
     await page.routeWebSocket('**/*', socket => socket.close());
     await page.route('**/*', async route => {
@@ -22,7 +24,16 @@ const appUrl = process.env.APP_URL || 'http://127.0.0.1:5176';
       let body = {};
       let status = 200;
       if (url.pathname.endsWith('/rpc/is_app_operator')) body = true;
-      else if (url.pathname.endsWith('/positions')) {
+      else if (url.pathname.endsWith('/rpc/rise_god_mode')) {
+        const { p_action: action, p_revision: revision } = request.postDataJSON();
+        if (action !== 'status') {
+          assert.equal(revision, entryControl.revision);
+          changes.push(action);
+          entryControl.enabled = action === 'start';
+          entryControl.revision++;
+        }
+        body = entryControl;
+      } else if (url.pathname.endsWith('/positions')) {
         if (positionsFailed) { status = 503; body = { error: 'Position database unavailable' }; }
         else body = { count: 1, openPositions: [{
           id: 'axs-position', symbol: 'AXSUSDT', faction_id: 'shaolin', side: 'long', strategy: 'mean_reversion',
@@ -47,6 +58,17 @@ const appUrl = process.env.APP_URL || 'http://127.0.0.1:5176';
         headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
     });
     await page.goto(`${appUrl}/#live`);
+    const panel = page.getByRole('region', { name: 'God Mode Trading' });
+    await panel.getByText('New entries stopped', { exact: true }).waitFor();
+    await panel.getByRole('button', { name: 'Start trades' }).click();
+    await panel.getByRole('button', { name: 'Cancel' }).click();
+    assert.deepEqual(changes, []);
+    await panel.getByRole('button', { name: 'Start trades' }).click();
+    await panel.getByRole('button', { name: 'Confirm continuous live trading' }).click();
+    await panel.getByText('New entries enabled', { exact: true }).waitFor();
+    await panel.getByRole('button', { name: 'Stop new entries' }).click();
+    await panel.getByText('New entries stopped', { exact: true }).waitFor();
+    assert.deepEqual(changes, ['start','stop']);
     await page.getByText('Quote unavailable', { exact: true }).waitFor({ timeout: 15000 });
     await page.getByText('Some position quotes are unavailable.', { exact: false }).waitFor();
     assert.ok((await page.getByText('Unrealized', { exact: true }).locator('../..').innerText()).includes('—'));
