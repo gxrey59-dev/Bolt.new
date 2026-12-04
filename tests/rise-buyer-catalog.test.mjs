@@ -34,3 +34,28 @@ test('the pilot is an inquiry and the catalog refuses writes and unknown IDs', a
   assert.equal(call('', 'POST').status, 405);
   assert.equal(await call('', 'HEAD').text(), '');
 });
+
+test('an agent can discover all offers and get the correct merchant handoff', async () => {
+  const spec = await call('/openapi.json').json();
+  assert.equal(spec.paths['/handoff'].get.operationId, 'getBuyerHandoff');
+  const response = call('/offers');
+  assert.match(response.headers.get('Link'), /rel="service-desc"/);
+  for (const offer of (await response.json()).offers) {
+    const result = await call('/handoff?id=' + offer.id).json();
+    assert.equal(result.paymentSubmitted, false);
+    if (offer.id === 'rise-blackbook') {
+      assert.equal(result.action, 'review_hosted_checkout');
+      assert.equal(new URL(result.url).searchParams.get('wanted'), 'true');
+      assert.equal(result.observedUnitPrice, 200);
+    } else if (offer.channel === 'retail_storefront') {
+      assert.equal(result.action, 'select_variant');
+      assert.equal(result.url, offer.productPage);
+    } else {
+      assert.equal(result.action, 'inquire');
+    }
+  }
+  assert.equal(call('/handoff').status, 400);
+  assert.equal(call('/handoff?id=unknown').status, 404);
+  assert.equal(call('/handoff?id=rise-blackbook', 'POST').status, 405);
+  assert.equal(await call('/handoff?id=rise-blackbook', 'HEAD').text(), '');
+});
