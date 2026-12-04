@@ -27,15 +27,18 @@ async function digestJob(job: unknown) {
   const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(job)));
   return Array.from(new Uint8Array(h),b=>b.toString(16).padStart(2,'0')).join('');
 }
-async function offer() {
+async function offer(units: 100 | 500 = 100) {
   if (!stripe) return null;
-  const priceId=await rpc('rise_pit_pack_price',{});
+  const large = units === 500;
+  const product = large ? await stripe.products.retrieve('rise_pit_500_router_calls_v1') : null;
+  if (product && (!product.active || product.metadata.units !== '500')) return null;
+  const priceId=product ? product.default_price : await rpc('rise_pit_pack_price',{});
   if (typeof priceId!=='string'||!/^price_[A-Za-z0-9]+$/.test(priceId)) return null;
   const price=await stripe.prices.retrieve(priceId,{expand:['product']});
-  if (!price.active || price.type!=='one_time' || price.currency!=='usd' || price.unit_amount!==500 ||
+  if (!price.active || price.type!=='one_time' || price.currency!=='usd' || price.unit_amount!==(large ? 2000 : 500) ||
       price.tax_behavior!=='exclusive' || !price.livemode || typeof price.product==='string' ||
-      price.product.deleted || price.product.tax_code!=='txcd_10103000') return null;
-  return { id: price.id, amount: price.unit_amount, units: 100, live: price.livemode };
+      price.product.deleted || !price.product.active || (large && price.product.id !== product?.id) || price.product.tax_code!=='txcd_10103000') return null;
+  return { id: price.id, amount: price.unit_amount, units, live: price.livemode };
 }
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response(null,{headers});
@@ -69,13 +72,14 @@ Deno.serve(async req => {
     const operator = await db.from('app_operators').select('user_id').eq('user_id',user.id).maybeSingle();
     if (operator.error || !operator.data) return reply({error:'Operator access required'},403);
     if (req.method === 'GET') {
-      const [snapshot, pack, operations, ledger] = await Promise.all([
+      const [snapshot, pack, largePack, operations, ledger] = await Promise.all([
         run('snapshot',{user:user.id}),
         offer().catch(() => null),
+        offer(500).catch(() => null),
         rpc('rise_pit_operations',{a:'snapshot',actor:user.id,x:{}}).catch(() => null),
         rpc('rise_pit_journal_summary',{actor:user.id}).catch(() => null)
       ]);
-      return reply({...snapshot,pack,operations:operations?.status>=400?null:operations,ledger,overageEnabled:false,autoTopupEnabled:false});
+      return reply({...snapshot,pack,largePack,operations:operations?.status>=400?null:operations,ledger,overageEnabled:false,autoTopupEnabled:false});
     }
     if (req.method !== 'POST') return reply({error:'Method not allowed'},405);
     if (body?.action === 'stop' || body?.action === 'resume') {
@@ -93,11 +97,13 @@ Deno.serve(async req => {
     }
     if (body?.action === 'pack') {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.key ?? '')) return reply({error:'Checkout request ID required'},400);
-      const pack = await offer();
+      const units = body.units === undefined ? 100 : body.units;
+      if (units !== 100 && units !== 500) return reply({error:'Unknown credit pack'},400);
+      const pack = await offer(units);
       if (!pack || !stripe) return reply({error:'Stripe credit packs are not configured'},503);
       const x = {user:user.id,key:body.key,price:pack.id,amount:pack.amount,units:pack.units};
       const reserved = await run('reserve_pack',x);
-      if (reserved.state !== 'pending' || reserved.price_id !== pack.id || reserved.amount !== pack.amount) return reply({error:'Checkout is closed or changed'},409);
+      if (reserved.state !== 'pending' || reserved.price_id !== pack.id || reserved.amount !== pack.amount || reserved.units !== pack.units) return reply({error:'Checkout is closed or changed'},409);
       if (reserved.session_id) {
         const existing = await stripe.checkout.sessions.retrieve(reserved.session_id);
         if (existing.status !== 'open' || !existing.url) return reply({error:'Checkout is no longer open'},409);

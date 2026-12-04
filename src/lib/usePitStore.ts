@@ -56,6 +56,7 @@ export type Status = {
   creditsAvailable: number;
   revokedPacks: number;
   pack: { amount: number; units: number } | null;
+  largePack?: { amount: number; units: number } | null;
   routerRuns: { id: number; at: string; result: Run }[];
   merchant: MerchantReceipt[];
   operations?: {

@@ -325,12 +325,13 @@ export async function control(action: string, args: Record<string, unknown>) {
   if (error) throw Error(error.message);
   await refresh();
 }
-let checkoutKey: string | undefined;
-export async function checkout() {
-  checkoutKey ??= crypto.randomUUID();
+const checkoutKeys = new Map<number,string>();
+export async function checkout(units: 100 | 500 = 100) {
+  const checkoutKey = checkoutKeys.get(units) ?? crypto.randomUUID();
+  checkoutKeys.set(units, checkoutKey);
   const { url } = await pitRequest<{ url: string }>({
     action: "pack",
-    key: checkoutKey,
+    key: checkoutKey, units,
   });
   const dest = new URL(url);
   if (
@@ -339,6 +340,6 @@ export async function checkout() {
     dest.password
   )
     throw Error("Unrecognized checkout destination");
-  checkoutKey = undefined;
+  checkoutKeys.delete(units);
   location.assign(dest.href);
 }

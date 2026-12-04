@@ -581,10 +581,6 @@ function Cockpit({ panel, switchPanel, getScreen }: {
       setDrawer("");
     });
   add("signout", "Sign out", signOutOperator, undefined, true);
-  for (const [id, action, settings] of [
-    ["mint", "Prepare Base mint", "BASE_RPC, MARKETPLACE_API_URL, MARKETPLACE_API_KEY"],
-    ["sales", "Verify marketplace sale", "BASE_RPC, MARKETPLACE_API_URL, MARKETPLACE_API_KEY"],
-  ]) add("blocked-" + id, action, () => {}, "NOT_CONNECTED · " + settings);
   const openDocument = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
   const merchant = import.meta.env.VITE_SUPABASE_URL + "/functions/v1/agent-merchant/";
   add("open-discovery", "Open discovery JSON", () => { openDocument(import.meta.env.BASE_URL + ".well-known/agent.json"); });
@@ -733,13 +729,14 @@ function Cockpit({ panel, switchPanel, getScreen }: {
   add(
     "pack5",
     "Credit pack $5 / 100 QUBO runs",
-    checkout,
+    () => checkout(100),
     s.pack?.amount === 500 && s.pack.units === 100
       ? undefined
       : "NOT CONFIGURED",
     true,
   );
-  add("pack20", "Credit pack $20 / 500", () => {}, "NOT CONFIGURED");
+  add("pack20", "Credit pack $20 / 500", () => checkout(500),
+    s.pit?.largePack?.amount === 2000 && s.pit.largePack.units === 500 ? undefined : "NOT CONFIGURED", true);
   add("topup", "Auto-topup", () => {}, "NOT CONFIGURED");
   add(
     "csv",
@@ -1395,7 +1392,7 @@ function Cockpit({ panel, switchPanel, getScreen }: {
         {button(
           "pack20",
           <>
-            $20 / 500 <small>NOT CONFIGURED</small>
+            $20 / 500 <small>{index.get("pack20")?.off ?? "STRIPE CHECKOUT"}</small>
           </>,
         )}
         {button(

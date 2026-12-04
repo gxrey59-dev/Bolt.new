@@ -1,3 +1,5 @@
+import MintPreparation from './MintPreparation';
+import NftReceiptPanel from './NftReceiptPanel';
 import MusicForge from './MusicForge';
 import type { ReactNode } from 'react';
 import type { DeckSection } from './deckSections';
@@ -14,11 +16,6 @@ type Props = {
   button: (id: string, body?: ReactNode) => ReactNode;
   badge: (value: string) => ReactNode;
 };
-
-const disconnects = {
-  mint: { heading: 'NFT mint', action: 'Prepare Base mint', keys: ['BASE_RPC', 'MARKETPLACE_API_URL', 'MARKETPLACE_API_KEY'], blocker: 'Minting needs a verified Base contract and a wallet signing flow. The private collectibles archive cannot mint.' },
-  sales: { heading: 'Marketplace sales', action: 'Verify marketplace sale', keys: ['BASE_RPC', 'MARKETPLACE_API_URL', 'MARKETPLACE_API_KEY'], blocker: 'Sales need a connected marketplace that verifies trades and royalties on Base. Stripe credits are not marketplace sales.' },
-} as const;
 
 function Readout({ children, heading, actions }: { children: ReactNode; heading: string; actions?: ReactNode }) {
   return <section className="mc-secondary" aria-label={heading}>
@@ -39,7 +36,6 @@ function atomicDisplay(amount: string) {
 export default function DeckEvidence({ section, state, wallet, job, time, money, button, badge }: Props) {
   if (section === 'forge') return <MusicForge />;
   if (section === 'mint' || section === 'sales') {
-    const config = disconnects[section];
     return <>
       {section === 'sales' && <Readout heading="RISE storefront">
         <p>Choose a product and variant on Fourthwall, or browse the retail and pilot offers in the buyer catalog.</p>
@@ -48,13 +44,8 @@ export default function DeckEvidence({ section, state, wallet, job, time, money,
           <li><a href={import.meta.env.VITE_SUPABASE_URL + '/functions/v1/rise-buyer-catalog'} target="_blank" rel="noopener noreferrer">Open buyer catalog</a></li>
         </ul>
       </Readout>}
-      <Readout heading={config.heading} actions={button(`blocked-${section}`, config.action)}>
-        <p className="mc-integration">NOT_CONNECTED</p>
-        <p>{config.blocker}</p>
-        <p>Server configuration for the adapter, once connected</p>
-        <ul className="mc-env">{config.keys.map(key => <li key={key}><code>{key}</code></li>)}</ul>
-        <p>NO DATA</p>
-      </Readout>
+      {section==='mint' && <MintPreparation owner={state.stale ? null : state.snapshot?.ownerWallet ?? null} />}
+      <NftReceiptPanel key={section} mode={section} wallet={state.stale ? null : state.snapshot?.ownerWallet ?? null} />
     </>;
   }
   if (section === 'wallets') {

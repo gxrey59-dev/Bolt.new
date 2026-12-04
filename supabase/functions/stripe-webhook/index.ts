@@ -35,12 +35,13 @@ async function handleEvent(event: Stripe.Event) {
       if (!event.livemode || !isPaidCheckout(event.type, session)) return;
       const pi=objectId(session.payment_intent);
       const tax=session.total_details?.amount_tax;
-      if (!pi || session.currency!=='usd' || session.amount_subtotal!==500 || typeof tax!=='number' ||
-          session.amount_total!==500+tax || session.automatic_tax?.status!=='complete' || !session.metadata.rise_pit_user || !session.metadata.rise_pit_key)
+      const subtotal=session.amount_subtotal;
+      if (!pi || session.currency!=='usd' || (subtotal!==500 && subtotal!==2000) || typeof tax!=='number' ||
+          session.amount_total!==subtotal+tax || session.automatic_tax?.status!=='complete' || !session.metadata.rise_pit_user || !session.metadata.rise_pit_key)
         throw Error('Taxed checkout lacks matching paid receipt references.');
       const {error}=await supabase.rpc('rise_pit_taxed_pack_paid',{
         buyer:session.metadata.rise_pit_user,request_id:session.metadata.rise_pit_key,stripe_session:session.id,
-        payment_intent:pi,subtotal:500,tax_cents:tax,
+        payment_intent:pi,subtotal,tax_cents:tax,
       });
       if (error) throw error;
       return;

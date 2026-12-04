@@ -19,7 +19,7 @@ test('cockpit invalidates without sensitive payloads; journal reports real curre
    create table autocash_game_private.pit_radio_messages(owner_id uuid);
    create table autocash_game_private.pit_radio_alerts(owner_id uuid);
   `);
-  for(const f of ['20261202232000_rise_agent_merchant','20261202233500_rise_pit_lane','20261203002000_rise_pit_cockpit_journal','20261203002500_rise_pit_route_idempotency','20261203003000_rise_pit_stripe_tax']) {
+  for(const f of ['20261202232000_rise_agent_merchant','20261202233500_rise_pit_lane','20261203002000_rise_pit_cockpit_journal','20261203002500_rise_pit_route_idempotency','20261203003000_rise_pit_stripe_tax','20261205022000_second_router_credit_pack']) {
    await db.exec(await readFile(new URL(`../supabase/migrations/${f}.sql`,import.meta.url),'utf8'));
   }
   const one=async(q,p=[])=>(await db.query(q,p)).rows[0].v;
@@ -52,6 +52,12 @@ test('cockpit invalidates without sensitive payloads; journal reports real curre
   assert.equal(await fulfillTax(44),true);
   await assert.rejects(fulfillTax(45),/differs from the original/);
   assert.equal(await one("select amount_minor::int v from autocash_game_private.pit_journal where provider='stripe-pack-tax'"),44);
+  const large={...pack,key:'00000000-0000-4000-8000-000000000098',price:'price_large',amount:2000,units:500};
+  await run('reserve_pack',large);
+  const confirmLarge=(amount)=>one("select public.rise_pit_taxed_pack_paid($1,$2,'cs_live_large','pi_large',$3,50) v",[a,large.key,amount]);
+  await assert.rejects(confirmLarge(500),/does not match/);
+  await confirmLarge(2000);await confirmLarge(2000);
+  assert.equal((await run('snapshot')).paidPackUnits,600);
   assert.ok(await one('select count(*)::int v from public.pit_change_pulse')>=4);
   assert.equal(await one("select has_table_privilege('anon','public.pit_change_pulse','select') v"),false);
  }finally{await db.close();}
