@@ -1,4 +1,4 @@
-import discoveryCard from '../../../public/.well-known/agent.json' with { type: 'json' };
+import discoveryCard from './discovery.json' with { type: 'json' };
 import { NETWORK, publicReputation } from '../_shared/publicReputation.ts';
 export { NETWORK };
 export const ASSET = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';

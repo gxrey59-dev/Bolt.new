@@ -2,11 +2,11 @@
   "projectId": "69749419",
   "functions": {
     "agent-merchant": {
-      "hasChanged": true,
-      "hash": "1103033e8a251a339bb3ab8d76fc331e11ad97badc42ba75e289e3fb4fdcf09995227ea0d0ac157a4e7e4b31cfd34993f76edb4c2a9806a216c93ab2d91138b4"
+      "hasChanged": false,
+      "hash": "bab281a661ac843363e8431b303d7ff22ab86683f0df602336387860de7d987f37ed43ba0b86249f4b1bddde52c2f929fade1016555d5cd2d0fe87d7c0aad9e4"
     },
     "backtest-engine": {
-      "hasChanged": true,
+      "hasChanged": false,
       "hash": "fb1458d4928f1bc1964ae68f1a2206589d0ff83b8c76261e116b76008f3a878c"
     },
     "binance-account": {
@@ -14,7 +14,7 @@
       "hash": "49729b0eae553c8cae31bbff36beb6ee5e8cc5f7c20a476575c5f7adbe50be89"
     },
     "binance-feed": {
-      "hasChanged": true,
+      "hasChanged": false,
       "hash": "207b5371e23e9179a7420c47bf037dfd83d46e5c710a86c81246398cf36ebed3"
     },
     "binance-withdraw": {
@@ -29,8 +29,12 @@
       "hasChanged": false,
       "hash": "ec5b2e66dde50a85ab87d2339de8130e305e52f1fd060acaa4df36a1611094fd"
     },
+    "moltjobs-funding": {
+      "hasChanged": false,
+      "hash": "225bea043a0fa0f83c93962b6303cfc12caf25e6e59bb78850b692b6a98d78a037ed43ba0b86249f4b1bddde52c2f929fade1016555d5cd2d0fe87d7c0aad9e4"
+    },
     "nitrous": {
-      "hasChanged": true,
+      "hasChanged": false,
       "hash": "e1b5b4ada6a29ce7b39e3ee19531774ba3dec4713653ced5a59ded8674dfd198"
     },
     "omni-bullish-scan": {
@@ -46,27 +50,27 @@
       "hash": "b974b2d0d76288929687ca4719cf365dc1bf08b3a6d336e62090c080cfd61c25"
     },
     "oracle-workspace": {
-      "hasChanged": true,
-      "hash": "0c7d0b7acc9a7e14120245a8f078cf1f77eeed10ad8e0b085d811a241b70e9ef"
+      "hasChanged": false,
+      "hash": "42264fcf5e71893b667f45413d37a315490c927ab0a5265b99d4ca60df47cb9c"
     },
     "paid-delivery": {
       "hasChanged": false,
       "hash": "15dcb24f0b6901f18d3e435929903dcf8b0f3e8e3237c4f8296eae6ae86eeb69"
     },
     "paysponge-relay": {
-      "hasChanged": true,
+      "hasChanged": false,
       "hash": "d3d4ace1b6ef84a0e581643216e094d33884432ba85b313dc6b0ef4b1d6f2251"
     },
     "rise-merchant-metrics": {
-      "hasChanged": true,
-      "hash": "f16183ee4373407c8c608ec33d8687dd8cc35c4ea52d51115365341083c1c29495227ea0d0ac157a4e7e4b31cfd34993f76edb4c2a9806a216c93ab2d91138b4"
+      "hasChanged": false,
+      "hash": "f16183ee4373407c8c608ec33d8687dd8cc35c4ea52d51115365341083c1c29437ed43ba0b86249f4b1bddde52c2f929fade1016555d5cd2d0fe87d7c0aad9e4"
     },
     "rise-public-status": {
-      "hasChanged": true,
+      "hasChanged": false,
       "hash": "358abdff9e7759f07c4e8888b0c5de83010bfe77a19ab458198b030e6120fd82"
     },
     "rise-wallet-state": {
-      "hasChanged": true,
+      "hasChanged": false,
       "hash": "8a7c8c9b95bf818a45ec4bedc1d6450bd350c862294a933d4a773c2ae2c1e42d"
     },
     "stripe-checkout": {
