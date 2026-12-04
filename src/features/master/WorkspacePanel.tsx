@@ -123,7 +123,7 @@ export default function WorkspacePanel({
   useVisibilityPolling(
     refreshDashboard,
     10_000,
-    operatorStatus === "operator" && panel !== "play" && panel !== "wolverine" && panel !== "x-men" && panel !== "hedge-powers",
+    operatorStatus === "operator" && !["play", "wolverine", "x-men", "hedge-powers", "mr-glass"].includes(panel),
   );
 
   function renderPanel(id: TabId) {
@@ -237,7 +237,8 @@ export default function WorkspacePanel({
           </OperatorGate>
         );
       case "hedge-powers":
-        return <HedgePowerLab />;
+      case "mr-glass":
+        return <HedgePowerLab key={id} initialFamily={id === "mr-glass" ? "glass" : "phantom"} />;
       case "x-men":
         return <OperatorGate status={operatorStatus}><PowerStation /></OperatorGate>;
       case "wolverine":

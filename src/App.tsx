@@ -20,10 +20,12 @@ export default function App() {
   }, []);
   const publicView = status !== "operator" && status !== "loading";
   const practice = route === "#play" && publicView;
-  if (route === "#hedge-powers" && publicView) return (
-    <ErrorBoundary label="Hedge Powers">
+  if ((route === "#hedge-powers" || route === "#mr-glass") && publicView) return (
+    <ErrorBoundary label="Hedge Powers" resetKey={route}>
       <main>
-        <Suspense fallback={<p role="status">Loading hedge powers…</p>}><HedgePowerLab /></Suspense>
+        <Suspense fallback={<p role="status">Loading hedge powers…</p>}>
+          <HedgePowerLab key={route} initialFamily={route === "#mr-glass" ? "glass" : "phantom"} />
+        </Suspense>
         <a href="#play" className="public-arena-link">Open Strategy Table</a>
       </main>
     </ErrorBoundary>

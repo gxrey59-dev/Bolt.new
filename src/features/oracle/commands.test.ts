@@ -15,6 +15,9 @@ test('named hedge power commands select a family without navigating away from an
   for (const [text, family] of [
     ['open Danny Phantom', 'phantom'], ['use hedge powers', 'phantom'],
     ['show the sacred geometry powers', 'geometry'], ['Maxwell gate', 'maxwell'], ['open Maxwell’s Gate', 'maxwell'],
+    ['open Mr. Glass', 'glass'], ['use Mr Glass powers', 'glass'], ['Mr-Glass', 'glass'],
+    ['show Elijah Price', 'glass'], ['please open Elijah Glass', 'glass'], ['Mister Glass', 'glass'],
   ]) assert.deepEqual(parseDirection(text, {}), { kind: 'hedge-powers', family });
   assert.equal(parseDirection('trade with Maxwell gate', {}), null);
+  assert.equal(parseDirection('trade with Mr. Glass', {}), null);
 });

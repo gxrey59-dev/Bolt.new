@@ -21,7 +21,7 @@ type Props = {
   onNavigate?: (screen: string) => void;
 };
 const help =
-  'Try “list tabs”, “open X-Men powers”, “open Danny Phantom”, “open sacred geometry”, “open Maxwell’s Gate”, “open Performance”, “show public revenue”, “God mode”, “play all three arenas”, “open Vault Lock”, “play B2”, “take 2 from stack A”, “hint” or “pause”. To connect ChatGPT, type “pair” or tap “Pair with my ChatGPT”.';
+  'Try “list tabs”, “open X-Men powers”, “open Danny Phantom”, “open sacred geometry”, “open Maxwell’s Gate”, “open Mr. Glass”, “open Performance”, “show public revenue”, “God mode”, “play all three arenas”, “open Vault Lock”, “play B2”, “take 2 from stack A”, “hint” or “pause”. To connect ChatGPT, type “pair” or tap “Pair with my ChatGPT”.';
 
 async function hostCall(path: string, host = '', body = {}) {
   const response = await fetch(edge + 'oracle-workspace/' + path, {
@@ -88,7 +88,7 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
     }
     if (action.kind === 'hedge-powers') {
       window.dispatchEvent(new CustomEvent('rise:open-hedge-powers', { detail: action.family }));
-      return 'Opened ' + ({ phantom: 'Danny Phantom', geometry: 'Sacred geometry', maxwell: 'Maxwell’s Gate' })[action.family] + '.';
+      return 'Opened ' + ({ phantom: 'Danny Phantom', geometry: 'Sacred geometry', maxwell: 'Maxwell’s Gate', glass: 'Mr. Glass' })[action.family] + '.';
     }
     if (action.kind === 'navigate') {
       navigate(action.screen);

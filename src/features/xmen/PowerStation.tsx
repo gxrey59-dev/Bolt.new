@@ -123,7 +123,7 @@ function Roster({ publicPractice, titleId, overlay = false }: { publicPractice: 
       <h2 id={titleId}>X-Men powers</h2>
       <p>{publicPractice ? 'Run a public reading to power your next arena action.' : 'Run a member’s operation. On an active board, a verified reading powers an arena action.'}</p>
       <button type="button" className="xp-family-link" onClick={() => window.dispatchEvent(new Event('rise:open-hedge-powers'))}>
-        Danny Phantom, sacred geometry &amp; Maxwell’s Gate
+        Danny Phantom, sacred geometry, Maxwell’s Gate &amp; Mr. Glass
       </button>
     </header>
     <div className="xp-body">

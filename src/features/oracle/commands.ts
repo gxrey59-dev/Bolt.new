@@ -1,3 +1,5 @@
+import type { HedgePowerFamily } from '../hedgePowers/types';
+
 export const oracleName = 'oracle999x-smx210-8core';
 export const arenas = ['vault-grid', 'bullion-stacks', 'vault-lock'] as const;
 export type Arena = typeof arenas[number];
@@ -8,7 +10,7 @@ export type GameAction =
   | { kind: 'cell'; cell: string }
   | { kind: 'take'; pile: number; count: number }
   | { kind: 'mode'; mode: 'guided-mastery' | 'guaranteed-win' };
-export type Direction = GameAction | { kind: 'navigate'; screen: string } | { kind: 'metrics' } | { kind: 'powers' } | { kind: 'hedge-powers'; family: 'phantom' | 'geometry' | 'maxwell' } | {
+export type Direction = GameAction | { kind: 'navigate'; screen: string } | { kind: 'metrics' } | { kind: 'powers' } | { kind: 'hedge-powers'; family: HedgePowerFamily } | {
   kind: 'help';
 } | { kind: 'screens' };
 
@@ -53,6 +55,7 @@ export function parseDirection(text: string, screens: Record<string, string>): D
   if (/^(?:danny phantom(?: powers)?|hedge powers)$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'phantom' };
   if (/^sacred geometry(?: powers)?$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'geometry' };
   if (/^maxwell(?:['’]?s)? gate$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'maxwell' };
+  if (/^(?:mr\.?[ -]glass|mister glass|elijah (?:price|glass))(?: powers)?$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'glass' };
   if (/^(help|commands|what can you do)$/.test(s)) return { kind: 'help' };
   if (
     /^(metrics|merchant metrics|show (public |merchant )?revenue|what did i earn|how much did (i|we) earn)$/

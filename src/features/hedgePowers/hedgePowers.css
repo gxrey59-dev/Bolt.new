@@ -25,6 +25,7 @@
   font-weight: 680;
 }
 .hp-lab .hp-header p, .hp-lab .hp-model { color: var(--hp-muted); margin: 4px 0 0; }
+.hp-lab .hp-header .hp-character { margin-top: 5px; color: var(--hp-accent); font: 600 16px/1.4 Inter, system-ui, sans-serif; }
 .hp-lab .hp-families { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0; }
 .hp-lab .hp-families button, .hp-lab .hp-run {
   min-height: 40px;

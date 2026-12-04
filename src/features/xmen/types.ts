@@ -7,6 +7,8 @@ export interface PowerResult {
   details: string[];
   observedAt: string | null;
   sources: string[];
+  /** Exact public input URLs when a reading is reproducible from an external feed. */
+  sourceUrls?: readonly string[];
   /** Small nonnegative reading derived from the operation. Absent when evidence cannot drive a board. */
   signal: number | null;
 }

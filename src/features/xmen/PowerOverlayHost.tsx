@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import type { HedgePowerFamily } from '../hedgePowers/types';
 
 const Overlay = lazy(() => import('./PowerStation').then(module => ({ default: module.PowerDialog })));
-export type PowerView = 'xmen' | 'phantom' | 'geometry' | 'maxwell';
+export type PowerView = 'xmen' | HedgePowerFamily;
 
 export default function PowerOverlayHost({ publicPractice = false }: { publicPractice?: boolean }) {
   const [view, setView] = useState<PowerView | null>(null);
@@ -10,7 +11,7 @@ export default function PowerOverlayHost({ publicPractice = false }: { publicPra
     const openRoster = () => setView('xmen');
     const openHedge = (event: Event) => {
       const family = event instanceof CustomEvent ? event.detail : null;
-      setView(family === 'geometry' || family === 'maxwell' ? family : 'phantom');
+      setView(family === 'geometry' || family === 'maxwell' || family === 'glass' ? family : 'phantom');
     };
     window.addEventListener('rise:open-xmen', openRoster);
     window.addEventListener('rise:open-hedge-powers', openHedge);

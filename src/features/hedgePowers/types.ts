@@ -2,6 +2,8 @@ import type { HedgePortfolio, HedgeScenarioInput } from '../hedge/model';
 import type { PowerId } from '../xmen/types';
 import type { HedgeMarketSnapshot } from './market';
 
+export type HedgePowerFamily = 'phantom' | 'geometry' | 'maxwell' | 'glass';
+
 export interface HedgeContext {
   market: Extract<HedgeMarketSnapshot, {state: 'verified'}>;
   portfolio: HedgePortfolio;

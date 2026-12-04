@@ -33,7 +33,8 @@ export function evaluateHedgePower(power: HedgePower, scenario: HedgeScenarioInp
   const verified = signal !== null && Number.isSafeInteger(signal) && signal >= 0 && signal <= 1_000_000;
   return {
     id: power.arena, state: verified ? 'verified' : 'unavailable', summary: reading.value, details: [reading.detail],
-    observedAt: market.observedAt, sources: [...market.sources], signal: verified ? signal : null,
+    observedAt: market.observedAt, sources: [...market.sources], sourceUrls: [market.sourceUrls.btc, market.sourceUrls.eth],
+    signal: verified ? signal : null,
   };
 }
 

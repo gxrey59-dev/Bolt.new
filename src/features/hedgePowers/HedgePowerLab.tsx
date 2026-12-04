@@ -1,32 +1,42 @@
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Activity, Box, Scale } from 'lucide-react';
+import { ArrowUpRight, Activity, BookOpen, Box, Scale } from 'lucide-react';
 import { hedgeLimits, type HedgeScenarioInput } from '../hedge/model';
 import { applyArenaPower, captureArena, playsArenaMove } from '../xmen/arenaBridge';
 import type { PowerResult } from '../xmen/types';
 import { phantomPowers, phantomScope } from './phantom';
 import { geometryPowers } from './geometry';
+import { glassPowers, glassScope } from './glass';
+import GlassCasebook from './GlassCasebook';
 import { runHedgePower } from './runtime';
-import type { HedgePower } from './types';
+import type { HedgePower, HedgePowerFamily } from './types';
 import './hedgePowers.css';
 
-export type HedgePowerFamily = 'phantom' | 'geometry' | 'maxwell';
+export type { HedgePowerFamily } from './types';
 
 const MaxwellGatePanel = lazy(() => import('./MaxwellGatePanel'));
 const families = [
   { id: 'phantom', name: 'Danny Phantom', icon: Activity },
   { id: 'geometry', name: 'Sacred geometry', icon: Box },
   { id: 'maxwell', name: 'Maxwell’s Gate', icon: Scale },
+  { id: 'glass', name: 'Mr. Glass', icon: BookOpen },
 ] as const;
+const catalogs = {
+  phantom: { powers: phantomPowers, label: 'Danny Phantom coverage', scope: `${phantomPowers.length} power readings. ${phantomScope}` },
+  geometry: { powers: geometryPowers, label: 'Geometry model coverage', scope:
+    `${geometryPowers.length} models use mathematical shapes and proportions to set portfolio weights or define stress scenarios. Their predictive value for market prices is unverified.` },
+  glass: { powers: glassPowers, label: 'Elijah Price coverage', scope: `${glassPowers.length} readings. ${glassScope}` },
+};
 const states = { verified: 'Verified market inputs', stale: 'Historical inputs', unavailable: 'Market inputs unavailable' };
 const formats = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
 
-function Scenario({ powers }: { powers: readonly HedgePower[] }) {
+function Scenario({ powers, casebook }: { powers: readonly HedgePower[]; casebook: boolean }) {
   const prefix = useId();
   const [chosen, setChosen] = useState(powers[0].id);
   const power = powers.find(item => item.id === chosen) ?? powers[0];
   const [reduction, setReduction] = useState('25');
   const [shock, setShock] = useState('-10');
   const [cost, setCost] = useState('10');
+  const scenario: HedgeScenarioInput = { reductionPct: Number(reduction), shockPct: Number(shock), costBps: Number(cost) };
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ value: PowerResult; board: string | null } | null>(null);
   const [error, setError] = useState('');
@@ -48,7 +58,6 @@ function Scenario({ powers }: { powers: readonly HedgePower[] }) {
   async function calculate() {
     if (pending.current || !form.current?.reportValidity()) return;
     const controller = new AbortController();
-    const scenario: HedgeScenarioInput = { reductionPct: Number(reduction), shockPct: Number(shock), costBps: Number(cost) };
     pending.current = controller;
     setBusy(true);
     setError('');
@@ -121,6 +130,7 @@ function Scenario({ powers }: { powers: readonly HedgePower[] }) {
           {result.value.sources.length > 0 && <p className="hp-source">{result.value.sources.join(' · ')}</p>}
         </section>}
       </div>
+      {casebook && <GlassCasebook power={power} scenario={scenario} reading={result?.value ?? null} />}
     </div>
   </div>;
 }
@@ -128,10 +138,11 @@ function Scenario({ powers }: { powers: readonly HedgePower[] }) {
 export default function HedgePowerLab({ initialFamily = 'phantom' }: { initialFamily?: HedgePowerFamily }) {
   const id = useId();
   const [family, setFamily] = useState<HedgePowerFamily>(initialFamily);
+  const catalog = family === 'maxwell' ? null : catalogs[family];
   return <section className="hp-lab" aria-labelledby={id + '-title'}>
     <header className="hp-header">
       <h2 id={id + '-title'}>Hedge power lab</h2>
-      <p>Market scenarios and proposal checks</p>
+      {family === 'glass' ? <h3 className="hp-character">Elijah Price (Mr. Glass)</h3> : <p>Market scenarios and proposal checks</p>}
     </header>
     <div role="group" aria-label="Power family" className="hp-families">
       {families.map(({ id: value, name, icon: Icon }) => <button key={value} type="button"
@@ -139,13 +150,11 @@ export default function HedgePowerLab({ initialFamily = 'phantom' }: { initialFa
         <Icon size={16} aria-hidden="true" />{name}
       </button>)}
     </div>
-    {family === 'maxwell'
-      ? <Suspense fallback={<p role="status">Loading Maxwell’s Gate…</p>}><MaxwellGatePanel /></Suspense>
-      : <Scenario key={family} powers={family === 'phantom' ? phantomPowers : geometryPowers} />}
-    {family !== 'maxwell' && <details key={family + "-coverage"} className="hp-scope">
-      <summary>{family === 'phantom' ? 'Danny Phantom coverage' : 'Geometry model coverage'}</summary>
-      <p>{family === 'phantom' ? `${phantomPowers.length} power readings. ${phantomScope}` :
-        `${geometryPowers.length} models use mathematical shapes and proportions to set portfolio weights or define stress scenarios. Their predictive value for market prices is unverified.`}</p>
+    {catalog ? <Scenario key={family} powers={catalog.powers} casebook={family === 'glass'} /> :
+      <Suspense fallback={<p role="status">Loading Maxwell’s Gate…</p>}><MaxwellGatePanel /></Suspense>}
+    {catalog && <details key={family + "-coverage"} className="hp-scope">
+      <summary>{catalog.label}</summary>
+      <p>{catalog.scope}</p>
     </details>}
   </section>;
 }

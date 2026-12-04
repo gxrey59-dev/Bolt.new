@@ -25,11 +25,10 @@ function candles(url, stale) {
   });
 }
 
-async function run(browser) {
+async function fixturePage(browser, isStale) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   page.setDefaultTimeout(12_000);
   const external = [], reads = [], errors = [];
-  let stale = false;
   page.on('pageerror', error => errors.push(error.message));
   await page.routeWebSocket('**/*', ws => ws.close());
   await page.route('**/*', async route => {
@@ -39,7 +38,7 @@ async function run(browser) {
     if (['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(url.origin)) return route.abort();
     if (request.method() === 'GET' && url.origin === 'https://api.binance.us' && url.pathname === '/api/v3/klines') {
       reads.push(url.searchParams.get('symbol'));
-      return route.fulfill({ status: 200, json: candles(url, stale), headers: { 'Access-Control-Allow-Origin': '*' } });
+      return route.fulfill({ status: 200, json: candles(url, isStale()), headers: { 'Access-Control-Allow-Origin': '*' } });
     }
     // The existing public strategy table also reads the job-admission manifest.
     if (url.origin === 'https://bydbweyercozwdxcbase.supabase.co' && url.pathname === manifestPath && request.method() === 'GET') {
@@ -50,7 +49,14 @@ async function run(browser) {
     return route.abort();
   });
 
-  const byButton = (root, name) => root.getByRole('button', { name, exact: true });
+  return { page, reads, external, errors };
+}
+
+const byButton = (root, name) => root.getByRole('button', { name, exact: true });
+
+async function run(browser) {
+  let stale = false;
+  const { page, reads, external, errors } = await fixturePage(browser, () => stale);
   const lab = page.getByRole('region', { name: 'Hedge power lab', exact: true });
   const openGeometry = async name => {
     await byButton(lab, 'Sacred geometry').click();
@@ -133,6 +139,88 @@ async function run(browser) {
   await page.close();
 }
 
+async function runGlass(browser, stale) {
+  const { page, reads, errors, external } = await fixturePage(browser, () => stale);
+  try {
+    const lab = page.getByRole('region', { name: 'Hedge power lab', exact: true });
+    const glass = byButton(lab, 'Mr. Glass');
+    const casebook = lab.getByRole('region', { name: 'Limited Edition casebook' });
+    const save = byButton(casebook, 'Save verified reading');
+    const power = lab.getByRole('combobox', { name: 'Power', exact: true });
+    const result = lab.getByRole('region', { name: 'Hedge power result' });
+    const countMoves = () => page.evaluate(key =>
+      JSON.parse(localStorage.getItem(key))?.sessions['vault-lock'].history.filter(row => row.actor === 'PLAYER').length || 0,
+    stateKey);
+
+    await page.goto(new URL('#mr-glass', app).href);
+    await lab.getByRole('heading', { name: 'Elijah Price (Mr. Glass)', exact: true }).waitFor();
+    assert.equal(await glass.getAttribute('aria-pressed'), 'true');
+    await lab.getByText('Elijah Price coverage', { exact: true }).click();
+    await lab.getByRole('link', { name: /^Source for / }).waitFor();
+    assert.deepEqual(reads, [], 'selecting a profile must not run a power');
+    assert.equal(await save.isDisabled(), true);
+
+    if (!stale) {
+      await page.goto(new URL('#hedge-powers', app).href);
+      await glass.click();
+      assert.equal(await glass.getAttribute('aria-pressed'), 'true');
+      await byButton(lab, 'Sacred geometry').click();
+      await glass.click();
+      await power.selectOption({ value: 'glass-counterpart' });
+      await byButton(lab, 'Run power').click();
+      await result.getByText('Verified market inputs', { exact: true }).waitFor();
+      const measured = (await result.innerText()).match(/(\d+(?:\.\d+)?)\s*%/);
+      assert.ok(measured && Math.abs(Number(measured[1]) - 100 * 86 / 168) < 0.2,
+        'The fixture has opposite BTC/ETH moves in 86 of its 168 nonflat paired hours');
+      await save.click();
+      await casebook.getByText('Saved this reading.', { exact: true }).waitFor();
+      await save.click();
+      await casebook.getByText('This reading is already in your casebook.', { exact: true }).waitFor();
+      await casebook.getByText('Saved readings (1)', { exact: true }).click();
+      await byButton(casebook, 'View JSON').click();
+      const archive = JSON.parse(await casebook.getByRole('textbox', { name: 'Casebook JSON' }).inputValue());
+      const saved = archive.entries[0];
+      assert.equal(archive.entries.length, 1);
+      assert.equal(saved.operation, 'glass-counterpart');
+      assert.equal(saved.observedAt, await result.locator('time').getAttribute('datetime'));
+      const endTime = Date.parse(saved.observedAt) - 1;
+      assert.deepEqual(saved.marketInputs, ['BTCUSD', 'ETHUSD'].map(symbol =>
+        'https://api.binance.us/api/v3/klines?symbol=' + symbol + '&interval=1h&endTime=' + endTime + '&limit=169'));
+    }
+
+    await page.getByRole('link', { name: 'Open Strategy Table' }).click();
+    await page.getByRole('tab', { name: 'Vault Lock', exact: true }).click();
+    const before = await countMoves();
+    await byButton(page, 'Open Oracle').click();
+    await page.getByRole('textbox', { name: 'Your direction' }).fill(stale ? 'open Elijah Price' : 'open Mr. Glass');
+    await byButton(page, 'Send').click();
+    const dialog = page.getByRole('dialog', { name: 'Hedge powers' });
+    await dialog.waitFor();
+    assert.equal(await glass.getAttribute('aria-pressed'), 'true');
+    await power.selectOption({ value: 'glass-counterpart' });
+    await byButton(lab, 'Run power').click();
+    if (stale) {
+      await result.getByText('Market inputs unavailable', { exact: true }).waitFor();
+      assert.match(await result.innerText(), /requires fresh, verified market inputs/);
+      assert.equal(await countMoves(), before);
+      assert.equal(await save.isDisabled(), true);
+    } else {
+      await casebook.getByText('Saved readings (1)', { exact: true }).waitFor();
+      await result.getByText('Verified market inputs', { exact: true }).waitFor();
+      assert.match(await result.innerText(), /played/i);
+      assert.equal(await countMoves(), before + 1);
+    }
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(new URL(page.url()).hash, '#play');
+    assert.deepEqual([...new Set(reads)].sort(), ['BTCUSD', 'ETHUSD']);
+    assert.deepEqual(external, []);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -140,7 +228,9 @@ async function run(browser) {
   });
   try {
     await run(browser);
-    console.log('PASS public hedge powers, Maxwell replay, three arena moves, stale bars, keyboard focus and mobile layout.');
+    await runGlass(browser, false);
+    await runGlass(browser, true);
+    console.log('PASS public hedge powers, Mr. Glass direct entry and Oracle commands, Maxwell replay, three arena moves, stale bars, keyboard focus and mobile layout.');
   } finally {
     await browser.close();
   }
