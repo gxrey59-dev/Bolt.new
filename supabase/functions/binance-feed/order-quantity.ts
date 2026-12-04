@@ -30,3 +30,26 @@ export function floorLotQuantity(value: number | string, lotStep: string): strin
   if (step.places === 0) return digits;
   return digits.slice(0, -step.places) + "." + digits.slice(-step.places);
 }
+
+export interface SymbolLotFilters {
+  trading: boolean;
+  minQty: number;
+  stepSize: string;
+  minNotional: number;
+}
+
+export function sizeMarketEntry(budget: number, price: number, filters?: SymbolLotFilters):
+  { quantity: number } | { reason: string } {
+  if (!filters?.trading || !Number.isFinite(filters.minNotional) || filters.minNotional <= 0
+      || !Number.isFinite(filters.minQty) || filters.minQty <= 0) {
+    return { reason: "Current exchange rules unavailable or pair paused" };
+  }
+  if (!Number.isFinite(budget) || budget <= 0 || !Number.isFinite(price) || price <= 0) {
+    return { reason: "Invalid entry budget or price" };
+  }
+  const quantity = Number(floorLotQuantity(budget / price, filters.stepSize));
+  if (!Number.isFinite(quantity) || quantity < filters.minQty || quantity * price < filters.minNotional) {
+    return { reason: `Rounded allocation falls below the pair's lot or ${filters.minNotional} USDT minimum` };
+  }
+  return { quantity };
+}

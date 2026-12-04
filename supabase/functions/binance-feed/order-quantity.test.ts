@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { floorLotQuantity } from './order-quantity.ts';
+import { floorLotQuantity, sizeMarketEntry } from './order-quantity.ts';
 import { parseOrderReceipt, runClaimedExit } from './trade-safety.ts';
 
 test('keeps a SEIUSDT close of 137.2 at the exact 0.1 lot boundary', async () => {
@@ -42,4 +42,17 @@ test('serializes exactly for scientific notation, multi-unit steps and raw balan
 test('rejects invalid rates and negative or unavailable quantities', () => {
   for (const bad of ['', '0', '-0.1', 'NaN', '1e1000']) assert.equal(floorLotQuantity(137.2, bad), null);
   for (const bad of [-1, NaN, Infinity, 'not available']) assert.equal(floorLotQuantity(bad, '0.1'), null);
+});
+
+test('uses the pair minimum after rounding without increasing the live budget', () => {
+  const rules = { trading: true, minQty: 0.1, stepSize: '0.1', minNotional: 1 };
+  const budget = 27.7562733 * 0.1;
+  const size = sizeMarketEntry(budget, 0.05, rules);
+  assert.deepEqual(size, { quantity: 55.5 });
+  assert.ok(55.5 * 0.05 <= budget);
+  assert.ok('reason' in sizeMarketEntry(budget, 0.05, { ...rules, minNotional: 5 }));
+  assert.ok('reason' in sizeMarketEntry(1, 0.7, { ...rules, stepSize: '1' }));
+  assert.ok('reason' in sizeMarketEntry(budget, 0.05));
+  assert.ok('reason' in sizeMarketEntry(budget, 0.05, { ...rules, trading: false }));
+  assert.ok('reason' in sizeMarketEntry(budget, 0.05, { ...rules, minNotional: 0 }));
 });

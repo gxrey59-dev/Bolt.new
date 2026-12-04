@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { entryClientOrderId, isDefinitiveOrderRejection, runClaimedEntry, recoverEntryTracking, liveExitBlockReason, parseOrderReceipt, RECONCILIATION_REQUIRED, runClaimedExit, valueOpenPosition, type ExchangeOrderResult } from "./trade-safety.ts";
 import { isBtcRegimeBullish, isMaxHoldExceeded, MAX_HOLD_HOURS } from "./regime-filter.ts";
-import { floorLotQuantity } from "./order-quantity.ts";
+import { floorLotQuantity, sizeMarketEntry, type SymbolLotFilters } from "./order-quantity.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -29,7 +29,6 @@ function netOfFees(grossPnl: number, entryPrice: number, exitPrice: number, qty:
   return grossPnl - fee;
 }
 
-type SymbolLotFilters = { minQty: number; stepSize: string; minNotional: number };
 
 // Cache for exchange symbol filters (LOT_SIZE etc.)
 let symbolFiltersCache: Map<string, SymbolLotFilters> | null = null;
@@ -40,15 +39,19 @@ async function getSymbolFilters(): Promise<Map<string, SymbolLotFilters>> {
   if (symbolFiltersCache && Date.now() - filtersCacheTime < 10 * 60 * 1000) return symbolFiltersCache;
   try {
     const res = await fetch(`${BINANCE_BASE}/api/v3/exchangeInfo`);
+    if (!res.ok) throw new Error("Exchange rules unavailable");
     const data = await res.json();
     const map = new Map<string, SymbolLotFilters>();
     for (const s of data.symbols ?? []) {
       const filters: Record<string, string> = {};
       for (const f of s.filters ?? []) {
         if (f.filterType === "LOT_SIZE") { filters.minQty = f.minQty; filters.stepSize = f.stepSize; }
-        if (f.filterType === "MIN_NOTIONAL") { filters.minNotional = f.minNotional; }
+        if (f.filterType === "MIN_NOTIONAL" || f.filterType === "NOTIONAL") {
+          filters.minNotional = String(Math.max(Number(filters.minNotional ?? 0), Number(f.minNotional)));
+        }
       }
       map.set(s.symbol, {
+        trading: s.status === "TRADING",
         minQty: parseFloat(filters.minQty ?? "0"),
         stepSize: filters.stepSize ?? "",
         minNotional: parseFloat(filters.minNotional ?? "0"),
@@ -58,7 +61,7 @@ async function getSymbolFilters(): Promise<Map<string, SymbolLotFilters>> {
     filtersCacheTime = Date.now();
     return map;
   } catch {
-    return symbolFiltersCache ?? new Map();
+    return new Map();
   }
 }
 
@@ -712,9 +715,7 @@ async function checkKillSwitch(config: FullConfig): Promise<{ tripped: boolean; 
   const capital = config.paperMode ? config.startingCapital : config.liveCapital;
   const maxLoss = capital * (config.maxDailyLossPct / 100);
 
-  // Guard: don't trip on dust capital. Below the exchange minimum no new trades
-  // can open, so any accumulated "loss" is bookkeeping noise, not a trading breach.
-  if (capital >= 5.5 && maxLoss > 0 && dailyAccumulator >= maxLoss) {
+  if (maxLoss > 0 && dailyAccumulator >= maxLoss) {
     await tripKillSwitch(`Daily loss limit reached: ${dailyAccumulator.toFixed(2)} >= ${maxLoss.toFixed(2)} (${config.maxDailyLossPct}% of ${capital})`);
     return { tripped: true, reason: `Daily loss limit: ${dailyAccumulator.toFixed(2)}` };
   }
@@ -779,36 +780,18 @@ async function executeTrade(
   } else {
     balance = Number(faction.paper_balance);
   }
-  if (balance < 5) return { tradeId: null, reasoning: `Insufficient balance: ${balance.toFixed(2)}`, error: null };
-
-  // Binance's free USDT already excludes funds locked in existing orders and positions.
-  // Subtracting database positions here would double-count deployed capital and suppress valid entries.
-  const availableBalance = balance;
-  const minNotional = 5.5;
-  if (availableBalance < minNotional) return { tradeId: null, reasoning: `Insufficient available balance: ${availableBalance.toFixed(2)} (min ${minNotional})`, error: null };
-
+  if (!isLive && balance < 5.5) return { tradeId: null, reasoning: "Insufficient paper balance", error: null };
   const paperTierValue = signal.strength >= 0.9 ? 15 : signal.strength >= 0.75 ? 10 : 5;
-  const sizedPosition = isLive ? availableBalance * (config.maxPositionPct / 100) : paperTierValue;
-  // A small account must be allowed to deploy near its full balance: with the
-  // flat 80% buffer, any balance under ~$6.90 clamps the order below the
-  // exchange minimum and the engine can never open a trade again.
-  const affordableCap = availableBalance * (availableBalance < 20 ? 0.98 : 0.8);
-  // An exchange minimum can disqualify an entry but cannot enlarge its allocation.
+  const sizedPosition = isLive ? balance * (config.maxPositionPct / 100) : paperTierValue;
+  const affordableCap = balance * (balance < 20 ? 0.98 : 0.8);
   let positionValue = Math.min(sizedPosition, affordableCap);
-  if (isLive && positionValue < minNotional) return { tradeId: null, reasoning: `Position value ${positionValue.toFixed(2)} below exchange minimum`, error: null };
   let quantity = positionValue / currentPrice;
 
-  // For live trades: round to valid LOT_SIZE step
   if (isLive) {
     const filters = await getSymbolFilters();
-    const f = filters.get(symbol);
-    if (f) {
-      quantity = Number(floorLotQuantity(quantity, f.stepSize));
-      const exchangeMinNotional = Math.max(minNotional, f.minNotional);
-      if (quantity <= 0 || quantity * currentPrice < exchangeMinNotional) {
-        return { tradeId: null, reasoning: `Rounded order value ${(quantity * currentPrice).toFixed(2)} below exchange minimum ${exchangeMinNotional.toFixed(2)}`, error: null };
-      }
-    }
+    const size = sizeMarketEntry(positionValue, currentPrice, filters.get(symbol));
+    if ("reason" in size) return { tradeId: null, reasoning: size.reason, error: null };
+    quantity = size.quantity;
   }
 
   const isLong = signal.side === "long";
@@ -1718,7 +1701,7 @@ Deno.serve(async (req: Request) => {
 
           signals.push({
             symbol, faction: factionId, strategy: signal.strategy, side: signal.side,
-            reasoning: signal.reasoning, price: currentPrice, strength: signal.strength,
+            reasoning: result.tradeId ? signal.reasoning : signal.reasoning + " [" + result.reasoning + "]", price: currentPrice, strength: signal.strength,
             tradeId: result.tradeId, indicators: signal.indicators, skippedByWinRate: false,
           });
 
@@ -1789,7 +1772,8 @@ Deno.serve(async (req: Request) => {
       }
 
       return new Response(JSON.stringify({
-        scanned: TRADING_PAIRS.length,
+        scanned: currentPrices.size,
+        unavailablePairs: TRADING_PAIRS.filter(symbol => !currentPrices.has(symbol)),
         signals: signals.length,
         tradesOpened: tradesOpened.length,
         tradesClosed: closed,
