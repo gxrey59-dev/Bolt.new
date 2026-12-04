@@ -1,3 +1,4 @@
+import { scanTaskmarket, taskmarketSummary } from './rise-soldiers-taskmarket.mjs';
 import { appendFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -30,6 +31,7 @@ export function scout(rows, now = Date.now()) {
 }
 
 async function run() {
+  const taskmarket = scanTaskmarket();
   let outcome = 'read-only scan complete';
   let results = scout([]);
   try {
@@ -45,6 +47,7 @@ async function run() {
   }
   const active = results.slots.filter(slot => slot.state !== 'idle').length;
   const ready = results.leads.slice(0, 15);
+  const marketReport = await taskmarket;
   const report = [
     '## RISE opportunity scouts', '',
     `- Status: ${outcome}`,
@@ -52,9 +55,10 @@ async function run() {
     '- No applications, transactions, spending, or earnings recorded.',
     '- Verify funding, fees and eligibility before any submission.', '',
     ...ready.map(row => `- ${row.title} — ${row.reward} ${row.token} listed, deadline ${row.deadline} · ID: ${row.slug}`),
-    '',
+    '', taskmarketSummary(marketReport),
   ].join('\n');
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report);
+  console.log(taskmarketSummary(marketReport));
   console.log(`${outcome}; ${WORKERS} slots; ${active} assigned; ${results.leads.length} for review`);
 }
 
