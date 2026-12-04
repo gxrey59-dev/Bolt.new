@@ -69,3 +69,7 @@ verify_jwt = true
 # Internal pg_net callback. One-time database ticket authorizes the fixed read-only work.
 [functions.moltjobs-funding]
 verify_jwt = false
+
+# Only the delayed, redacted audit is anonymous. All governance routes check operator identity in Postgres.
+[functions.daemon-capital]
+verify_jwt = false

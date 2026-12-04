@@ -48,7 +48,7 @@ function formatMetric(key: keyof GateMetrics, amount: bigint) {
   const value = (absolute / 100n).toLocaleString('en-US') + '.' + (absolute % 100n).toString().padStart(2, '0');
   return key === 'liquidity_days_x100' ? value + ' d' : (amount < 0n ? '−$' : '$') + value;
 }
-export default function MaxwellGatePanel() {
+export default function MaxwellGatePanel({ showMandateLink = true }: { showMandateLink?: boolean } = {}) {
   const [index, setIndex] = useState(0);
   const [mode, setMode] = useState<'fixture' | 'custom'>('fixture');
   const [source, setSource] = useState(() => JSON.stringify(MAXWELL_FRAMES[0], null, 2));
@@ -102,6 +102,7 @@ export default function MaxwellGatePanel() {
   }
   return <section className="mg-panel" aria-label="Maxwell’s Gate replay">
     <h3>Maxwell’s Gate</h3>
+    {showMandateLink && <a href="#daemon-capital" onClick={() => window.dispatchEvent(new Event('rise:close-powers'))}>Open Daemon Capital’s fund mandate</a>}
     <p>Replay a long-only proposal against stress, exposure, liquidity and collateral limits. Each result is a local simulation for human review.</p>
     <div className="mg-live">
       <button type="button" disabled={reading} onClick={checkReadiness}>{reading ? 'Checking public market…' : 'Check current gate readiness'}</button>

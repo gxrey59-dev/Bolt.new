@@ -6,6 +6,7 @@ import { OracleDock } from "@/features/oracle/OracleDock";
 import PowerOverlayHost from "@/features/xmen/PowerOverlayHost";
 import { screens } from "@/features/master/screens";
 
+const DaemonCapital = lazy(() => import("@/features/daemon/DaemonCapital"));
 const HedgePowerLab = lazy(() => import("@/features/hedgePowers/HedgePowerLab"));
 const Master = lazy(() => import("@/features/master/Master"));
 const Practice = lazy(() => import("@/features/vault/PlayVault"));
@@ -20,6 +21,11 @@ export default function App() {
   }, []);
   const publicView = status !== "operator" && status !== "loading";
   const practice = route === "#play" && publicView;
+  if (route === "#daemon-capital" && publicView) return (
+    <ErrorBoundary label="Daemon Capital">
+      <main><Suspense fallback={<p role="status">Loading Daemon Capital…</p>}><DaemonCapital /></Suspense></main>
+    </ErrorBoundary>
+  );
   if ((route === "#hedge-powers" || route === "#mr-glass") && publicView) return (
     <ErrorBoundary label="Hedge Powers" resetKey={route}>
       <main>

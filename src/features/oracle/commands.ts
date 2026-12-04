@@ -54,6 +54,9 @@ export function parseDirection(text: string, screens: Record<string, string>): D
   const hedgeTarget = s.replace(/^(?:(?:open|use|show) (?:the )?)/, '');
   if (/^(?:danny phantom(?: powers)?|hedge powers)$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'phantom' };
   if (/^sacred geometry(?: powers)?$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'geometry' };
+  if (/^(?:daemon capital|good daemon|daemon mandate)$/.test(hedgeTarget) && Object.prototype.hasOwnProperty.call(screens, 'daemon-capital')) {
+    return { kind: 'navigate', screen: 'daemon-capital' };
+  }
   if (/^maxwell(?:['’]?s)? gate$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'maxwell' };
   if (/^(?:mr\.?[ -]glass|mister glass|elijah (?:price|glass))(?: powers)?$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'glass' };
   if (/^(help|commands|what can you do)$/.test(s)) return { kind: 'help' };

@@ -58,6 +58,7 @@ const ProfitHistory = lazy(() => import("@/components/ProfitHistory"));
 const RevenueSprintDashboard = lazy(
   () => import("@/components/RevenueSprintDashboard"),
 );
+const DaemonCapital = lazy(() => import("@/features/daemon/DaemonCapital"));
 const HedgePowerLab = lazy(() => import("@/features/hedgePowers/HedgePowerLab"));
 const PowerStation = lazy(() => import("@/features/xmen/PowerStation"));
 const OmniController = lazy(() => import("@/components/OmniController"));
@@ -123,7 +124,7 @@ export default function WorkspacePanel({
   useVisibilityPolling(
     refreshDashboard,
     10_000,
-    operatorStatus === "operator" && !["play", "wolverine", "x-men", "hedge-powers", "mr-glass"].includes(panel),
+    operatorStatus === "operator" && !["play", "wolverine", "x-men", "hedge-powers", "mr-glass", "daemon-capital"].includes(panel),
   );
 
   function renderPanel(id: TabId) {
@@ -236,6 +237,8 @@ export default function WorkspacePanel({
             <WithdrawalPanel />
           </OperatorGate>
         );
+      case "daemon-capital":
+        return <DaemonCapital key={operatorEmail ?? "public"} operator={operatorStatus === "operator"} />;
       case "hedge-powers":
       case "mr-glass":
         return <HedgePowerLab key={id} initialFamily={id === "mr-glass" ? "glass" : "phantom"} />;

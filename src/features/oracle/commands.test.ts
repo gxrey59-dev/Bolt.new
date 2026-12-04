@@ -21,3 +21,10 @@ test('named hedge power commands select a family without navigating away from an
   assert.equal(parseDirection('trade with Maxwell gate', {}), null);
   assert.equal(parseDirection('trade with Mr. Glass', {}), null);
 });
+
+test('the Daemon mandate opens its registered screen and has no remote trading command', () => {
+  for (const phrase of ['open Daemon Capital', 'show the Good Daemon', 'open daemon mandate']) {
+    assert.deepEqual(parseDirection(phrase, { 'daemon-capital': 'Daemon Capital' }), { kind: 'navigate', screen: 'daemon-capital' });
+  }
+  assert.equal(parseDirection('buy using the good daemon', {}), null);
+});

@@ -13,9 +13,12 @@ export default function PowerOverlayHost({ publicPractice = false }: { publicPra
       const family = event instanceof CustomEvent ? event.detail : null;
       setView(family === 'geometry' || family === 'maxwell' || family === 'glass' ? family : 'phantom');
     };
+    const close = () => setView(null);
+    window.addEventListener('rise:close-powers', close);
     window.addEventListener('rise:open-xmen', openRoster);
     window.addEventListener('rise:open-hedge-powers', openHedge);
     return () => {
+      window.removeEventListener('rise:close-powers', close);
       window.removeEventListener('rise:open-xmen', openRoster);
       window.removeEventListener('rise:open-hedge-powers', openHedge);
     };
