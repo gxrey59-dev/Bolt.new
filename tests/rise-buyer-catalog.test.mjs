@@ -15,6 +15,17 @@ test('all dated retail offers resolve by ID and point to the first-party storefr
     assert.deepEqual((await call('?id=' + offer.id).json()).offer, offer);
   }
 });
+test('Blackbook resolves to its licensed Gumroad download from both catalog routes', async () => {
+  const {offer} = await call('?id=rise-blackbook').json();
+  const page = new URL(offer.productPage);
+  assert.equal(offer.channel, 'digital_download');
+  assert.equal(offer.observedPrice, 200);
+  assert.equal(offer.currency, 'USD');
+  assert.equal(offer.license, 'Personal use only');
+  assert.equal(page.origin + page.pathname, 'https://gxrey.gumroad.com/l/jnlkex');
+  assert.equal(page.searchParams.get('utm_source'), 'bolt');
+  assert.deepEqual((await call().json()).offers.find(item => item.id === offer.id), offer);
+});
 test('the pilot is an inquiry and the catalog refuses writes and unknown IDs', async () => {
   const {offer} = await call('?id=daemon-capital-pilot').json();
   assert.equal(offer.channel, 'business_inquiry');

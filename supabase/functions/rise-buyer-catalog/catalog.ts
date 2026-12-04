@@ -18,12 +18,24 @@ const pilot = {
 };
 const products = store.products.map(product => ({ ...product, channel: 'retail_storefront',
   purchaseMethod: 'Select a variant on the retailer product page and complete checkout there.' }));
-const offers = [pilot, ...products];
+const blackbook = {
+  id: 'rise-blackbook',
+  name: 'RISE Blackbook: 100 Graffiti Coloring Pages',
+  channel: 'digital_download',
+  productPage: 'https://gxrey.gumroad.com/l/jnlkex?utm_source=bolt&utm_medium=referral&utm_campaign=buyer_catalog',
+  currency: 'USD',
+  observedPrice: 200,
+  priceObservedAt: '2026-12-04T13:34:00Z',
+  license: 'Personal use only',
+  deliverables: ['Printable PDF with 100 pages', '100 individual PNG files'],
+  purchaseMethod: 'Review the current price and any tax on Gumroad. Complete checkout there to receive the digital edition.',
+};
+const offers = [pilot, ...products, blackbook];
 const catalog = {
   name: 'RISE buyer catalog', version: 1, url: endpoint, access: 'Public GET; no account required.',
   howToUse: 'Read all offers here or append ?id= followed by an offer ID. Follow the purchase or inquiry route for the chosen offer.',
   storefront: storeUrl, retailObservedAt: store.observedAt,
-  priceNote: 'Retail prices and stock are dated observations in USD. Recheck the selected variant, shipping and tax on Fourthwall.',
+  priceNote: 'Prices and stock are dated observations in USD. Check the linked seller page for the current price, availability, tax and any shipping.',
   acceptsPaymentsAtThisEndpoint: false,
   merchantStatusUrl: 'https://bydbweyercozwdxcbase.supabase.co/functions/v1/agent-merchant/reconcile',
   offers,
