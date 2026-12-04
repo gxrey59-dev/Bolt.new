@@ -35,6 +35,7 @@ import {
 } from "./store";
 import { verifyReceipt } from "./receipt";
 import { scorePeriod } from "./score";
+import { presentLaneStatus } from "./walletReadback";
 import { feeAtMinimumStake, publishedAtomic } from "./merchantFee";
 import "./master.css";
 
@@ -754,7 +755,7 @@ export default function Master() {
     off,
   );
   const index = new Map(actions.map((a) => [a.id, a]));
-  function button(action: string | Action, body?: ReactNode, cls = "") {
+  function button(action: string | Action, body?: ReactNode, cls = "", description?: string) {
     const a = typeof action === "string" ? index.get(action) : action;
     if (!a) return null;
     const id = a.id;
@@ -766,6 +767,7 @@ export default function Master() {
         disabled={!!a.off || busy}
         title={a.off ?? a.name}
         aria-label={a.name}
+        aria-description={description}
         onClick={() => void execute(a)}
       >
         {confirm === id
@@ -949,15 +951,17 @@ export default function Master() {
       <div className="mc-stops" aria-label="Four subsystem stops">
         {lanes.map((l) => {
           const r = snap?.lanes[l];
-          const st = s.stale ? "unknown" : (r?.state ?? "unknown");
+          const { state, label } = presentLaneStatus(l, r, snap?.verification, s.stale);
+          const holdRequested = !s.stale && r?.held && state === "unknown";
           return button(
             "lane-" + l,
             <>
               <i />
-              {l} <b>{st}</b>
-              {r?.held && st === "unknown" ? " · HOLD REQUESTED" : ""}
+              {l} <b>{label}</b>
+              {holdRequested ? " · HOLD REQUESTED" : ""}
             </>,
-            "mc-stop mc-" + st,
+            "mc-stop mc-" + state,
+            label + (holdRequested ? ". App hold requested." : ""),
           );
         })}
         <span className="mc-wire">{s.stale ? "Wallet readback unavailable" : snap?.walletStatus}</span>

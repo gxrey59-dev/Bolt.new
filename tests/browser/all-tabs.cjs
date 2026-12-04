@@ -319,8 +319,9 @@ async function checkWorkspaceTools(page, fx) {
       for (const lane of ['intake','settlement','queue','payouts']) {
         await stops.getByRole('button', { name:new RegExp(`\\b${lane}\\b`, 'i') }).waitFor();
       }
-      assert.ok(await stops.getByText('unknown', { exact:true }).count() > 0);
-      assert.equal(await page.getByText(/^ALL STOPS ENGAGED/).count(), 0, 'unknown stop states must not render Pause All as confirmed');
+      await stops.getByText('No escrow bound', { exact:true }).first().waitFor();
+      assert.equal(await stops.getByText('No escrow bound', { exact:true }).count(), 2);
+      assert.equal(await page.getByText(/^ALL STOPS ENGAGED/).count(), 0, 'unbound financial stops must not render Pause All as confirmed');
       if (!touch) {
         await checkKeyboard(page);
         await checkWorkspaceTools(page,fx);

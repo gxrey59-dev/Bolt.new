@@ -13,6 +13,15 @@ type Reading = { status: "unbound" | "unverified" } | {
     costAtomic: number | null; exposureAtomic: number | null; remainingAtomic: null; autoRefundEnabled: null };
 };
 
+export function presentLaneStatus(
+  lane: Lane, reading: LaneState | undefined, verification: WalletEvidence | undefined, stale: boolean,
+) {
+  const state = stale ? "unknown" : reading?.state ?? "unknown";
+  const unbound = !stale && state === "unknown" && (lane === "settlement" || lane === "payouts")
+    && verification?.reserve === "no_bound_escrow";
+  return { state, label: unbound ? "No escrow bound" : state };
+}
+
 export function reconcileWalletReadback(router: Lanes, response: Reading | null, now = Date.now()) {
   const lanes = { ...router };
   const names = ["intake", "settlement", "queue", "payouts"] as const;

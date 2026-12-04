@@ -99,9 +99,14 @@ const button = (target, name) => target.getByRole('button', { name, exact: true 
     await stopBar.getByText('HOLD REQUESTED', { exact: false }).first().waitFor();
     assert.deepEqual(calls.splice(0), [{ action: 'pause', args: { lane: 'all' } }]);
     assert.equal(await stopBar.getByText('paused', { exact: true }).count(), 2);
-    assert.equal(await stopBar.getByText('unknown', { exact: true }).count(), 2);
+    assert.equal(await stopBar.getByText('No escrow bound', { exact: true }).count(), 2);
+    for (const lane of ['settlement', 'payouts']) {
+      const held = button(stopBar, 'Resume ' + lane);
+      assert.match(await held.getAttribute('aria-description'), /No escrow bound.*App hold requested/);
+      assert.match(await held.getAttribute('class'), /mc-unknown/);
+    }
     assert.equal(await page.getByText(/^ALL STOPS ENGAGED/).count(), 0);
-    console.log('PASS fixture COMMAND: two-step Pause All submits one four-lane hold; unbound settlement and payouts remain UNKNOWN');
+    console.log('PASS fixture COMMAND: Pause All submits one four-lane hold; both financial stops explain the unbound wallet without claiming confirmation');
 
     await tab(page, 'FLEET').tap();
     const fleet = page.getByRole('tabpanel', { name: 'FLEET', exact: true });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reconcileWalletReadback } from '../src/features/master/walletReadback.ts';
+import { presentLaneStatus, reconcileWalletReadback } from '../src/features/master/walletReadback.ts';
 const names = ['intake','settlement','queue','payouts'];
 const now = Date.now();
 const router = Object.fromEntries(names.map(l => [l,{held:true,state:['intake','queue'].includes(l)?'paused':'unknown'}]));
@@ -12,6 +12,22 @@ test('unbound reports two router gates, withholds financial stops and amounts',(
   assert.equal(s.house,undefined);
   assert.equal(s.verification.costQuote,"no_bound_escrow");
   assert.equal(s.escrowAddress,null);
+});
+test('only a current explicit unbound readback explains unknown financial lanes as no escrow',()=>{
+  const labels = (snapshot, stale = false) =>
+    names.map(l => presentLaneStatus(l,snapshot.lanes[l],snapshot.verification,stale));
+  const unbound = reconcileWalletReadback(router,{status:'unbound'},now);
+  assert.deepEqual(labels(unbound),[
+    {state:'paused',label:'paused'},
+    {state:'unknown',label:'No escrow bound'},
+    {state:'paused',label:'paused'},
+    {state:'unknown',label:'No escrow bound'},
+  ]);
+  const unknown = names.map(() => ({state:'unknown',label:'unknown'}));
+  assert.deepEqual(labels(unbound,true),unknown);
+  assert.deepEqual(labels(reconcileWalletReadback(router,{status:'unverified'},now)),unknown);
+  const mixed = reconcileWalletReadback(router,{...bound,paused:{...bound.paused,payouts:false}},now);
+  assert.deepEqual(labels(mixed).at(-1),{state:'unknown',label:'unknown'});
 });
 test('recent wallet observations must agree with each router gate',()=>{
   const confirmed=reconcileWalletReadback(router,bound,now);
