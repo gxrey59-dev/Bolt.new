@@ -21,5 +21,21 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test scripts/rise-soldiers.test.mjs
+      - name: Restore the last successful scout checkpoint
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: .rise-soldiers.local
+          key: rise-scout-v1-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            rise-scout-v1-${{ github.ref }}-
       - name: Run 100 logical scouting workers
+        id: scout
         run: node scripts/rise-soldiers.mjs
+      - name: Preserve the fresh checkpoint
+        if: steps.scout.outputs.checkpoint_written == 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: .rise-soldiers.local
+          key: rise-scout-v1-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
