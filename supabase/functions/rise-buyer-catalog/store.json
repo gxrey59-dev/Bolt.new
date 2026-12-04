@@ -1,0 +1,165 @@
+{
+  "observedAt": "2026-12-04T11:46:42+00:00",
+  "products": [
+    {
+      "id": "rise-signature-series-graffiti-long-sleeve",
+      "name": "RISE Signature Series — Graffiti Long Sleeve",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-signature-series-graffiti-long-sleeve",
+      "currency": "USD",
+      "observedLowPrice": 57.0,
+      "observedHighPrice": 61.0,
+      "observedAvailableVariants": 23,
+      "observedTotalVariants": 24
+    },
+    {
+      "id": "rise-r-series-printed-monogram-buckle-back-cap",
+      "name": "RISE R Series — Printed Monogram Buckle-Back Cap",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-r-series-printed-monogram-buckle-back-cap",
+      "currency": "USD",
+      "observedLowPrice": 23.0,
+      "observedHighPrice": 23.0,
+      "observedAvailableVariants": 8,
+      "observedTotalVariants": 8
+    },
+    {
+      "id": "rise-strain-series-zkittlez-botanical-heavyweight-tee",
+      "name": "RISE / STRAIN SERIES — Zkittlez Botanical Heavyweight Tee",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-strain-series-zkittlez-botanical-heavyweight-tee",
+      "currency": "USD",
+      "observedLowPrice": 40.0,
+      "observedHighPrice": 40.0,
+      "observedAvailableVariants": 6,
+      "observedTotalVariants": 6
+    },
+    {
+      "id": "rise-strain-series-pink-kush-botanical-heavyweight-tee",
+      "name": "RISE / STRAIN SERIES — Pink Kush Botanical Heavyweight Tee",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-strain-series-pink-kush-botanical-heavyweight-tee",
+      "currency": "USD",
+      "observedLowPrice": 40.0,
+      "observedHighPrice": 40.0,
+      "observedAvailableVariants": 5,
+      "observedTotalVariants": 6
+    },
+    {
+      "id": "rise-strain-series-blue-dream-botanical-heavyweight-tee",
+      "name": "RISE / STRAIN SERIES — Blue Dream Botanical Heavyweight Tee",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-strain-series-blue-dream-botanical-heavyweight-tee",
+      "currency": "USD",
+      "observedLowPrice": 40.0,
+      "observedHighPrice": 40.0,
+      "observedAvailableVariants": 6,
+      "observedTotalVariants": 6
+    },
+    {
+      "id": "rise-strain-series-grape-ape-botanical-heavyweight-tee",
+      "name": "RISE / STRAIN SERIES — Grape Ape Botanical Heavyweight Tee",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-strain-series-grape-ape-botanical-heavyweight-tee",
+      "currency": "USD",
+      "observedLowPrice": 40.0,
+      "observedHighPrice": 40.0,
+      "observedAvailableVariants": 6,
+      "observedTotalVariants": 6
+    },
+    {
+      "id": "rise-strain-series-gelato-botanical-heavyweight-tee",
+      "name": "RISE / STRAIN SERIES — Gelato Botanical Heavyweight Tee",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-strain-series-gelato-botanical-heavyweight-tee",
+      "currency": "USD",
+      "observedLowPrice": 40.0,
+      "observedHighPrice": 40.0,
+      "observedAvailableVariants": 3,
+      "observedTotalVariants": 6
+    },
+    {
+      "id": "rise-strain-series-purple-punch-botanical-heavyweight-tee",
+      "name": "RISE / STRAIN SERIES — Purple Punch Botanical Heavyweight Tee",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-strain-series-purple-punch-botanical-heavyweight-tee",
+      "currency": "USD",
+      "observedLowPrice": 40.0,
+      "observedHighPrice": 40.0,
+      "observedAvailableVariants": 1,
+      "observedTotalVariants": 6
+    },
+    {
+      "id": "rise-strain-series-white-widow-botanical-heavyweight-tee",
+      "name": "RISE / STRAIN SERIES — White Widow Botanical Heavyweight Tee",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-strain-series-white-widow-botanical-heavyweight-tee",
+      "currency": "USD",
+      "observedLowPrice": 40.0,
+      "observedHighPrice": 40.0,
+      "observedAvailableVariants": 1,
+      "observedTotalVariants": 6
+    },
+    {
+      "id": "rise-strain-series-sour-diesel-botanical-heavyweight-tee",
+      "name": "RISE / STRAIN SERIES — Sour Diesel Botanical Heavyweight Tee",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-strain-series-sour-diesel-botanical-heavyweight-tee",
+      "currency": "USD",
+      "observedLowPrice": 40.0,
+      "observedHighPrice": 40.0,
+      "observedAvailableVariants": 6,
+      "observedTotalVariants": 6
+    },
+    {
+      "id": "rise-paint-lab-stealth-black-urban-heavyweight-pants",
+      "name": "RISE / PAINT LAB — Stealth Black Urban Heavyweight Pants",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-paint-lab-stealth-black-urban-heavyweight-pants",
+      "currency": "USD",
+      "observedLowPrice": 71.0,
+      "observedHighPrice": 75.0,
+      "observedAvailableVariants": 6,
+      "observedTotalVariants": 6
+    },
+    {
+      "id": "rise-paint-lab-stealth-black-oversized-splatter-sweatpants",
+      "name": "RISE / PAINT LAB — Stealth Black Oversized Splatter Sweatpants",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-paint-lab-stealth-black-oversized-splatter-sweatpants",
+      "currency": "USD",
+      "observedLowPrice": 82.0,
+      "observedHighPrice": 86.0,
+      "observedAvailableVariants": 6,
+      "observedTotalVariants": 6
+    },
+    {
+      "id": "rise-paint-lab-urban-heavyweight-splatter-pants",
+      "name": "RISE / PAINT LAB — Urban Heavyweight Splatter Pants",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-paint-lab-urban-heavyweight-splatter-pants",
+      "currency": "USD",
+      "observedLowPrice": 71.0,
+      "observedHighPrice": 75.0,
+      "observedAvailableVariants": 17,
+      "observedTotalVariants": 18
+    },
+    {
+      "id": "rise-paint-lab-oversized-splatter-sweatpants",
+      "name": "RISE / PAINT LAB — Oversized Splatter Sweatpants",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-paint-lab-oversized-splatter-sweatpants",
+      "currency": "USD",
+      "observedLowPrice": 82.0,
+      "observedHighPrice": 86.0,
+      "observedAvailableVariants": 24,
+      "observedTotalVariants": 24
+    },
+    {
+      "id": "rise-gemstone-grillz-heavyweight-graphic-tee",
+      "name": "RISE / GEMSTONE GRILLZ — Heavyweight Graphic Tee",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-gemstone-grillz-heavyweight-graphic-tee",
+      "currency": "USD",
+      "observedLowPrice": 40.0,
+      "observedHighPrice": 40.0,
+      "observedAvailableVariants": 24,
+      "observedTotalVariants": 30
+    },
+    {
+      "id": "rise-after-dark-fang-riot-heavyweight-tee",
+      "name": "RISE / AFTER DARK — Fang Riot Heavyweight Tee",
+      "productPage": "https://rise-streetwear-shop.fourthwall.com/products/rise-after-dark-fang-riot-heavyweight-tee",
+      "currency": "USD",
+      "observedLowPrice": 40.0,
+      "observedHighPrice": 40.0,
+      "observedAvailableVariants": 24,
+      "observedTotalVariants": 30
+    }
+  ]
+}

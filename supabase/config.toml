@@ -73,3 +73,6 @@ verify_jwt = false
 # Only the delayed, redacted audit is anonymous. All governance routes check operator identity in Postgres.
 [functions.daemon-capital]
 verify_jwt = false
+
+[functions.rise-buyer-catalog]
+verify_jwt = false
