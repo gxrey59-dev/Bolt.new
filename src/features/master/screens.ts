@@ -19,6 +19,7 @@ export const screens: Record<TabId | "play", string> = {
   roadmap: "Roadmap",
   wolverine: "Wolverine",
   "x-men": "X-Men",
+  "hedge-powers": "Hedge Powers",
   play: "Strategy Table",
 };
 export type Screen = keyof typeof screens;

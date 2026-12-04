@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { operatorFetch } from '@/lib/operatorAuth';
-import { createSharedRead } from '@/lib/sharedRead';
+import { publicMarketRead } from './publicMarketRead';
 import { supabase } from '@/lib/supabase';
 import { normalizeBalances, type HedgeBalance } from './model';
 import {
@@ -15,20 +15,7 @@ export type HedgeAccountSnapshot = { balances: HedgeBalance[]; asOf: string };
 type Readback<T> = { data: T | null; status: 'loading' | 'ready' | 'unavailable'; error: string | null };
 type Source<T> = Readback<T> & { stale: boolean };
 const loading = <T>(): Readback<T> => ({ data: null, status: 'loading', error: null });
-const sharePublic = createSharedRead<unknown>();
-const publicBase = 'https://api.binance.us/api/v3/';
 class HedgeSessionDenied extends Error {}
-
-async function publicRead(path: string, signal: AbortSignal): Promise<unknown> {
-  const url = publicBase + path;
-  return sharePublic(url, async () => {
-    const response = await fetch(url, { method: 'GET', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw Error('Binance.US market data unavailable.');
-    const data = await response.text();
-    if (data.length > 2_000_000) throw Error('Binance.US market response was too large.');
-    return JSON.parse(data) as unknown;
-  }, signal);
-}
 
 async function fetchVerifiedBalances(signal: AbortSignal): Promise<HedgeAccountSnapshot> {
   const res = await operatorFetch('binance-account/overview', { signal });
@@ -96,7 +83,7 @@ export function useHedgeData(symbol: HedgeChartSymbol, range: HedgeRange) {
         ? error.message : 'Exchange balances are unavailable. Check the Binance.US account connection.';
       setAccount(prior => ({ data: error instanceof HedgeSessionDenied ? null : prior.data, status: 'unavailable', error: message }));
     });
-    void publicRead('ticker/24hr', controller.signal).then(raw => {
+    void publicMarketRead('ticker/24hr', controller.signal).then(raw => {
       const data = parseUsdReadback(raw, Date.now());
       if (!data) throw Error('No fresh USD market quotes were returned.');
       if (!active()) return;
@@ -121,7 +108,7 @@ export function useHedgeData(symbol: HedgeChartSymbol, range: HedgeRange) {
     const controller = new AbortController();
     setMarket({ symbol, readback: { data: cached?.data ?? null, status: 'loading', error: null } });
     const query = new URLSearchParams({ symbol, interval: '1d', limit: '91' });
-    void publicRead('klines?' + query, controller.signal).then(raw => {
+    void publicMarketRead('klines?' + query, controller.signal).then(raw => {
       const now = Date.now();
       const data = parseClosedDailyCandles(raw, symbol, now);
       if (!data) throw Error('No verified daily closes were returned.');

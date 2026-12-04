@@ -891,6 +891,10 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
             className="rounded-lg border border-amber-300/50 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-300/10">
             Use X-Men powers
           </button>
+          <button type="button" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('rise:open-hedge-powers'))}
+            className="rounded-lg border border-amber-300/50 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-300/10">
+            Use hedge powers
+          </button>
           {/* Win Guarantee Mode Switch */}
           <div
             role="group"

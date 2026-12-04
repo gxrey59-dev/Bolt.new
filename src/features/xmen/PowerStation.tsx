@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowUpRight, CheckCircle2, CircleAlert, Clock3, Search, X } from 'lucide-react';
 import { coverage, roster } from './roster';
@@ -8,6 +8,10 @@ import { powerLabels, type PowerId, type PowerResult } from './types';
 import { publicPowerLabels, runPublicPower } from './publicOperations';
 import { applyArenaPower, captureArena, playsArenaMove } from './arenaBridge';
 import './powerStation.css';
+
+import type { PowerView } from './PowerOverlayHost';
+
+const HedgePowerLab = lazy(() => import('../hedgePowers/HedgePowerLab'));
 
 type Member = (typeof roster)[number];
 
@@ -118,6 +122,9 @@ function Roster({ publicPractice, titleId, overlay = false }: { publicPractice: 
     <header className="xp-title">
       <h2 id={titleId}>X-Men powers</h2>
       <p>{publicPractice ? 'Run a public reading to power your next arena action.' : 'Run a member’s operation. On an active board, a verified reading powers an arena action.'}</p>
+      <button type="button" className="xp-family-link" onClick={() => window.dispatchEvent(new Event('rise:open-hedge-powers'))}>
+        Danny Phantom, sacred geometry &amp; Maxwell’s Gate
+      </button>
     </header>
     <div className="xp-body">
       <div className="xp-roster">
@@ -162,7 +169,7 @@ export default function PowerStation() {
   return <Roster publicPractice={false} titleId={id} />;
 }
 
-function PowerDialog({ publicPractice, close }: { publicPractice: boolean; close: () => void }) {
+export function PowerDialog({ publicPractice, view, close }: { publicPractice: boolean; view: PowerView; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useLayoutEffect(() => {
@@ -174,7 +181,8 @@ function PowerDialog({ publicPractice, close }: { publicPractice: boolean; close
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
-  return createPortal(<dialog ref={ref} className="xp-dialog" aria-labelledby={titleId}
+  return createPortal(<dialog ref={ref} className="xp-dialog" aria-labelledby={view === 'xmen' ? titleId : undefined}
+    aria-label={view === 'xmen' ? undefined : 'Hedge powers'}
     onCancel={event => { event.preventDefault(); close(); }}
     onKeyDown={event => {
       event.stopPropagation();
@@ -182,20 +190,11 @@ function PowerDialog({ publicPractice, close }: { publicPractice: boolean; close
     }}
     onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="xp-dialog-content">
-      <button type="button" className="xp-close" autoFocus aria-label="Close X-Men powers" onClick={close}>
+      <button type="button" className="xp-close" autoFocus aria-label={view === 'xmen' ? 'Close X-Men powers' : 'Close hedge powers'} onClick={close}>
         <X size={20} aria-hidden="true" />
       </button>
-      <Roster publicPractice={publicPractice} titleId={titleId} overlay />
+      {view === 'xmen' ? <Roster publicPractice={publicPractice} titleId={titleId} overlay /> :
+        <Suspense fallback={<p role="status">Loading hedge powers…</p>}><HedgePowerLab key={view} initialFamily={view} /></Suspense>}
     </div>
   </dialog>, document.body);
-}
-
-export function PowerOverlay({ publicPractice = false, initiallyOpen = false }: { publicPractice?: boolean; initiallyOpen?: boolean }) {
-  const [open, setOpen] = useState(initiallyOpen);
-  useEffect(() => {
-    const show = () => setOpen(true);
-    window.addEventListener('rise:open-xmen', show);
-    return () => window.removeEventListener('rise:open-xmen', show);
-  }, []);
-  return open ? <PowerDialog key={publicPractice ? 'practice' : 'operator'} publicPractice={publicPractice} close={() => setOpen(false)} /> : null;
 }

@@ -8,7 +8,7 @@ export type GameAction =
   | { kind: 'cell'; cell: string }
   | { kind: 'take'; pile: number; count: number }
   | { kind: 'mode'; mode: 'guided-mastery' | 'guaranteed-win' };
-export type Direction = GameAction | { kind: 'navigate'; screen: string } | { kind: 'metrics' } | { kind: 'powers' } | {
+export type Direction = GameAction | { kind: 'navigate'; screen: string } | { kind: 'metrics' } | { kind: 'powers' } | { kind: 'hedge-powers'; family: 'phantom' | 'geometry' | 'maxwell' } | {
   kind: 'help';
 } | { kind: 'screens' };
 
@@ -49,6 +49,10 @@ export function parseDirection(text: string, screens: Record<string, string>): D
   if (Object.prototype.hasOwnProperty.call(screens, 'wolverine') && /^(?:use )?wolverine self[- ]heal$/.test(s)) {
     return { kind: 'navigate', screen: 'wolverine' };
   }
+  const hedgeTarget = s.replace(/^(?:(?:open|use|show) (?:the )?)/, '');
+  if (/^(?:danny phantom(?: powers)?|hedge powers)$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'phantom' };
+  if (/^sacred geometry(?: powers)?$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'geometry' };
+  if (/^maxwell(?:['’]?s)? gate$/.test(hedgeTarget)) return { kind: 'hedge-powers', family: 'maxwell' };
   if (/^(help|commands|what can you do)$/.test(s)) return { kind: 'help' };
   if (
     /^(metrics|merchant metrics|show (public |merchant )?revenue|what did i earn|how much did (i|we) earn)$/

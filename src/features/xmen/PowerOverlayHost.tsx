@@ -1,18 +1,29 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
 
-const Overlay = lazy(() => import('./PowerStation').then(module => ({ default: module.PowerOverlay })));
+const Overlay = lazy(() => import('./PowerStation').then(module => ({ default: module.PowerDialog })));
+export type PowerView = 'xmen' | 'phantom' | 'geometry' | 'maxwell';
 
 export default function PowerOverlayHost({ publicPractice = false }: { publicPractice?: boolean }) {
-  const [requested, setRequested] = useState(false);
+  const [view, setView] = useState<PowerView | null>(null);
   useEffect(() => {
-    const open = () => setRequested(true);
-    window.addEventListener('rise:open-xmen', open);
-    return () => window.removeEventListener('rise:open-xmen', open);
+    const openRoster = () => setView('xmen');
+    const openHedge = (event: Event) => {
+      const family = event instanceof CustomEvent ? event.detail : null;
+      setView(family === 'geometry' || family === 'maxwell' ? family : 'phantom');
+    };
+    window.addEventListener('rise:open-xmen', openRoster);
+    window.addEventListener('rise:open-hedge-powers', openHedge);
+    return () => {
+      window.removeEventListener('rise:open-xmen', openRoster);
+      window.removeEventListener('rise:open-hedge-powers', openHedge);
+    };
   }, []);
-  return requested ? <ErrorBoundary label="X-Men powers">
-    <Suspense fallback={<p role="status">Loading X-Men powers…</p>}>
-      <Overlay publicPractice={publicPractice} initiallyOpen />
+  if (view === null) return null;
+  const label = view === 'xmen' ? 'X-Men powers' : 'Hedge powers';
+  return <ErrorBoundary label={label} resetKey={view}>
+    <Suspense fallback={<p role="status">Loading {label}…</p>}>
+      <Overlay publicPractice={publicPractice} view={view} close={() => setView(null)} />
     </Suspense>
-  </ErrorBoundary> : null;
+  </ErrorBoundary>;
 }

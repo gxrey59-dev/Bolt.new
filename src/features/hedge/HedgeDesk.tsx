@@ -134,6 +134,7 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
     <header className="hd-header">
       <div><h2 id="hedge-desk-title">Hedge Desk</h2><p>Spot exposure, market history and cash-reduction scenarios.</p></div>
       <div className="hd-header-tools">
+        <button type="button" className="hd-button" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event("rise:open-hedge-powers"))}>Hedge powers</button>
         <button type="button" className="hd-button hd-refresh" onClick={() => refresh()} disabled={busy} aria-label="Refresh hedge data">
           <RefreshCw size={14} aria-hidden="true" /> <span>{busy ? "Refreshing" : "Refresh"}</span>
         </button>

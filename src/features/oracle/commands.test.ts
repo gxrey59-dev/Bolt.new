@@ -10,3 +10,11 @@ test('Wolverine self-heal opens the available recovery view without dispatching 
   assert.deepEqual(parseDirection('open Wolverine', screens), expected);
   assert.equal(parseDirection('use Wolverine self-heal', {}), null);
 });
+
+test('named hedge power commands select a family without navigating away from an arena', () => {
+  for (const [text, family] of [
+    ['open Danny Phantom', 'phantom'], ['use hedge powers', 'phantom'],
+    ['show the sacred geometry powers', 'geometry'], ['Maxwell gate', 'maxwell'], ['open Maxwell’s Gate', 'maxwell'],
+  ]) assert.deepEqual(parseDirection(text, {}), { kind: 'hedge-powers', family });
+  assert.equal(parseDirection('trade with Maxwell gate', {}), null);
+});
