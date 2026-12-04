@@ -8,7 +8,7 @@ const deckTabs = [
   ['DYNO', 'dyno', /SETTLED JOBS · EXTERNAL/i],
   ['HOUSE', 'house', /TABLE LIMIT/i],
   ['THROTTLE', 'throttle', /STRIPE: PARKED/i],
-  ['FORGE', 'forge', /^MUSIC_API_KEY$/],
+  ['FORGE', 'forge', /^Create MIDI track$/],
   ['MINT', 'mint', /^MARKETPLACE_API_URL$/],
   ['SALES', 'sales', /^MARKETPLACE_API_KEY$/],
   ['WALLETS', 'wallets', /^Bound Base escrow$/],

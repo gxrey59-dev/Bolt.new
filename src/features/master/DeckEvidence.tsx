@@ -1,3 +1,4 @@
+import MusicForge from './MusicForge';
 import type { ReactNode } from 'react';
 import type { DeckSection } from './deckSections';
 import type { Job, State } from './store';
@@ -15,7 +16,6 @@ type Props = {
 };
 
 const disconnects = {
-  forge: { heading: 'Music creation jobs', action: 'Submit music job', keys: ['MUSIC_API_URL', 'MUSIC_API_KEY'], blocker: 'Bolt has no authenticated music job service for submission, status, or delivery.' },
   mint: { heading: 'NFT mint', action: 'Prepare Base mint', keys: ['BASE_RPC', 'MARKETPLACE_API_URL', 'MARKETPLACE_API_KEY'], blocker: 'Minting needs a verified Base contract and a wallet signing flow. The private collectibles archive cannot mint.' },
   sales: { heading: 'Marketplace sales', action: 'Verify marketplace sale', keys: ['BASE_RPC', 'MARKETPLACE_API_URL', 'MARKETPLACE_API_KEY'], blocker: 'Sales need a connected marketplace that verifies trades and royalties on Base. Stripe credits are not marketplace sales.' },
 } as const;
@@ -37,15 +37,25 @@ function atomicDisplay(amount: string) {
 }
 
 export default function DeckEvidence({ section, state, wallet, job, time, money, button, badge }: Props) {
-  if (section === 'forge' || section === 'mint' || section === 'sales') {
+  if (section === 'forge') return <MusicForge />;
+  if (section === 'mint' || section === 'sales') {
     const config = disconnects[section];
-    return <Readout heading={config.heading} actions={button(`blocked-${section}`, config.action)}>
-      <p className="mc-integration">NOT_CONNECTED</p>
-      <p>{config.blocker}</p>
-      <p>Server configuration for the adapter, once connected</p>
-      <ul className="mc-env">{config.keys.map(key => <li key={key}><code>{key}</code></li>)}</ul>
-      <p>NO DATA</p>
-    </Readout>;
+    return <>
+      {section === 'sales' && <Readout heading="RISE storefront">
+        <p>Choose a product and variant on Fourthwall, or browse the retail and pilot offers in the buyer catalog.</p>
+        <ul>
+          <li><a href="https://rise-streetwear-shop.fourthwall.com" target="_blank" rel="noopener noreferrer">Shop RISE on Fourthwall</a></li>
+          <li><a href={import.meta.env.VITE_SUPABASE_URL + '/functions/v1/rise-buyer-catalog'} target="_blank" rel="noopener noreferrer">Open buyer catalog</a></li>
+        </ul>
+      </Readout>}
+      <Readout heading={config.heading} actions={button(`blocked-${section}`, config.action)}>
+        <p className="mc-integration">NOT_CONNECTED</p>
+        <p>{config.blocker}</p>
+        <p>Server configuration for the adapter, once connected</p>
+        <ul className="mc-env">{config.keys.map(key => <li key={key}><code>{key}</code></li>)}</ul>
+        <p>NO DATA</p>
+      </Readout>
+    </>;
   }
   if (section === 'wallets') {
     const fresh = state.stale ? null : state.snapshot;

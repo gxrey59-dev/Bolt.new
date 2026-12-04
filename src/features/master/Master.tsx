@@ -582,7 +582,6 @@ function Cockpit({ panel, switchPanel, getScreen }: {
     });
   add("signout", "Sign out", signOutOperator, undefined, true);
   for (const [id, action, settings] of [
-    ["forge", "Submit music job", "MUSIC_API_URL, MUSIC_API_KEY"],
     ["mint", "Prepare Base mint", "BASE_RPC, MARKETPLACE_API_URL, MARKETPLACE_API_KEY"],
     ["sales", "Verify marketplace sale", "BASE_RPC, MARKETPLACE_API_URL, MARKETPLACE_API_KEY"],
   ]) add("blocked-" + id, action, () => {}, "NOT_CONNECTED · " + settings);

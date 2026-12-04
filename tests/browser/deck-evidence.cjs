@@ -70,6 +70,9 @@ const job = (id, state, attempts) => ({ id, state, attempts, sellerId: 'fixture-
       await panel.waitFor();
       return panel;
     }
+    const sales = await open('SALES');
+    assert.equal(await sales.getByRole('link', { name: 'Shop RISE on Fourthwall' }).getAttribute('href'), 'https://rise-streetwear-shop.fourthwall.com');
+    assert.equal(await sales.getByRole('link', { name: 'Open buyer catalog' }).getAttribute('href'), origin + '/functions/v1/rise-buyer-catalog');
     const wallet = await open('WALLETS');
     await wallet.getByText('NO DATA · Wallet custody is unconfirmed.').waitFor();
     assert.equal(await wallet.getByRole('button', { name: 'Copy operator wallet address', exact: true }).isDisabled(), true);

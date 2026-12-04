@@ -232,7 +232,7 @@
   }
 }
 @media (max-width: 450px) {
-  .mc .hd { gap: 9px; padding-top: 11px; }
+  .mc .hd { gap: 6px; padding-top: 5px; }
   .mc .hd-header { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
   .mc .hd-header > div:first-child { display: contents; }
   .mc .hd-header h2 { grid-column: 1; grid-row: 1; font-size: 1.55rem; margin: 0; }
