@@ -104,7 +104,7 @@ async function exercise(browser) {
   await page.getByRole('link', { name: 'Operator workspace' }).waitFor();
   assert.equal(new URL(page.url()).hash, '#play');
   await page.getByRole('button', { name: 'Open Oracle' }).click();
-  await page.getByRole('textbox', { name: 'Your direction' }).fill('open Wolverine');
+  await page.getByRole('textbox', { name: 'Your direction' }).fill('Use Wolverine self heal');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await page.getByRole('heading', { name: 'Wolverine recovery' }).waitFor();
   await page.getByText('Superteam · Provider unavailable · retry scheduled').waitFor();
