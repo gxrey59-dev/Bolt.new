@@ -27,6 +27,9 @@ const IntruderScannerPanel = lazy(
 const BinanceKeyStatusBadge = lazy(
   () => import("@/components/BinanceKeyStatusBadge"),
 );
+const ExchangeBalancesPanel = lazy(
+  () => import("@/components/ExchangeBalancesPanel"),
+);
 const WithdrawalStatusBanner = lazy(
   () => import("@/components/WithdrawalStatusBanner"),
 );
@@ -196,6 +199,7 @@ export default function WorkspacePanel({
             <OperatorStatusCard email={operatorEmail} />
             <BinanceFeedPanel />
             <BinanceKeyStatusBadge />
+            <ExchangeBalancesPanel />
             <IntruderScannerPanel />
             <WithdrawalErrorLog />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
