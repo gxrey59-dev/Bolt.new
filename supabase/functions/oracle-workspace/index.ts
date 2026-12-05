@@ -202,6 +202,9 @@ Deno.serve(async (req) => {
       question: body.question,
       question_id: body.questionId,
       seen_at: now(),
+      // Only a valid, unexpired host sync may renew the rolling lease.
+      // MCP readers and remote directions never extend it.
+      ...(body.keepAlive === true ? { expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString() } : {}),
     };
     if (body.ack != null) {
       if (!Number.isSafeInteger(body.ack) || !bounded(body.result, 1200)) {
