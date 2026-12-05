@@ -153,6 +153,7 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
       try {
         const data = await hostCall('sync', room!.host, {
           board: live.current.board().slice(0, 900),
+          keepAlive: true,
           ...(questions.current[0] ?? { question: '', questionId: '' }),
           ...sentAck,
         });
@@ -377,10 +378,10 @@ export function OracleDock({ screens, listedScreens, home, getScreen, onNavigate
             )
             : (
               <details className='text-sm' open>
-                <summary>ChatGPT pairing prompt · 30-minute room</summary>
+                <summary>ChatGPT pairing prompt · renews while connected</summary>
                 <p className='my-2 text-zinc-300'>
                   Copy the prompt below into your ChatGPT Oracle chat. This only connects navigation and
-                  practice play in this open tab. It does not start or stop Bolt’s background workers.
+                  practice play in this open tab. The room renews while this tab stays connected and expires after 30 minutes without a successful sync. Take control disconnects it. It does not start or stop Bolt’s background workers.
                 </p>
                 <code className='break-all select-all'>{room.code}</code>
                 <textarea
