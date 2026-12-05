@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowDown, ArrowDownRight, ArrowUpRight, LockKeyhole, RefreshCw, ShieldCheck } from "lucide-react";
 import { hedgeLimits, summarizePortfolio, runHedgeScenario, type HedgePortfolio } from "./model";
 import { useHedgeData, type HedgeChartSymbol, type HedgeRange } from "./useHedgeData";
+import { useExchangeBalances, type ExchangeReadback } from "./useExchangeBalances";
 import "./hedge.css";
 
 const pairs: [HedgeChartSymbol, string][] = [["BTCUSD", "BTC/USD"], ["ETHUSD", "ETH/USD"], ["SOLUSD", "SOL/USD"]];
@@ -111,6 +112,19 @@ function Allocation({ portfolio }: { portfolio: HedgePortfolio }) {
   </section>;
 }
 
+function ExchangeBalancePanel({ readbacks, error }: { readbacks: ExchangeReadback[]; error: string | null }) {
+  const label = (exchange: ExchangeReadback["exchange"]) => exchange === "binance_us" ? "Binance.US" : "Coinbase";
+  return <section className="hd-section hd-exchange-balances" aria-labelledby="hd-exchange-balances">
+    <div className="hd-section-head"><h3 id="hd-exchange-balances">Exchange balances</h3><span>Stage 1 · read only</span></div>
+    <p className="hd-note">Server-side operator authorization. Amounts are returned as exact decimal strings; no simulated fallback is used.</p>
+    {error && <p className="hd-fault" role="status">{error}</p>}
+    <div className="hd-exchange-grid">{readbacks.map(readback => <div className="hd-exchange-card" key={readback.exchange}>
+      <div className="hd-section-head"><strong>{label(readback.exchange)}</strong><span className={readback.status === "ready" ? "hd-up" : "hd-down"}>{readback.status === "ready" ? "Available" : "Unavailable"}</span></div>
+      {readback.status === "ready" ? readback.balances.length ? <div className="hd-table-wrap"><table><thead><tr><th scope="col">Asset</th><th scope="col">Free</th><th scope="col">Locked</th><th scope="col">Total</th></tr></thead><tbody>{readback.balances.map(balance => <tr key={`${readback.exchange}-${balance.asset}`}><th scope="row">{balance.asset}</th><td>{balance.free}</td><td>{balance.locked}</td><td>{balance.total}</td></tr>)}</tbody></table></div> : <p className="hd-empty-small">No nonzero balances.</p> : <p className="hd-fault">{readback.reason ?? "Balance readback unavailable."}</p>}
+    </div>)}</div>
+  </section>;
+}
+
 export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }) {
   const [symbol, setSymbol] = useState<HedgeChartSymbol>("BTCUSD");
   const [range, setRange] = useState<HedgeRange>("30D");
@@ -118,6 +132,7 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
   const [shock, setShock] = useState("-10");
   const [cost, setCost] = useState("0");
   const { account, quotes, market, refresh } = useHedgeData(symbol, range);
+  const exchangeBalances = useExchangeBalances();
   const portfolio = useMemo(() => summarizePortfolio(account.data?.balances ?? null, quotes.data?.marks ?? []), [account.data, quotes.data]);
   const scenario = runHedgeScenario(portfolio, {
     reductionPct: reduction.trim() === "" ? NaN : Number(reduction),
@@ -135,7 +150,7 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
       <div><h2 id="hedge-desk-title">Hedge Desk</h2><p>Spot exposure, market history and cash-reduction scenarios.</p></div>
       <div className="hd-header-tools">
         <button type="button" className="hd-button" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event("rise:open-hedge-powers"))}>Hedge powers</button>
-        <button type="button" className="hd-button hd-refresh" onClick={() => refresh()} disabled={busy} aria-label="Refresh hedge data">
+        <button type="button" className="hd-button hd-refresh" onClick={() => { refresh(); exchangeBalances.refresh(); }} disabled={busy} aria-label="Refresh hedge data">
           <RefreshCw size={14} aria-hidden="true" /> <span>{busy ? "Refreshing" : "Refresh"}</span>
         </button>
         <button type="button" className="hd-button hd-low" onClick={onRailPolicy}>Rail policy <ArrowDown size={14} aria-hidden="true" /></button>
@@ -150,6 +165,7 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
     </div>
     {account.error && (!portfolio.balanceAvailable || account.stale) && <p className="hd-fault">{account.error}</p>}
     {quotes.error && <p className="hd-fault">{quotes.error}</p>}
+    <ExchangeBalancePanel readbacks={exchangeBalances.data?.exchanges ?? []} error={exchangeBalances.error} />
 
     <dl className="hd-metrics">
       <div className="hd-primary"><dt>{portfolio.complete ? "Spot portfolio value" : "Marked subtotal"}</dt><dd>{amount(portfolio.totalValueUsd ?? portfolio.knownValueUsd)}</dd><small>{portfolio.complete ? "Linked account only" : portfolio.unpricedAssets.length ? `${portfolio.unpricedAssets.length} unpriced · excluded` : "No balance readback"}</small></div>

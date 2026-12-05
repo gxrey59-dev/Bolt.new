@@ -74,6 +74,12 @@
 }
 .mc .hd-simulation { border-color: #53446b; color: var(--hd-violet); }
 .mc .hd .hd-fault { color: #f2ac9e; font-size: .82rem; }
+.mc .hd-exchange-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mc .hd-exchange-card { min-width: 0; border: 1px solid var(--hd-line); border-radius: 8px; padding: 10px 12px; background: var(--hd-depth); }
+.mc .hd-exchange-card .hd-section-head { min-height: 26px; }
+.mc .hd-exchange-card strong { color: var(--hd-text); font-size: .88rem; }
+.mc .hd-exchange-card table { font-size: .78rem; }
+.mc .hd-exchange-card th, .mc .hd-exchange-card td { padding: 6px 4px; }
 .mc .hd .hd-metrics {
   display: grid;
   grid-template-columns: 1.35fr repeat(3, 1fr);
@@ -215,6 +221,7 @@
   .mc .hd-plot text { font-size: 17px; }
   .mc .hd button.hd-button, .mc .hd .hd-segments button, .mc .hd-scan input { min-height: 44px; }
   .mc .hd .hd-scenario-inputs input { min-height: 44px; }
+  .mc .hd-exchange-grid { grid-template-columns: minmax(0, 1fr); }
   .mc:has(.mc-work[data-deck-view="house"]) > .oracle-dock {
     position: relative;
     inset: auto;
