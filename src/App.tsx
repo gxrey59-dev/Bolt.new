@@ -10,6 +10,7 @@ const DaemonCapital = lazy(() => import("@/features/daemon/DaemonCapital"));
 const HedgePowerLab = lazy(() => import("@/features/hedgePowers/HedgePowerLab"));
 const Master = lazy(() => import("@/features/master/Master"));
 const Practice = lazy(() => import("@/features/vault/PlayVault"));
+const SignalsPro = lazy(() => import("@/components/SignalsPro"));
 
 export default function App() {
   const { status, retry } = useOperatorSession();
@@ -21,6 +22,16 @@ export default function App() {
   }, []);
   const publicView = status === "signed-out" || status === "signed-in";
   const practice = route === "#play" && publicView;
+  if (route === "#signals-pro" && publicView) return (
+    <ErrorBoundary label="Signals Pro" resetKey={route}>
+      <main>
+        <Suspense fallback={<p role="status">Loading Signals Pro…</p>}>
+          <SignalsPro />
+        </Suspense>
+        <a href="#" className="public-arena-link">Back to RISE Pit Lane</a>
+      </main>
+    </ErrorBoundary>
+  );
   if (route === "#daemon-capital" && publicView) return (
     <ErrorBoundary label="Daemon Capital">
       <main><Suspense fallback={<p role="status">Loading Daemon Capital…</p>}><DaemonCapital /></Suspense></main>
