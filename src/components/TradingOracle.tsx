@@ -43,6 +43,7 @@ const VERDICT_STYLE: Record<OracleVerdict, { label: string; text: string; border
 };
 
 const strategyLabel = (name: string) => name.replace(/_/g, ' ');
+const PAPER_WIN_RATE_TARGET = 80;
 
 export default function TradingOracle() {
   const [config, setConfig] = useState<OracleConfig | null>(null);
@@ -94,6 +95,17 @@ export default function TradingOracle() {
           <h2 className="text-lg font-bold text-zinc-100">Trading Oracle</h2>
         </div>
         <span className="text-xs text-zinc-500">A forward-looking read of your live trading record</span>
+      </div>
+
+      <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Target className="h-4 w-4 text-amber-400" />
+          <p className="text-sm font-semibold text-amber-200">Paper compounding target: {PAPER_WIN_RATE_TARGET}% win rate</p>
+          <span className="rounded-full border border-amber-500/30 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">evaluation only</span>
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-amber-100/70">
+          This is a target for paper/backtest evidence, not a promise or achieved result. Compounding projections remain simulations; live trading stays subject to the server-side gate, sample-size checks, loss limits, and kill switch.
+        </p>
       </div>
 
       {dataErrors.length > 0 && (
