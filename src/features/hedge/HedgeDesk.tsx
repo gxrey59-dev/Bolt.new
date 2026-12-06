@@ -3,6 +3,7 @@ import { ArrowDown, ArrowDownRight, ArrowUpRight, LockKeyhole, RefreshCw, Shield
 import { hedgeLimits, summarizePortfolio, runHedgeScenario, type HedgePortfolio } from "./model";
 import { useHedgeData, type HedgeChartSymbol, type HedgeRange } from "./useHedgeData";
 import { useExchangeBalances, type ExchangeReadback } from "./useExchangeBalances";
+import { manhattanObserve, recoveryPlan, type Signal } from "./godMutant";
 import "./hedge.css";
 
 const pairs: [HedgeChartSymbol, string][] = [["BTCUSD", "BTC/USD"], ["ETHUSD", "ETH/USD"], ["SOLUSD", "SOL/USD"]];
@@ -166,6 +167,21 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
     {account.error && (!portfolio.balanceAvailable || account.stale) && <p className="hd-fault">{account.error}</p>}
     {quotes.error && <p className="hd-fault">{quotes.error}</p>}
     <ExchangeBalancePanel readbacks={exchangeBalances.data?.exchanges ?? []} error={exchangeBalances.error} />
+    <section className="hd-section" aria-label="Legion and Manhattan">
+      <div className="hd-section-head"><h3>GOD-MUTANT · Legion × Manhattan</h3><span>Read-only intelligence</span></div>
+      {(() => {
+        const signals: Signal[] = (["binance_us", "coinbase"] as const).map(id => ({
+          id, status: exchangeBalances.status === "ready" ? exchangeBalances.data?.exchanges.find(e => e.exchange === id)?.status ?? "unavailable" : exchangeBalances.status,
+          stale: !exchangeBalances.data || Date.now() - Date.parse(exchangeBalances.data.fetchedAt) > 120000
+        }));
+        const state = manhattanObserve(signals);
+        const jobs = recoveryPlan(signals);
+        return <><p role="status">Manhattan: {state.ready ? "All exchange feeds ready" : "Blocked: " + state.blocked.join(", ")}</p>
+          <p>Legion recovery queue: {jobs.length ? jobs.map(j => j.id).join(", ") : "No recovery required"}</p>
+          <button type="button" className="hd-button" disabled={!jobs.length || exchangeBalances.status === "loading"} onClick={exchangeBalances.refresh}>Retry exchange readbacks</button>
+          <p className="hd-note">Recovery planning only. No autonomous trades, spending or transfers.</p></>;
+      })()}
+    </section>
 
     <dl className="hd-metrics">
       <div className="hd-primary"><dt>{portfolio.complete ? "Spot portfolio value" : "Marked subtotal"}</dt><dd>{amount(portfolio.totalValueUsd ?? portfolio.knownValueUsd)}</dd><small>{portfolio.complete ? "Linked account only" : portfolio.unpricedAssets.length ? `${portfolio.unpricedAssets.length} unpriced · excluded` : "No balance readback"}</small></div>
