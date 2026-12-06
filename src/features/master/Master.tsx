@@ -19,6 +19,7 @@ import {
   Copy,
   Gamepad2,
   Gauge,
+  Joystick,
   Plus,
   Radio,
   SlidersHorizontal,
@@ -40,9 +41,10 @@ import { feeAtMinimumStake, publishedAtomic } from "./merchantFee";
 import "./master.css";
 
 import { screens, type Screen } from "./screens";
-import { activeDeckSection, cockpitScreens, deckLabels, deckSections, isCockpitScreen, type CockpitScreen } from "./deckSections";
+import { activeDeckSection, cockpitScreens, deckLabels, deckSections, isCockpitScreen, type CockpitScreen, type DeckSection } from "./deckSections";
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import DeckEvidence from "./DeckEvidence";
+import ControllerConsole from "./ControllerConsole";
 import PowerOverlayHost from "../xmen/PowerOverlayHost";
 import { OracleDock } from "../oracle/OracleDock";
 import { signOutOperator } from "@/lib/operatorAuth";
@@ -52,6 +54,7 @@ const HedgeDesk = lazy(() => import("../hedge/HedgeDesk"));
 const filters = ["all", "executing", "escrow", "settled", "failed", "rejected"];
 const rowHeight = 56;
 const fleetRoles = ["scout", "verifier", "settler", "router"];
+const consoleLabels = Object.fromEntries(deckSections.map((id, i) => [id, deckLabels[i]])) as Record<DeckSection, string>;
 const emptyFleet: Agent[] = [];
 const gaugeNames = [
   "Settled jobs · external",
@@ -228,6 +231,12 @@ function Cockpit({ panel, switchPanel, getScreen }: {
     cap: "0",
     allowlist: "reconcile",
   });
+  const [consoleOpen, setConsoleOpen] = useState(() => location.hash === "#console");
+  useEffect(() => {
+    const sync = () => { if (location.hash === "#console") setConsoleOpen(true); };
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const [offset, setOffset] = useState(0),
     [height, setHeight] = useState(600);
   const input = useRef<HTMLInputElement>(null),
@@ -589,6 +598,7 @@ function Cockpit({ panel, switchPanel, getScreen }: {
   add("utc", "Toggle local / UTC time", () => setUtc((v) => !v));
   add("alerts", "Open alert inbox", () => switchPanel("deck-alerts"));
   add("close", "Close expansion", close);
+  add("console", "Open console", () => setConsoleOpen(true));
   add("runbook", "Read operating runbook", () => switchPanel("deck-runbook"));
   add("hedge-desk", "Open Hedge Desk", () => {
     switchPanel("deck-house");
@@ -905,6 +915,20 @@ function Cockpit({ panel, switchPanel, getScreen }: {
   }
   return (
     <>
+      <ControllerConsole
+        open={consoleOpen}
+        selected={deck}
+        labels={consoleLabels}
+        stop={button("all-stop", <><CircleStop size={15} /> PAUSE ALL</>, "mc-kill-btn")}
+        onGo={(id) => { setConsoleOpen(false); setDrawer(""); switchPanel("deck-" + id); }}
+        onLeave={() => setConsoleOpen(false)}
+      />
+      {!consoleOpen && (
+        <button type="button" className="mc-console-btn" aria-label="Open console" title="Open console"
+          onClick={() => setConsoleOpen(true)}>
+          <Joystick aria-hidden="true" />
+        </button>
+      )}
       <header className="mc-kill">
         <h1>
           <Activity size={19} />
