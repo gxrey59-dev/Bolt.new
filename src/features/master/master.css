@@ -816,3 +816,210 @@
 }
 
 .mc .mc-tools .mc-powers { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+
+
+/* Cyberpunk Goth + Y2K Wicked terminal skin. Presentation only: all existing
+   state, routes, actions, data bindings, and panel structure remain unchanged. */
+.mc {
+  --bg: #040206;
+  --panel: #0a070e;
+  --panel-deep: #07050a;
+  --line: #4b5563;
+  --chrome: #c4ccd4;
+  --text: #f4f7fb;
+  --dim: #9ca3af;
+  --crimson: #ff003c;
+  --phosphor: #b8ff00;
+  --acid: #39ff14;
+  --uv: #9d00ff;
+  --mono: "Share Tech Mono", "JetBrains Mono", monospace;
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% -15%, rgba(26, 5, 38, .96), transparent 58%),
+    #040206;
+  color: var(--text);
+}
+.mc::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.44) 100%);
+  background-size: 100% 4px, 100% 100%;
+  mix-blend-mode: screen;
+  opacity: .34;
+}
+.mc button, .mc input, .mc select, .mc textarea, .mc dialog,
+.mc .mc-chip, .mc .mc-agent, .mc .mc-event, .mc .mc-tabs button,
+.mc .mc-house, .mc .mc-dyno-job, .mc .mc-agent-detail, .mc .mc-job-detail,
+.mc .mc-palette, .mc .mc-inbox, .mc .mc-bubble {
+  border-radius: 0;
+}
+.mc h1 {
+  font-family: "Cinzel Decorative", Georgia, serif;
+  font-weight: 900;
+  letter-spacing: .08em;
+  background: linear-gradient(180deg, #fff 0%, #c4ccd4 48%, #374151 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 7px rgba(255,0,60,.5));
+}
+.mc h2, .mc h3, .mc h4, .mc label, .mc button, .mc .mc-zone,
+.mc .mc-kill, .mc .mc-stops, .mc .mc-throttle {
+  font-family: var(--mono);
+}
+.mc b, .mc dd, .mc time, .mc strong, .mc .mc-gauges b {
+  font-family: "Orbitron", var(--mono);
+  letter-spacing: .035em;
+}
+.mc-kill {
+  min-height: 60px;
+  height: auto;
+  padding: 8px 18px;
+  background: linear-gradient(90deg, #160b24 0%, #09060d 100%);
+  border-bottom: 1px solid var(--crimson);
+  box-shadow: 0 5px 22px rgba(255,0,60,.12);
+}
+.mc-kill::after {
+  content: "SYS.REV // Y2K-09";
+  align-self: flex-end;
+  color: #6b7280;
+  font: 9px var(--mono);
+  letter-spacing: .12em;
+}
+.mc-k-data { gap: 14px; }
+.mc-k-data label, .mc-wire, .mc-stop, .mc-throttle small { letter-spacing: .1em; }
+.mc-k-data b { color: var(--phosphor); text-shadow: 0 0 8px rgba(184,255,0,.45); }
+.mc-tools { gap: 5px; }
+.mc-tools button, .mc .mc-kill-btn {
+  border: 1px solid #4b5563;
+  background: #0a070e;
+  box-shadow: inset 0 0 0 1px rgba(196,204,212,.08);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.mc .mc-kill-btn {
+  color: #fff;
+  border-color: var(--crimson);
+  background: repeating-linear-gradient(135deg, rgba(255,0,60,.25) 0 7px, transparent 7px 14px), #18030b;
+  text-shadow: 0 0 8px rgba(255,0,60,.75);
+}
+.mc .mc-kill-btn:hover:enabled { box-shadow: 0 0 15px rgba(255,0,60,.55), inset 0 0 0 1px var(--crimson); }
+.mc-stops {
+  gap: 7px;
+  min-height: 44px;
+  padding: 5px 18px;
+  background: #07050a;
+  border-bottom-color: #35203d;
+}
+.mc-stop { padding: 4px 7px; border: 1px solid #35203d; background: #0d0912; }
+.mc-stop b { color: var(--text); }
+.mc-stop i, .mc-wire i, .mc-dot { box-shadow: 0 0 9px currentColor; }
+.mc-online, .mc-settled { color: var(--acid); }
+.mc-executing, .mc-verified { color: var(--uv); }
+.mc-failed, .mc-rejected, .mc-disputed { color: var(--crimson); }
+.mc-escrow, .mc-funded, .mc-paused { color: #ffb000; }
+.mc-work { background: #030205; }
+.mc-fleet, .mc-stream, .mc-right { background: var(--panel); }
+.mc-fleet, .mc-stream { border-right-color: #4b5563; }
+.mc-stream {
+  background-color: #07050a;
+  background-image: linear-gradient(rgba(25,16,38,.64) 1px, transparent 1px), linear-gradient(90deg, rgba(25,16,38,.64) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.mc-zone {
+  min-height: 46px;
+  padding-inline: 14px;
+  background: linear-gradient(90deg, #160b24 0%, #09060d 100%);
+  border-bottom-color: var(--crimson);
+  box-shadow: inset 0 -1px rgba(255,255,255,.06);
+}
+.mc-zone > span { color: var(--chrome); letter-spacing: .15em; }
+.mc-zone > span::before { content: "◈"; color: var(--crimson); margin-right: 7px; text-shadow: 0 0 8px var(--crimson); }
+.mc-zone svg { color: var(--uv); filter: drop-shadow(0 0 5px var(--uv)); }
+.mc-scroll, .mc-events { scrollbar-color: var(--crimson) #09060d; }
+.mc .mc-agent {
+  border-bottom-color: #24152b;
+  border-left: 3px solid #35203d;
+  background: linear-gradient(90deg, rgba(22,11,36,.8), rgba(10,7,14,.7));
+}
+.mc .mc-agent:hover, .mc .mc-agent[aria-selected="true"] {
+  transform: translateX(4px);
+  border-left-color: var(--crimson);
+  background: #18030b;
+  box-shadow: 0 0 14px rgba(255,0,60,.18);
+}
+.mc-agent b, .mc-agent small { color: var(--phosphor); }
+.mc-filter { background: rgba(4,2,6,.72); border-bottom: 1px solid #35203d; }
+.mc-filter button { border-bottom: 2px solid transparent; }
+.mc-filter button.on { color: var(--crimson); border-bottom-color: var(--crimson); text-shadow: 0 0 8px rgba(255,0,60,.6); }
+.mc input.mc-search, .mc input, .mc select, .mc textarea {
+  border-color: #4b5563;
+  background: #040206;
+  color: var(--text);
+  box-shadow: inset 0 0 12px rgba(0,0,0,.55);
+}
+.mc input.mc-search::placeholder { color: #6b7280; }
+.mc-columns { border-color: #35203d; color: var(--uv); }
+.mc .mc-event { border-bottom-color: #24152b; }
+.mc .mc-event:hover { background: rgba(157,0,255,.09); }
+.mc-chip { padding: 2px 5px; box-shadow: 0 0 8px color-mix(in srgb, currentColor 32%, transparent); }
+.mc-empty { min-height: 180px; color: var(--crimson); text-shadow: 0 0 8px rgba(255,0,60,.55); }
+.mc-empty::after { content: " █"; animation: mc-cursor 1s steps(1) infinite; }
+@keyframes mc-cursor { 50% { opacity: 0; } }
+.mc-gauges { background: #040206; }
+.mc-gauges > div { border-color: #35203d; background: linear-gradient(135deg, #0a070e, #13091a); }
+.mc-gauges b { color: var(--phosphor); text-shadow: 0 0 10px rgba(184,255,0,.5); }
+.mc-gauges label { color: var(--chrome); }
+.mc-house, .mc-dyno-job, .mc-agent-detail, .mc-job-detail { background: #08060b; border-color: #35203d; }
+.mc-house .mc-datum { border-bottom: 1px dotted #4b5563; }
+.mc-house button { color: var(--uv); }
+.mc-house button:hover { color: var(--crimson); }
+.mc-throttle {
+  min-height: 70px;
+  height: auto;
+  padding-block: 9px;
+  background: linear-gradient(90deg, #160b24, #09060d);
+  border-top-color: var(--crimson);
+}
+.mc-throttle strong { color: var(--phosphor); text-shadow: 0 0 8px rgba(184,255,0,.5); }
+.mc-throttle button { border-color: #4b5563; background: #040206; }
+.mc-banner, .mc-notice { background: #18030b; color: #ffb0bd; border-block: 1px solid var(--crimson); }
+.mc-palette, .mc-inbox, .mc .oracle-bubble { background: #0a070e; border-color: var(--uv); box-shadow: 0 0 22px rgba(157,0,255,.24); }
+.mc .oracle-bubble { color: var(--text); }
+.mc .oracle-dock button { border-color: var(--uv); background: #0a070e; color: #d9b3ff; box-shadow: 0 0 15px rgba(157,0,255,.34); }
+.mc .oracle-dock button:hover { border-color: var(--crimson); color: #fff; }
+.mc-tabs {
+  gap: 2px;
+  padding: 3px 10px 0;
+  background: #040206;
+  border-bottom-color: var(--crimson);
+}
+.mc .mc-tabs button {
+  min-height: 42px;
+  background: #0a070e;
+  border: 1px solid #35203d;
+  border-bottom: 0;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  color: #9ca3af;
+}
+.mc .mc-tabs button[aria-selected="true"] {
+  color: var(--crimson);
+  background: #18030b;
+  text-shadow: 0 0 8px rgba(255,0,60,.7);
+}
+.mc-tab-marker { inset: auto 7px 0; height: 3px; background: var(--crimson); box-shadow: 0 0 9px var(--crimson); }
+.mc .mc-content:focus-visible { outline-color: var(--crimson); }
+.mc .mc-confirm, .mc .mc-unknown { color: var(--crimson); }
+@media (max-width: 767px) {
+  .mc::before { opacity: .2; }
+  .mc-kill::after { display: none; }
+  .mc h1 { font-size: 11px; }
+  .mc-tabs { padding-inline: 4px; }
+  .mc .mc-tabs button { font-size: 9px; }
+}
