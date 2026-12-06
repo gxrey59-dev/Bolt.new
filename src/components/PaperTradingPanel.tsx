@@ -48,11 +48,6 @@ async function toggleKillSwitch(action: 'trip' | 'reset'): Promise<boolean> {
   } catch { return false; }
 }
 
-async function togglePaperMode(paperMode: boolean): Promise<boolean> {
-  const { error } = await supabase.from('strategy_config').update({ paper_mode: paperMode }).eq('id', 1);
-  return !error;
-}
-
 export default function PaperTradingPanel() {
   const [positions, setPositions] = useState<OpenPosition[]>([]);
   const [history, setHistory] = useState<PaperTrade[]>([]);
@@ -63,9 +58,7 @@ export default function PaperTradingPanel() {
   const [loaded, setLoaded] = useState(false);
   const [closing, setClosing] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
-  const [confirmLive, setConfirmLive] = useState(false);
   const [confirmKill, setConfirmKill] = useState(false);
-  const [togglingMode, setTogglingMode] = useState(false);
   const [togglingKill, setTogglingKill] = useState(false);
 
   const fetchData = useCallback(async () => {
@@ -98,15 +91,6 @@ export default function PaperTradingPanel() {
     finally { await fetchData(); setClosing(false); }
   }
 
-  async function handleToggleMode() {
-    setTogglingMode(true); setConfirmLive(false);
-    try {
-      if (!await togglePaperMode(false)) throw new Error('Trading mode could not be changed.');
-      setNotice('Live trading enabled.');
-    } catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Trading mode could not be changed.'); }
-    finally { await fetchData(); setTogglingMode(false); }
-  }
-
   async function changeKillSwitch(action: 'trip' | 'reset') {
     setTogglingKill(true); setConfirmKill(false);
     try {
@@ -120,7 +104,7 @@ export default function PaperTradingPanel() {
     if (window.confirm('Reset the kill switch and allow automated trading to resume?')) void changeKillSwitch('reset');
   };
 
-  const isLive = config?.paperMode === false;
+  const liveConfigDetected = config?.paperMode === false;
   const killActive = config?.killSwitch === true;
   const dailyLossPct = config && config.liveCapital > 0
     ? (config.dailyLossAccumulator / config.liveCapital) * 100
@@ -133,9 +117,9 @@ export default function PaperTradingPanel() {
       <div className="mb-4 flex items-center gap-2">
         <Zap className="h-5 w-5 text-cyan-400" />
         <h2 className="text-base font-semibold text-zinc-200">Trading Desk</h2>
-        <span className={`ml-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold ${isLive ? 'bg-red-500/15 text-red-400' : 'bg-cyan-500/15 text-cyan-400'}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${isLive ? 'bg-red-500' : 'bg-cyan-500'} animate-pulse`} />
-          {!loaded || error ? 'MODE UNAVAILABLE' : isLive ? 'LIVE MODE' : 'PAPER MODE'}
+        <span className={`ml-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold ${liveConfigDetected ? 'bg-red-500/15 text-red-400' : 'bg-cyan-500/15 text-cyan-400'}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${liveConfigDetected ? 'bg-red-500' : 'bg-cyan-500'} animate-pulse`} />
+          {!loaded || error ? 'MODE UNAVAILABLE' : liveConfigDetected ? 'LIVE CONFIG BLOCKED' : 'PAPER MODE'}
         </span>
       </div>
 
@@ -160,49 +144,18 @@ export default function PaperTradingPanel() {
         </div>
       )}
 
-      {/* Mode + Kill Switch Controls */}
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {/* Mode Toggle */}
+        {/* Paper-only mode + Kill Switch Controls */}
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* Paper-only mode */}
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
           <div className="flex items-center gap-2 mb-2">
             <Power className="h-4 w-4 text-zinc-500" />
             <p className="text-[11px] uppercase text-zinc-600">Trading Mode</p>
           </div>
-          {isLive ? (
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-red-400">LIVE — Real Orders</span>
-              <span className="text-[10px] text-zinc-600">${config?.liveCapital ?? 5} capital</span>
-            </div>
-          ) : (
-            confirmLive ? (
-              <div className="space-y-2">
-                <p className="text-[11px] font-semibold text-red-400">Enable real exchange orders with the current risk limits?</p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={handleToggleMode}
-                    disabled={togglingMode}
-                    className="rounded-lg bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-500 disabled:opacity-50"
-                  >
-                    {togglingMode ? 'Switching…' : 'Enable live trading'}
-                  </button>
-                  <button
-                    onClick={() => setConfirmLive(false)}
-                    className="rounded-lg bg-zinc-700 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-300 hover:bg-zinc-600"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                disabled={!loaded || !!error}
-                onClick={() => setConfirmLive(true)}
-                className="w-full rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] font-semibold text-red-400 transition-colors hover:bg-red-500/20"
-              >
-                Switch to Live Trading
-              </button>
-            )
-          )}
+          <div className="space-y-1">
+            <span className="text-sm font-bold text-cyan-400">PAPER ONLY</span>
+            <p className="text-[10px] leading-relaxed text-zinc-500">Live exchange orders are disabled by application policy.</p>
+          </div>
         </div>
 
         {/* Kill Switch */}
