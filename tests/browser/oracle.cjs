@@ -149,7 +149,7 @@ async function testPairing(browser, url) {
 async function play() {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--single-process'],
+    args: ['--no-sandbox', '--disable-dev-shm-usage'],
   });
   try {
     const page = await browser.newPage({ viewport: { width: 800, height: 1080 } });
