@@ -8,3 +8,13 @@ test('forecast rejects insufficient or invalid data',()=>{assert.equal(forecast(
 test('worker excludes paid and unknown jobs',async()=>{const jobs=[{id:'a',kind:'read',cost:0,status:'queued',input:2},{id:'b',kind:'read',cost:1,status:'queued'},{id:'c',kind:'unknown',cost:0,status:'queued'}];const result=await tick({jobs},{read:async x=>x*2},async()=>{});assert.equal(result.jobs[0].result,4);assert.equal(result.jobs[1].status,'queued');assert.equal(result.jobs[2].status,'queued');assert.equal(jobs[0].status,'queued');});
 test('failed handler restores state and marks failure',async()=>{const result=await tick({jobs:[{id:'a',kind:'read',cost:0,status:'queued'}]},{read:async()=>{throw Error('failed');}},async()=>{});assert.equal(result.jobs[0].status,'failed');assert.equal(result.jobs[0].result,undefined);});
 test('checkpoint roundtrip',async()=>{const dir=await mkdtemp(join(tmpdir(),'god-mutant-'));try{const path=join(dir,'state.json');await save(path,{jobs:[]});assert.deepEqual(await load(path),{jobs:[]});}finally{await rm(dir,{recursive:true,force:true});}});
+
+const job=(id,extra={})=>({id,kind:'read',cost:0,status:'queued',...extra});
+test('duplicate queued IDs dispatch only once',async()=>{let calls=0;await tick({jobs:[job('a'),job('a')]},{read:async()=>++calls},async()=>{});assert.equal(calls,1);});
+test('completed IDs never dispatch again',async()=>{let calls=0;await tick({jobs:[job('a',{status:'done'}),job('a')]},{read:async()=>++calls},async()=>{});assert.equal(calls,0);});
+test('worker batch is bounded to four',async()=>{const result=await tick({jobs:Array.from({length:9},(_,i)=>job(String(i)))},{read:async()=>true},async()=>{});assert.equal(result.jobs.filter(j=>j.status==='done').length,4);});
+test('nonfunction handlers are rejected',async()=>{const result=await tick({jobs:[job('a')]},{read:true},async()=>{});assert.equal(result.jobs[0].status,'queued');});
+test('empty job IDs are rejected',async()=>{const result=await tick({jobs:[job('')]},{read:async()=>true},async()=>{});assert.equal(result.jobs[0].status,'queued');});
+test('failure stops subsequent dispatch',async()=>{let calls=0;const result=await tick({jobs:[job('a'),job('b')]},{read:async()=>{calls++;throw Error('failed');}},async()=>{});assert.equal(calls,1);assert.equal(result.jobs[1].status,'queued');});
+test('forecast flat series remains flat',()=>{assert.deepEqual(forecast([3,3,3,3,3]),{estimate:3,rmse:0,samples:5});});
+test('forecast descending series',()=>{assert.equal(forecast([5,4,3,2,1]).estimate,0);});
