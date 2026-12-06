@@ -4,6 +4,8 @@ import { hedgeLimits, summarizePortfolio, runHedgeScenario, type HedgePortfolio 
 import { useHedgeData, type HedgeChartSymbol, type HedgeRange } from "./useHedgeData";
 import { useExchangeBalances, type ExchangeReadback } from "./useExchangeBalances";
 import { manhattanObserve, recoveryPlan, type Signal } from "./godMutant";
+import { assessFundReadiness } from "./fundReadiness";
+import { classifyAssetNetwork } from "./assetNetwork";
 import OmegaConsole from "./OmegaConsole";
 import "./hedge.css";
 
@@ -127,6 +129,32 @@ function ExchangeBalancePanel({ readbacks, error }: { readbacks: ExchangeReadbac
   </section>;
 }
 
+function FundReadinessPanel({ balanceReadback }: { balanceReadback: "verified" | "unavailable" | "stale" }) {
+  const readiness = assessFundReadiness({
+    liveMode: false,
+    killSwitch: false,
+    scannerScheduled: false,
+    maxPositionPct: null,
+    maxDailyLossPct: null,
+    balanceReadback,
+    escrowReadback: "unverified",
+    investorAccounting: false,
+    custodyControls: false,
+  });
+  const sei = classifyAssetNetwork("SEIUSDT");
+  return <section className="hd-section" aria-labelledby="hd-fund-readiness">
+    <div className="hd-section-head"><h3 id="hd-fund-readiness">Fund operations readiness</h3><span>{readiness.mode.replace("_", " ")}</span></div>
+    <p className="hd-note">{readiness.disclaimer}</p>
+    <div className="hd-exchange-grid">
+      {readiness.items.map(item => <div className="hd-exchange-card" key={item.id}>
+        <div className="hd-section-head"><strong>{item.label}</strong><span className={item.state === "ready" ? "hd-up" : item.state === "unverified" ? "hd-simulation" : "hd-down"}>{item.state}</span></div>
+        <p className="hd-note">{item.detail}</p>
+      </div>)}
+    </div>
+    <p className="hd-note"><strong>SEIUSDT:</strong> {sei.note} No Sei RPC, wallet, chain asset, or transfer capability is enabled by this app.</p>
+  </section>;
+}
+
 export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }) {
   const [symbol, setSymbol] = useState<HedgeChartSymbol>("BTCUSD");
   const [range, setRange] = useState<HedgeRange>("30D");
@@ -169,6 +197,7 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
     {quotes.error && <p className="hd-fault">{quotes.error}</p>}
     <OmegaConsole exchanges={exchangeBalances.data?.exchanges ?? []} status={exchangeBalances.status} fetchedAt={exchangeBalances.data?.fetchedAt} refresh={exchangeBalances.refresh} />
     <ExchangeBalancePanel readbacks={exchangeBalances.data?.exchanges ?? []} error={exchangeBalances.error} />
+    <FundReadinessPanel balanceReadback={account.stale ? "stale" : account.status === "ready" ? "verified" : "unavailable"} />
     <section className="hd-section" aria-label="Legion and Manhattan">
       <div className="hd-section-head"><h3>GOD-MUTANT · Legion × Manhattan</h3><span>Read-only intelligence</span></div>
       {(() => {
