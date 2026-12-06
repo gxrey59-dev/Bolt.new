@@ -466,6 +466,27 @@
 }
 .mc .mc-console-btn:active { transform: translateY(4px); box-shadow: inset 0 3px 3px rgba(255, 255, 255, .45), 0 1px 0 #8d7128, 0 3px 6px rgba(0, 0, 0, .45); }
 .mc .mc-console-btn svg { width: 24px; height: 24px; }
+/* Empire OS entry: a gold crown dome stacked above the console dome */
+.mc .mc-empire-btn {
+  position: fixed;
+  left: 16px;
+  bottom: calc(152px + env(safe-area-inset-bottom, 0px));
+  z-index: 44;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #1a1204;
+  background: radial-gradient(circle at 35% 25%, #fff4d6, #e8d3a2 45%, #a8843f);
+  box-shadow: inset 0 3px 3px rgba(255, 255, 255, .6), 0 5px 0 #6e5524, 0 9px 14px rgba(0, 0, 0, .5), 0 0 18px rgba(232, 211, 162, .35);
+  transition: transform .12s, box-shadow .12s;
+}
+.mc .mc-empire-btn:active { transform: translateY(4px); box-shadow: inset 0 3px 3px rgba(255, 255, 255, .5), 0 1px 0 #6e5524, 0 3px 6px rgba(0, 0, 0, .45); }
+.mc .mc-empire-btn svg { width: 24px; height: 24px; }
+@media (max-width: 767px) { .mc .mc-empire-btn { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; } }
 @media (max-width: 767px) { .mc .mc-console-btn { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; } }
 
 @media (max-height: 760px) {

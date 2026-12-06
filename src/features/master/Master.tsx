@@ -13,6 +13,7 @@ import {
 import {
   Activity,
   Bell,
+  Crown,
   CircleStop,
   Orbit,
   Command as Cmd,
@@ -51,6 +52,7 @@ import { signOutOperator } from "@/lib/operatorAuth";
 import ErrorBoundary from "@/components/ErrorBoundary";
 const WorkspacePanel = lazy(() => import("./WorkspacePanel"));
 const HedgeDesk = lazy(() => import("../hedge/HedgeDesk"));
+const EmpireOS = lazy(() => import("./EmpireOS"));
 const filters = ["all", "executing", "escrow", "settled", "failed", "rejected"];
 const rowHeight = 56;
 const fleetRoles = ["scout", "verifier", "settler", "router"];
@@ -232,8 +234,16 @@ function Cockpit({ panel, switchPanel, getScreen }: {
     allowlist: "reconcile",
   });
   const [consoleOpen, setConsoleOpen] = useState(() => location.hash === "#console");
+  const [empireOpen, setEmpireOpen] = useState(() => location.hash === "#empire");
+  const closeEmpire = () => {
+    setEmpireOpen(false);
+    if (location.hash === "#empire") history.replaceState(null, "", location.pathname + location.search);
+  };
   useEffect(() => {
-    const sync = () => { if (location.hash === "#console") setConsoleOpen(true); };
+    const sync = () => {
+      if (location.hash === "#console") setConsoleOpen(true);
+      if (location.hash === "#empire") setEmpireOpen(true);
+    };
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
@@ -599,6 +609,7 @@ function Cockpit({ panel, switchPanel, getScreen }: {
   add("alerts", "Open alert inbox", () => switchPanel("deck-alerts"));
   add("close", "Close expansion", close);
   add("console", "Open console", () => setConsoleOpen(true));
+  add("empire", "Open Empire OS", () => { setConsoleOpen(false); setEmpireOpen(true); });
   add("runbook", "Read operating runbook", () => switchPanel("deck-runbook"));
   add("hedge-desk", "Open Hedge Desk", () => {
     switchPanel("deck-house");
@@ -932,11 +943,24 @@ function Cockpit({ panel, switchPanel, getScreen }: {
         onGo={(id) => { setConsoleOpen(false); setDrawer(""); switchPanel("deck-" + id); }}
         onLeave={() => setConsoleOpen(false)}
       />
-      {!consoleOpen && (
-        <button type="button" className="mc-console-btn" aria-label="Open console" title="Open console"
-          onClick={() => setConsoleOpen(true)}>
-          <Joystick aria-hidden="true" />
-        </button>
+      {!consoleOpen && !empireOpen && (
+        <>
+          <button type="button" className="mc-console-btn" aria-label="Open console" title="Open console"
+            onClick={() => setConsoleOpen(true)}>
+            <Joystick aria-hidden="true" />
+          </button>
+          <button type="button" className="mc-empire-btn" aria-label="Open Empire OS" title="Open Empire OS"
+            onClick={() => setEmpireOpen(true)}>
+            <Crown aria-hidden="true" />
+          </button>
+        </>
+      )}
+      {empireOpen && (
+        <ErrorBoundary label="Empire OS" reloadScreen={panel}>
+          <Suspense fallback={<p className="mc-hedge-loading" role="status">Loading Empire OS…</p>}>
+            <EmpireOS onClose={closeEmpire} />
+          </Suspense>
+        </ErrorBoundary>
       )}
       <header className="mc-kill">
         <h1>
