@@ -4,6 +4,7 @@ import { hedgeLimits, summarizePortfolio, runHedgeScenario, type HedgePortfolio 
 import { useHedgeData, type HedgeChartSymbol, type HedgeRange } from "./useHedgeData";
 import { useExchangeBalances, type ExchangeReadback } from "./useExchangeBalances";
 import { manhattanObserve, recoveryPlan, type Signal } from "./godMutant";
+import OmegaConsole from "./OmegaConsole";
 import "./hedge.css";
 
 const pairs: [HedgeChartSymbol, string][] = [["BTCUSD", "BTC/USD"], ["ETHUSD", "ETH/USD"], ["SOLUSD", "SOL/USD"]];
@@ -166,6 +167,7 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
     </div>
     {account.error && (!portfolio.balanceAvailable || account.stale) && <p className="hd-fault">{account.error}</p>}
     {quotes.error && <p className="hd-fault">{quotes.error}</p>}
+    <OmegaConsole exchanges={exchangeBalances.data?.exchanges ?? []} status={exchangeBalances.status} fetchedAt={exchangeBalances.data?.fetchedAt} refresh={exchangeBalances.refresh} />
     <ExchangeBalancePanel readbacks={exchangeBalances.data?.exchanges ?? []} error={exchangeBalances.error} />
     <section className="hd-section" aria-label="Legion and Manhattan">
       <div className="hd-section-head"><h3>GOD-MUTANT · Legion × Manhattan</h3><span>Read-only intelligence</span></div>
