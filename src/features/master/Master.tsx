@@ -44,7 +44,7 @@ import { screens, type Screen } from "./screens";
 import { activeDeckSection, cockpitScreens, deckLabels, deckSections, isCockpitScreen, type CockpitScreen, type DeckSection } from "./deckSections";
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import DeckEvidence from "./DeckEvidence";
-import ControllerConsole from "./ControllerConsole";
+import ControllerConsole, { type ConsoleSignal } from "./ControllerConsole";
 import PowerOverlayHost from "../xmen/PowerOverlayHost";
 import { OracleDock } from "../oracle/OracleDock";
 import { signOutOperator } from "@/lib/operatorAuth";
@@ -913,10 +913,19 @@ function Cockpit({ panel, switchPanel, getScreen }: {
       </div>
     );
   }
+  /* Live readback only: a tile glows when its tab has something real to show. */
+  const consoleSignals: Partial<Record<DeckSection, ConsoleSignal>> = {};
+  if (s.stale || lanes.some((l) => snap?.lanes[l]?.held || snap?.lanes[l]?.state === "paused"))
+    consoleSignals.command = "attention";
+  if (unread > 0) consoleSignals.alerts = "attention";
+  if (agents.some((a) => a.paused)) consoleSignals.fleet = "attention";
+  else if (agents.some((a) => a.executing)) consoleSignals.fleet = "live";
+  if (s.stream && s.events.length) consoleSignals.stream = "live";
   return (
     <>
       <ControllerConsole
         open={consoleOpen}
+        signals={consoleSignals}
         selected={deck}
         labels={consoleLabels}
         stop={button("all-stop", <><CircleStop size={15} /> PAUSE ALL</>, "mc-kill-btn")}

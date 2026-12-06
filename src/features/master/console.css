@@ -182,6 +182,106 @@
 .rc-hex { clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); border-radius: 8px; }
 .rc-octa { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
 
+/* enamel cartridges: thin brass rim and a glaze highlight */
+.rc-tile { box-shadow: inset 0 0 0 2px rgba(255, 228, 168, .38), inset 0 3px 3px rgba(255, 255, 255, .28), inset 0 -4px 6px rgba(0, 0, 0, .25); }
+.rc-tile::after {
+  content: "";
+  position: absolute;
+  inset: 10% 18% 52%;
+  border-radius: 50%;
+  background: linear-gradient(rgba(255, 255, 255, .32), transparent);
+  pointer-events: none;
+}
+/* wear: enamel rubs through to brass where the thumb lands, scaled by real launches */
+.rc-tile { --wear: 0; }
+.rc-tile svg { position: relative; z-index: 1; }
+.rc-wear {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: calc(var(--wear) * .9);
+  background:
+    radial-gradient(ellipse 42% 36% at 52% 58%, #e3c88c, #b8975a 55%, transparent 78%),
+    radial-gradient(circle, transparent 60%, rgba(214, 182, 118, .85) 96%);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3 2.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3 2.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+}
+
+/* live signals: ember for "needs you", a green pip for "running"; echoed on the dial ring */
+.rc-tile[data-signal="attention"] { animation: rc-slide .45s var(--ease), rc-ember 2.6s ease-in-out infinite; }
+@keyframes rc-ember {
+  0%, 100% { filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .5)) drop-shadow(0 0 4px rgba(255, 140, 50, .35)); }
+  50% { filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .5)) drop-shadow(0 0 16px rgba(255, 140, 50, .9)); }
+}
+.rc-pip {
+  position: absolute;
+  top: 9%;
+  right: 12%;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #b6ff3b;
+  box-shadow: 0 0 0 2px rgba(20, 22, 18, .8), 0 0 8px #b6ff3b;
+}
+[data-signal="attention"] > .rc-pip { background: #ff9a3c; box-shadow: 0 0 0 2px rgba(20, 22, 18, .8), 0 0 8px #ff9a3c; }
+.rc-ticks i.live { background: linear-gradient(#b6ff3b 0 9px, transparent 9px); }
+.rc-ticks i.attention { background: linear-gradient(#ff9a3c 0 11px, transparent 11px); animation: rc-tick 2.6s ease-in-out infinite; }
+.rc-ticks i.on { background: linear-gradient(#ffe2a8 0 12px, transparent 12px); }
+@keyframes rc-tick { 50% { filter: drop-shadow(0 0 4px #ff9a3c); } }
+
+/* detent marker over the slot */
+.rc-belt::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -1px;
+  width: 14px;
+  height: 8px;
+  translate: -50% 0;
+  background: linear-gradient(#f1dca8, var(--brass-deep));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 0 3px rgba(255, 196, 102, .6));
+}
+
+/* limited-edition brass plate, screwed to the body */
+.rc-plate {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 78%;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #d9bd82, #a88850 48%, #c9ab70 52%, #8f7140);
+  box-shadow: inset 0 1px rgba(255, 245, 215, .7), inset 0 -1px rgba(60, 40, 10, .5), 0 2px 4px rgba(0, 0, 0, .5);
+}
+.rc-plate span {
+  display: grid;
+  justify-items: center;
+  font: 400 15px/1.1 "Pirata One", Georgia, serif;
+  letter-spacing: .14em;
+  color: #4a3714;
+  text-shadow: 0 1px rgba(255, 240, 200, .55), 0 -1px rgba(40, 25, 5, .35);
+}
+.rc-plate small {
+  font: 8.5px/1.4 "Share Tech Mono", monospace;
+  letter-spacing: .2em;
+  color: #5a4520;
+}
+.rc-screw {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background:
+    linear-gradient(45deg, transparent 44%, #5d4720 44% 56%, transparent 56%),
+    radial-gradient(circle at 35% 30%, #f6e3b0, #9c7b45 70%);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .5);
+}
+.rc-screw:last-child { rotate: 70deg; }
+
 /* lower deck: GO left, dial center, OOPS right, far apart */
 .rc-deck {
   width: 100%;
@@ -373,6 +473,7 @@
   .rc-plunger-well { width: 120px; height: 120px; }
   .rc .rc-plunger { width: 80px; height: 80px; }
   .rc-belt { height: 118px; }
+  .rc-plate { margin-top: 0; }
 }
 @media (max-width: 420px) {
   .rc-body { padding-inline: 14px; border-radius: 32px; }

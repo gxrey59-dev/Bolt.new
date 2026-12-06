@@ -74,8 +74,16 @@ function useVoice(prefs: Prefs) {
   };
 }
 
+export type ConsoleSignal = "attention" | "live";
+const readWear = (): Partial<Record<DeckSection, number>> => {
+  try { return JSON.parse(localStorage.getItem("rise-console-wear") ?? "{}"); } catch { return {}; }
+};
+/* Enamel wears with real use: about 60 launches of a tab takes it down to bare brass. */
+const wearOf = (n = 0) => Math.min(1, Math.log2(1 + n) / 6);
+
 type Props = {
   open: boolean;
+  signals?: Partial<Record<DeckSection, ConsoleSignal>>;
   selected: DeckSection | null;
   labels: Record<DeckSection, string>;
   stop: ReactNode;
@@ -83,7 +91,8 @@ type Props = {
   onLeave: () => void;
 };
 
-export default function ControllerConsole({ open, selected, labels, stop, onGo, onLeave }: Props) {
+export default function ControllerConsole({ open, signals = {}, selected, labels, stop, onGo, onLeave }: Props) {
+  const [wear, setWear] = useState(readWear);
   const [awake, setAwake] = useState(false);
   const [index, setIndex] = useState(() => Math.max(0, deckSections.indexOf(selected ?? "command")));
   const [turns, setTurns] = useState(index); // unwrapped, so the dial keeps rotating the short way
@@ -144,7 +153,15 @@ export default function ControllerConsole({ open, selected, labels, stop, onGo, 
     flash("go", 900);
     voice.chime();
     /* 300 ms grace window: OOPS inside it cancels the launch. */
-    pending.current = setTimeout(() => { pending.current = undefined; onGo(id); }, 340);
+    pending.current = setTimeout(() => {
+      pending.current = undefined;
+      setWear(w => {
+        const next = { ...w, [id]: (w[id] ?? 0) + 1 };
+        try { localStorage.setItem("rise-console-wear", JSON.stringify(next)); } catch { /* wear is a per-device keepsake */ }
+        return next;
+      });
+      onGo(id);
+    }, 340);
   };
   const oops = () => {
     if (pending.current) {
@@ -244,9 +261,12 @@ export default function ControllerConsole({ open, selected, labels, stop, onGo, 
             const Icon = tile.icon;
             return (
               <span key={slot + "-" + t} className={"rc-tile rc-" + tile.shape + (slot === 1 ? " rc-on" : "")}
-                style={{ "--tone": tile.tone } as CSSProperties}
+                data-signal={signals[deckSections[t]]}
+                style={{ "--tone": tile.tone, "--wear": wearOf(wear[deckSections[t]]) } as CSSProperties}
                 onClick={() => slot !== 1 && nudge(slot === 0 ? -1 : 1)}>
+                <i className="rc-wear" />
                 <Icon />
+                {signals[deckSections[t]] && <i className="rc-pip" />}
               </span>
             );
           })}
@@ -259,10 +279,10 @@ export default function ControllerConsole({ open, selected, labels, stop, onGo, 
 
           <div className="rc-dial-base">
             <span className="rc-ticks" aria-hidden="true">
-              {deckSections.map((s, i) => <i key={s} className={i === index ? "on" : ""} style={{ transform: `rotate(${i * step}deg)` }} />)}
+              {deckSections.map((s, i) => <i key={s} className={(i === index ? "on " : "") + (signals[s] ?? "")} style={{ transform: `rotate(${i * step}deg)` }} />)}
             </span>
             <div ref={dial} className="rc-dial" role="slider" tabIndex={0} aria-label="Choose a tab"
-              aria-valuemin={1} aria-valuemax={count} aria-valuenow={index + 1} aria-valuetext={labels[id]}
+              aria-valuemin={1} aria-valuemax={count} aria-valuenow={index + 1} aria-valuetext={labels[id] + (signals[id] === "attention" ? ", needs attention" : signals[id] === "live" ? ", live" : "")}
               style={{ "--turn": `${turns * step}deg` } as CSSProperties}
               onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; }}
               onWheel={e => nudge(e.deltaY > 0 || e.deltaX > 0 ? 1 : -1)}>
@@ -274,6 +294,12 @@ export default function ControllerConsole({ open, selected, labels, stop, onGo, 
           <button type="button" className="rc-dome rc-oops" aria-label="Oops: undo" onClick={oops}>
             <Rewind aria-hidden="true" />
           </button>
+        </div>
+
+        <div className="rc-plate" aria-label="RISE Pit Lane console, edition 1 of 1">
+          <i className="rc-screw" aria-hidden="true" />
+          <span aria-hidden="true">RISE · PIT LANE<small>Nº 001 OF 001</small></span>
+          <i className="rc-screw" aria-hidden="true" />
         </div>
 
         {fx === "go" && (
