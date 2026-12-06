@@ -185,7 +185,13 @@ async function adjacentMetric(desk, label, amount) {
   await name.waitFor();
   const absolute = Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const amountPattern = new RegExp((amount < 0 ? '[-−]\\s*' : '(?:[+]\\s*)?') + '\\$\\s*' + regexLiteral(absolute) + '(?!\\d)');
-  const readout = await name.evaluate(node => node.closest('dt')?.nextElementSibling?.textContent ?? '');
+  // A refresh re-reads the account asynchronously: wait for the readout to settle, then assert.
+  const read = () => name.evaluate(node => node.closest('dt')?.nextElementSibling?.textContent ?? '');
+  let readout = await read();
+  for (const deadline = Date.now() + 8_000; !amountPattern.test(readout) && Date.now() < deadline;) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    readout = await read();
+  }
   assert.match(readout, amountPattern, label + ' must reflect the fixture calculation');
 }
 
