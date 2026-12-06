@@ -10,7 +10,11 @@ export function forecast(values) {
 }
 export async function tick(state, handlers, persist) {
   const next=structuredClone(state);
-  const jobs=next.jobs.filter(j=>j.status==='queued' && j.cost===0 && Object.hasOwn(handlers,j.kind)).slice(0,4);
+  const seen=new Set(next.jobs.filter(j=>j.status==='done').map(j=>j.id));
+  const jobs=next.jobs.filter(j=>{
+    if(typeof j.id!=='string'||!j.id||seen.has(j.id)||j.status!=='queued'||j.cost!==0||!Object.hasOwn(handlers,j.kind)||typeof handlers[j.kind]!=='function')return false;
+    seen.add(j.id);return true;
+  }).slice(0,4);
   for (const job of jobs) {
     const before=structuredClone(next);
     try {
@@ -19,7 +23,7 @@ export async function tick(state, handlers, persist) {
       await persist(next);
     } catch {
       Object.assign(next,before);
-      const restored=next.jobs.find(j=>j.id===job.id);
+      const restored=next.jobs.find(j=>j.id===job.id && j.status==='queued');
       restored.status='failed';
       await persist(next);
       break;
