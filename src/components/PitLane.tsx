@@ -4,6 +4,7 @@ import {
   CircleDot, Command, Gauge, Grip, Power, Radio, Settings2, ShieldCheck, Zap,
 } from 'lucide-react';
 import { pitRequest, usePitStore, type Job, type RadioAlert, type Run, type Status } from '@/lib/usePitStore';
+import './pit-lane.css';
 
 const sample = JSON.stringify({ variables: 4, terms: [[0,0,-4],[1,1,-2],[0,1,8],[2,2,-1],[3,3,2]], locks: [[3,0]], targetEnergy: -4 }, null, 2);
 const usd = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount / 100);
@@ -228,7 +229,7 @@ export default function PitLane({ onSignOut }: { onSignOut?: () => void } = {}) 
   }
 
   return (
-    <section aria-label="RISE Pit Lane" className="isolate min-w-0 overflow-visible rounded-none border-x border-b border-zinc-800 bg-[#070708] text-zinc-100 md:rounded-b-xl">
+    <section aria-label="RISE Pit Lane" className="pit-terminal isolate min-w-0 overflow-visible rounded-none border-x border-b border-zinc-800 bg-[#070708] text-zinc-100 md:rounded-b-xl">
       <header className="sticky top-0 z-20 border-y border-zinc-700 bg-[#080809] shadow-[0_6px_20px_#0009]">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
           <div className="min-w-0 shrink-0">

@@ -1,0 +1,143 @@
+/* Actual Bolt Pit Lane skin. Presentation only: no controls, routes, state, or data bindings are changed. */
+.pit-shell:has(.pit-terminal) {
+  --void: #040206;
+  --panel: #0a070e;
+  --crimson: #ff003c;
+  --phosphor: #b8ff00;
+  --acid: #39ff14;
+  --uv: #9d00ff;
+  --chrome: #c4ccd4;
+  background: radial-gradient(ellipse at 50% -8%, #1a0526 0%, var(--void) 58%);
+}
+.pit-shell:has(.pit-terminal) .pit-nav {
+  max-width: none;
+  padding: 14px clamp(12px, 2vw, 30px) 10px;
+  color: #f4f7fb;
+  background: linear-gradient(90deg, #160b24, #09060d 72%);
+  border-block: 1px solid var(--crimson);
+  box-shadow: 0 6px 24px #ff003c22;
+}
+.pit-shell:has(.pit-terminal) .pit-heading h1 {
+  font: 900 clamp(1.45rem, 3vw, 2.5rem)/1.05 "Cinzel Decorative", Georgia, serif;
+  letter-spacing: .08em;
+  background: linear-gradient(180deg, #fff, #c4ccd4 48%, #374151);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 7px #ff003c88);
+}
+.pit-shell:has(.pit-terminal) .pit-heading p,
+.pit-shell:has(.pit-terminal) .pit-nav-meta,
+.pit-terminal, .pit-terminal button, .pit-terminal input,
+.pit-terminal select, .pit-terminal textarea {
+  font-family: "Share Tech Mono", "JetBrains Mono", monospace;
+}
+.pit-shell:has(.pit-terminal) .pit-heading p,
+.pit-shell:has(.pit-terminal) .pit-nav-meta { color: #9ca3af; letter-spacing: .13em; }
+.pit-shell:has(.pit-terminal) .pit-grid { gap: 2px; background: #35203d; border-color: #4b5563; }
+.pit-shell:has(.pit-terminal) .pit-grid button {
+  min-height: 42px;
+  background: #0a070e;
+  border: 1px solid #35203d;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  color: #c4ccd4;
+  text-transform: uppercase;
+}
+.pit-shell:has(.pit-terminal) .pit-grid button:hover { background: #18030b; color: #fff; }
+.pit-shell:has(.pit-terminal) .pit-grid button[aria-current] {
+  background: #18030b;
+  box-shadow: inset 0 -3px var(--crimson), 0 0 12px #ff003c33;
+  color: var(--crimson);
+  text-shadow: 0 0 7px #ff003caa;
+}
+.pit-shell:has(.pit-terminal) .pit-grid button[aria-current] svg { color: var(--crimson); }
+.pit-shell:has(.pit-terminal) .pit-nav button:focus-visible { outline-color: var(--crimson); }
+.pit-terminal {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden !important;
+  background: var(--void) !important;
+  border-color: #4b5563 !important;
+  color: #f4f7fb !important;
+}
+.pit-terminal::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: linear-gradient(#fff1 1px, transparent 1px), radial-gradient(ellipse at center, transparent 42%, #0008);
+  background-size: 100% 4px, 100% 100%;
+  mix-blend-mode: screen;
+  opacity: .24;
+}
+.pit-terminal > header {
+  background: linear-gradient(90deg, #160b24, #09060d) !important;
+  border-color: var(--crimson) !important;
+  box-shadow: 0 6px 22px #ff003c22 !important;
+}
+.pit-terminal h2 {
+  font-family: "Cinzel Decorative", Georgia, serif !important;
+  letter-spacing: .06em !important;
+  background: linear-gradient(180deg, #fff, #c4ccd4 48%, #374151);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  filter: drop-shadow(0 0 6px #ff003c66);
+}
+.pit-terminal h3 { font-family: "Orbitron", "Share Tech Mono", monospace !important; color: #c4ccd4 !important; letter-spacing: .08em; }
+.pit-terminal [aria-label="Fleet"], .pit-terminal [aria-label="Live Stream"], .pit-terminal [aria-label="Dyno Sheet"] {
+  background-color: var(--panel) !important;
+  background-image: linear-gradient(#191026a8 1px, transparent 1px), linear-gradient(90deg, #191026a8 1px, transparent 1px) !important;
+  background-size: 24px 24px !important;
+  border-color: #35203d !important;
+}
+.pit-terminal [aria-label="Fleet"] > div:first-child,
+.pit-terminal [aria-label="Live Stream"] > div:first-child,
+.pit-terminal [aria-label="Dyno Sheet"] > div:first-child,
+.pit-terminal [aria-label="Throttle"] > div:first-child {
+  background: linear-gradient(90deg, #160b24, #09060d);
+  border-bottom: 1px solid var(--crimson);
+  padding-block: 10px;
+}
+.pit-terminal [aria-label="Fleet"] > div:first-child h3::before,
+.pit-terminal [aria-label="Live Stream"] > div:first-child h3::before,
+.pit-terminal [aria-label="Dyno Sheet"] > div:first-child h3::before,
+.pit-terminal [aria-label="Throttle"] > div:first-child h3::before { content: "◈ "; color: var(--crimson); }
+.pit-terminal [aria-label="Fleet"] button,
+.pit-terminal [aria-label="Live Stream"] button,
+.pit-terminal [aria-label="Dyno Sheet"] button,
+.pit-terminal [aria-label="Throttle"] button {
+  border-radius: 0 !important;
+  border-color: #35203d !important;
+  background: #0a070e !important;
+  color: #c4ccd4 !important;
+}
+.pit-terminal [aria-label="Fleet"] button:hover,
+.pit-terminal [aria-label="Fleet"] button[aria-pressed="true"],
+.pit-terminal [aria-label="Live Stream"] button[aria-pressed="true"] {
+  border-color: var(--crimson) !important;
+  background: #18030b !important;
+  color: #fff !important;
+  box-shadow: 0 0 12px #ff003c2e;
+  transform: translateX(3px);
+}
+.pit-terminal [aria-label="Fleet"] .font-mono,
+.pit-terminal [aria-label="Live Stream"] .font-mono,
+.pit-terminal [aria-label="Dyno Sheet"] .font-mono { color: var(--phosphor); text-shadow: 0 0 7px #b8ff0066; }
+.pit-terminal .rounded, .pit-terminal .rounded-md, .pit-terminal .rounded-lg, .pit-terminal .rounded-xl { border-radius: 0 !important; }
+.pit-terminal .border-zinc-800, .pit-terminal .border-zinc-900 { border-color: #35203d !important; }
+.pit-terminal .bg-zinc-950, .pit-terminal .bg-black { background: #040206 !important; }
+.pit-terminal .text-zinc-400, .pit-terminal .text-zinc-500 { color: #9ca3af !important; }
+.pit-terminal .text-emerald-200, .pit-terminal .text-emerald-300 { color: var(--acid) !important; text-shadow: 0 0 7px #39ff1466; }
+.pit-terminal .text-red-200, .pit-terminal .text-red-300 { color: #ffb0bd !important; text-shadow: 0 0 7px #ff003c66; }
+.pit-terminal [aria-label="Throttle"] { background: linear-gradient(90deg, #160b24, #09060d) !important; border-color: var(--crimson) !important; }
+.pit-terminal dialog { background: #0a070e !important; border: 1px solid var(--uv) !important; box-shadow: 0 0 24px #9d00ff55; }
+@media (max-width: 767px) {
+  .pit-shell:has(.pit-terminal) .pit-nav { padding-inline: 8px; }
+  .pit-shell:has(.pit-terminal) .pit-heading h1 { font-size: 1.25rem; }
+  .pit-terminal::before { opacity: .14; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pit-terminal *, .pit-terminal::before { animation: none !important; transition: none !important; }
+}
