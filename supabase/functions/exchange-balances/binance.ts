@@ -22,7 +22,7 @@ async function hmacSha256Hex(secret: string, message: string): Promise<string> {
 export function normalizeBinanceBalances(input: unknown): ExchangeBalance[] {
   if (!Array.isArray(input)) throw new Error("Binance balance response was incomplete");
   const seen = new Set<string>();
-  return input.map((row: BinanceBalance) => {
+  return input.map((row: BinanceBalance): ExchangeBalance => {
     const asset = typeof row?.asset === "string" ? row.asset.trim().toUpperCase() : "";
     const free = normalizeDecimal(row?.free);
     const locked = normalizeDecimal(row?.locked);
