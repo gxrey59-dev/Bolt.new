@@ -195,25 +195,6 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
     </div>
     {account.error && (!portfolio.balanceAvailable || account.stale) && <p className="hd-fault">{account.error}</p>}
     {quotes.error && <p className="hd-fault">{quotes.error}</p>}
-    <OmegaConsole exchanges={exchangeBalances.data?.exchanges ?? []} status={exchangeBalances.status} fetchedAt={exchangeBalances.data?.fetchedAt} refresh={exchangeBalances.refresh} />
-    <ExchangeBalancePanel readbacks={exchangeBalances.data?.exchanges ?? []} error={exchangeBalances.error} />
-    <FundReadinessPanel balanceReadback={account.stale ? "stale" : account.status === "ready" ? "verified" : "unavailable"} />
-    <section className="hd-section" aria-label="Legion and Manhattan">
-      <div className="hd-section-head"><h3>GOD-MUTANT · Legion × Manhattan</h3><span>Read-only intelligence</span></div>
-      {(() => {
-        const signals: Signal[] = (["binance_us", "coinbase"] as const).map(id => ({
-          id, status: exchangeBalances.status === "ready" ? exchangeBalances.data?.exchanges.find(e => e.exchange === id)?.status ?? "unavailable" : exchangeBalances.status,
-          stale: !exchangeBalances.data || Date.now() - Date.parse(exchangeBalances.data.fetchedAt) > 120000
-        }));
-        const state = manhattanObserve(signals);
-        const jobs = recoveryPlan(signals);
-        return <><p role="status">Manhattan: {state.ready ? "All exchange feeds ready" : "Blocked: " + state.blocked.join(", ")}</p>
-          <p>Legion recovery queue: {jobs.length ? jobs.map(j => j.id).join(", ") : "No recovery required"}</p>
-          <button type="button" className="hd-button" disabled={!jobs.length || exchangeBalances.status === "loading"} onClick={exchangeBalances.refresh}>Retry exchange readbacks</button>
-          <p className="hd-note">Recovery planning only. No autonomous trades, spending or transfers.</p></>;
-      })()}
-    </section>
-
     <dl className="hd-metrics">
       <div className="hd-primary"><dt>{portfolio.complete ? "Spot portfolio value" : "Marked subtotal"}</dt><dd>{amount(portfolio.totalValueUsd ?? portfolio.knownValueUsd)}</dd><small>{portfolio.complete ? "Linked account only" : portfolio.unpricedAssets.length ? `${portfolio.unpricedAssets.length} unpriced · excluded` : "No balance readback"}</small></div>
       <div><dt>Marked non-cash exposure</dt><dd>{amount(portfolio.pricedExposureUsd)}</dd><small>Includes locked balances</small></div>
@@ -279,5 +260,25 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
         </p>
       </section>
     </div>
+
+    {/* Exchange diagnostics sit below the portfolio, so price and holdings lead on a phone. */}
+    <OmegaConsole exchanges={exchangeBalances.data?.exchanges ?? []} status={exchangeBalances.status} fetchedAt={exchangeBalances.data?.fetchedAt} refresh={exchangeBalances.refresh} />
+    <ExchangeBalancePanel readbacks={exchangeBalances.data?.exchanges ?? []} error={exchangeBalances.error} />
+    <FundReadinessPanel balanceReadback={account.stale ? "stale" : account.status === "ready" ? "verified" : "unavailable"} />
+    <section className="hd-section" aria-label="Legion and Manhattan">
+      <div className="hd-section-head"><h3>GOD-MUTANT · Legion × Manhattan</h3><span>Read-only intelligence</span></div>
+      {(() => {
+        const signals: Signal[] = (["binance_us", "coinbase"] as const).map(id => ({
+          id, status: exchangeBalances.status === "ready" ? exchangeBalances.data?.exchanges.find(e => e.exchange === id)?.status ?? "unavailable" : exchangeBalances.status,
+          stale: !exchangeBalances.data || Date.now() - Date.parse(exchangeBalances.data.fetchedAt) > 120000
+        }));
+        const state = manhattanObserve(signals);
+        const jobs = recoveryPlan(signals);
+        return <><p role="status">Manhattan: {state.ready ? "All exchange feeds ready" : "Blocked: " + state.blocked.join(", ")}</p>
+          <p>Legion recovery queue: {jobs.length ? jobs.map(j => j.id).join(", ") : "No recovery required"}</p>
+          <button type="button" className="hd-button" disabled={!jobs.length || exchangeBalances.status === "loading"} onClick={exchangeBalances.refresh}>Retry exchange readbacks</button>
+          <p className="hd-note">Recovery planning only. No autonomous trades, spending or transfers.</p></>;
+      })()}
+    </section>
   </section>;
 }

@@ -51,7 +51,7 @@ async function fixture(browser, viewport, { linked = true, isOperator = true } =
   const page = await browser.newPage({ viewport, hasTouch: viewport.width <= 600, serviceWorkers: 'block' });
   page.setDefaultTimeout(10_000);
   let accountLinked = linked;
-  const observed = { pageErrors: [], writes: [], account: [], public: [], unexpected: [] };
+  const observed = { pageErrors: [], writes: [], account: [], balances: [], public: [], unexpected: [] };
   page.on('pageerror', error => observed.pageErrors.push(error.message));
   await page.routeWebSocket('**/*', socket => socket.close());
   await page.addInitScript(({ token, id, ref }) => {
@@ -103,6 +103,16 @@ async function fixture(browser, viewport, { linked = true, isOperator = true } =
           reconciliationCandidates: [], reconciliationChecked: true, warnings: [],
         });
       }
+    }
+
+    if (url.origin === origin && endpoint.endsWith('/functions/v1/exchange-balances/balances')) {
+      // Stage 1 read-only balance panel: allowed only as an authorized GET, like the account read.
+      observed.balances.push({ method, endpoint, authorized: req.headers().authorization === 'Bearer ' + jwt });
+      if (!accountLinked) return reply({ ok: false, error: 'Exchange balances are unavailable.' }, 503);
+      return reply({ ok: true, fetchedAt: stamp, exchanges: [
+        { exchange: 'binance_us', status: 'ready', balances: [] },
+        { exchange: 'coinbase', status: 'unavailable', balances: [], reason: 'Not configured in fixture' },
+      ] });
     }
 
     if (url.origin === exchange) {
@@ -157,6 +167,7 @@ function assertReadOnly(observed) {
   assert.deepEqual(observed.writes, [], 'Requests capable of mutating state are blocked and fail the fixture');
   assert.deepEqual(observed.unexpected, [], 'Only read-only allowlisted project and public market requests are expected');
   assert.ok(observed.account.every(call => call.method === 'GET' && call.authorized), 'Account reads must carry the operator session');
+  assert.ok(observed.balances.every(call => call.method === 'GET' && call.authorized), 'Balance reads must carry the operator session');
   assert.ok(observed.public.every(call => call.authorization === null && call.apikey === null), 'Public market data cannot receive an operator header or app key');
 }
 async function capture(page, name) {
@@ -299,6 +310,7 @@ async function verifyDenied(browser) {
   await page.getByRole('heading', { name: 'Operator access required', exact: true }).waitFor();
   assert.equal(await tab(page, 'HOUSE').count(), 0);
   assert.deepEqual(observed.account, []);
+  assert.deepEqual(observed.balances, []);
   assert.deepEqual(observed.public, []);
   assertReadOnly(observed);
   console.log('PASS fixture Hedge Desk denied: no protected account or market requests for non-operator');
