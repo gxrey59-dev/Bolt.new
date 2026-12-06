@@ -151,7 +151,7 @@ function FundReadinessPanel({ balanceReadback }: { balanceReadback: "verified" |
         <p className="hd-note">{item.detail}</p>
       </div>)}
     </div>
-    <p className="hd-note"><strong>SEIUSDT:</strong> {sei.note} No Sei RPC, wallet, chain asset, or transfer capability is enabled by this app.</p>
+    <p className="hd-note"><strong>SEIUSDT:</strong> {sei.note}</p>
   </section>;
 }
 

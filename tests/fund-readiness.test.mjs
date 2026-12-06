@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { classifyAssetNetwork, canUseAsChainAsset } from '../src/features/hedge/assetNetwork.ts';
 import { assessFundReadiness } from '../src/features/hedge/fundReadiness.ts';
 
-test('SEIUSDT is classified as Binance.US spot only, never as a Sei chain asset', () => {
+test('SEIUSDT is a supported Binance.US spot symbol with no chain routing requirement', () => {
   const classification = classifyAssetNetwork(' seiusdt ');
   assert.equal(classification.symbol, 'SEIUSDT');
   assert.equal(classification.venue, 'Binance.US');
   assert.equal(classification.network, 'exchange_spot');
-  assert.equal(classification.chainIntegration, 'unsupported');
+  assert.equal(classification.chainIntegration, 'not_applicable');
   assert.equal(classification.status, 'supported_exchange_symbol');
   assert.equal(canUseAsChainAsset(classification), false);
+  assert.match(classification.note, /supported Binance\.US spot symbol/i);
 });
 
 test('unknown symbols do not infer a chain network from a ticker', () => {

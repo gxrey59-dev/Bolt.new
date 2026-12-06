@@ -8,9 +8,9 @@ export type AssetNetworkClassification = {
 };
 
 /**
- * SEIUSDT is a Binance.US spot-market symbol in this application. It is not
- * evidence that the Sei blockchain, Sei RPCs, wallets, or Sei-chain transfers
- * are supported. Keep that distinction explicit and fail closed for chain work.
+ * SEIUSDT is a Binance.US spot-market symbol in this application. The hedge
+ * desk uses it as an exchange symbol, so chain routing is not applicable to
+ * this feature. Keep any future chain work separate and fail closed.
  */
 export function classifyAssetNetwork(symbol: string): AssetNetworkClassification {
   const normalized = symbol.trim().toUpperCase();
@@ -19,9 +19,9 @@ export function classifyAssetNetwork(symbol: string): AssetNetworkClassification
       symbol: normalized,
       venue: "Binance.US",
       network: "exchange_spot",
-      chainIntegration: "unsupported",
+      chainIntegration: "not_applicable",
       status: "supported_exchange_symbol",
-      note: "Binance.US spot symbol only; Sei-chain integration is not configured.",
+      note: "Supported Binance.US spot symbol; chain routing is not applicable to this exchange view.",
     };
   }
   if (/^[A-Z0-9]{2,20}USDT$/.test(normalized)) {
