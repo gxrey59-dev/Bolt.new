@@ -1,0 +1,262 @@
+{
+  "audited_at": "2026-12-06",
+  "project": "bydbweyercozwdxcbase",
+  "source_branch": "stage2-god-mutant",
+  "totals": {
+    "tables": 88,
+    "empty": 33,
+    "one_row": 22,
+    "rows": 1286738
+  },
+  "classes": {
+    "LIVE": "Confirmed by an exchange or chain",
+    "RECORDED": "The system's own output",
+    "PAPER": "Paper ledger, not money",
+    "SIMULATED": "Generated or simulated",
+    "BACKTEST": "Backtest output",
+    "EXTERNAL": "Third-party data under its owner's terms; never exported",
+    "SECURITY": "Security telemetry",
+    "CONFIG": "Settings and reference data",
+    "SECRET": "Never exported"
+  },
+  "tables": [
+    {
+      "schema": "public",
+      "table": "signals",
+      "rows": 957239,
+      "class": "RECORDED+SIMULATED",
+      "note": "92k generated rows of 5 types (stake, unstake, bridge, arbitrage, liquidation) Aug 8-Sep 11; 300 executed"
+    },
+    {
+      "schema": "public",
+      "table": "audit_log",
+      "rows": 178316,
+      "class": "RECORDED",
+      "note": "102,185 strategy_scan rows with 216 distinct messages; 62,616 live_close_failed retries"
+    },
+    {
+      "schema": "public",
+      "table": "market_data",
+      "rows": 143478,
+      "class": "EXTERNAL",
+      "note": "Exchange prices, 27 symbols; internal input only, never exported"
+    },
+    {
+      "schema": "public",
+      "table": "intruder_events",
+      "rows": 2093,
+      "class": "SECURITY",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "backtest_trades",
+      "rows": 1800,
+      "class": "BACKTEST",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "circuit_breakers",
+      "rows": 1782,
+      "class": "RECORDED",
+      "note": "Dormant since 2026-09-12"
+    },
+    {
+      "schema": "public",
+      "table": "rotation_batches",
+      "rows": 1164,
+      "class": "RECORDED",
+      "note": "Dormant since 2026-09-11; origin to verify"
+    },
+    {
+      "schema": "public",
+      "table": "paper_trades",
+      "rows": 235,
+      "class": "LIVE+PAPER",
+      "note": "is_live=true (208, Binance order ids, unverified) vs false (27)"
+    },
+    {
+      "schema": "autocash_game_private",
+      "table": "omni_controller_events",
+      "rows": 200,
+      "class": "RECORDED",
+      "note": ""
+    },
+    {
+      "schema": "autocash_game_private",
+      "table": "pit_radio_devices",
+      "rows": 101,
+      "class": "RECORDED",
+      "note": "101 registered within 11 minutes on 2026-12-03; verify"
+    },
+    {
+      "schema": "autocash_game_private",
+      "table": "moltjobs_funding_runs",
+      "rows": 68,
+      "class": "RECORDED",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "bot_pair_allowlist",
+      "rows": 46,
+      "class": "CONFIG",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "profit_snapshots",
+      "rows": 34,
+      "class": "RECORDED",
+      "note": "Derived from live trades"
+    },
+    {
+      "schema": "public",
+      "table": "defi_swarm_agents",
+      "rows": 30,
+      "class": "SIMULATED",
+      "note": "No real on-chain deposits"
+    },
+    {
+      "schema": "public",
+      "table": "sentiment",
+      "rows": 24,
+      "class": "RECORDED",
+      "note": "Source to verify"
+    },
+    {
+      "schema": "public",
+      "table": "backtest_runs",
+      "rows": 13,
+      "class": "BACKTEST",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "live_entry_attempts",
+      "rows": 11,
+      "class": "LIVE",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "nft_collection",
+      "rows": 9,
+      "class": "CONFIG",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "factions",
+      "rows": 9,
+      "class": "PAPER",
+      "note": "profit_total is a paper ledger"
+    },
+    {
+      "schema": "public",
+      "table": "pit_change_pulse",
+      "rows": 8,
+      "class": "RECORDED",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "revenue_streams",
+      "rows": 8,
+      "class": "CONFIG",
+      "note": "Hand-typed planning targets"
+    },
+    {
+      "schema": "public",
+      "table": "ai_gateway_providers",
+      "rows": 7,
+      "class": "CONFIG",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "internal_secrets",
+      "rows": 6,
+      "class": "SECRET",
+      "note": "Exclude from every export and AI prompt"
+    },
+    {
+      "schema": "autocash_game_private",
+      "table": "pit_packs",
+      "rows": 6,
+      "class": "RECORDED",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "defi_swarms",
+      "rows": 5,
+      "class": "SIMULATED",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "managers",
+      "rows": 4,
+      "class": "CONFIG",
+      "note": ""
+    },
+    {
+      "schema": "autocash_game_private",
+      "table": "console_lanes",
+      "rows": 4,
+      "class": "CONFIG",
+      "note": ""
+    },
+    {
+      "schema": "autocash_game_private",
+      "table": "wallet_intent_executors",
+      "rows": 4,
+      "class": "CONFIG",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "withdrawals",
+      "rows": 3,
+      "class": "RECORDED",
+      "note": "All failed"
+    },
+    {
+      "schema": "autocash_game_private",
+      "table": "console_audit",
+      "rows": 3,
+      "class": "RECORDED",
+      "note": "Operator actions"
+    },
+    {
+      "schema": "public",
+      "table": "nft_sales",
+      "rows": 2,
+      "class": "RECORDED",
+      "note": "Pending, not revenue"
+    },
+    {
+      "schema": "autocash_game_private",
+      "table": "pit_journal",
+      "rows": 2,
+      "class": "RECORDED",
+      "note": ""
+    },
+    {
+      "schema": "public",
+      "table": "withdrawal_routes",
+      "rows": 2,
+      "class": "CONFIG",
+      "note": ""
+    },
+    {
+      "schema": "autocash_game_private",
+      "table": "agent_merchant_receipts",
+      "rows": 1,
+      "class": "LIVE",
+      "note": "Settled on Base; origin unclassified"
+    }
+  ]
+}
