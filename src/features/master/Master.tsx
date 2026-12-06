@@ -909,6 +909,9 @@ function Cockpit({ panel, switchPanel, getScreen }: {
         <h1>
           <Activity size={19} />
           RISE PIT LANE
+          <i className="mc-spark" aria-hidden="true" />
+          <i className="mc-spark" aria-hidden="true" />
+          <i className="mc-spark" aria-hidden="true" />
         </h1>
         <div className="mc-k-data">
           <label>
@@ -1283,7 +1286,7 @@ function Cockpit({ panel, switchPanel, getScreen }: {
                       {score[i] ?? "—"}
                     </b>
                     <label>{g}</label>
-                    <small>
+                    <small data-trend={deltas[i]?.startsWith("+") ? "up" : deltas[i]?.startsWith("-") ? "down" : undefined}>
                       {deltas[i] != null
                         ? "Δ " + deltas[i] + " vs last week"
                         : "NO DATA"}
