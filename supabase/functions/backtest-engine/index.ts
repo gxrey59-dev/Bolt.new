@@ -784,6 +784,6 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Unknown route. Use /run, /holdout, /results, or /trades" }, 404);
   } catch (err) {
     console.error("backtest-engine error:", err);
-    return jsonResponse({ error: err.message }, 500);
+    return jsonResponse({ error: err instanceof Error ? err.message : 'Backtest engine unavailable' }, 500);
   }
 });

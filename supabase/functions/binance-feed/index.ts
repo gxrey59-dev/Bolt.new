@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { entryClientOrderId, isDefinitiveOrderRejection, runClaimedEntry, recoverEntryTracking, liveExitBlockReason, parseOrderReceipt, RECONCILIATION_REQUIRED, runClaimedExit, valueOpenPosition, type ExchangeOrderResult } from "./trade-safety.ts";
 import { isBtcRegimeBullish, isMaxHoldExceeded, MAX_HOLD_HOURS } from "./regime-filter.ts";
+import { floorLotQuantity, sizeMarketEntry, type SymbolLotFilters } from "./order-quantity.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,26 +29,31 @@ function netOfFees(grossPnl: number, entryPrice: number, exitPrice: number, qty:
   return grossPnl - fee;
 }
 
+
 // Cache for exchange symbol filters (LOT_SIZE etc.)
-let symbolFiltersCache: Map<string, { minQty: number; stepSize: number; minNotional: number }> | null = null;
+let symbolFiltersCache: Map<string, SymbolLotFilters> | null = null;
 let filtersCacheTime = 0;
 
-async function getSymbolFilters(): Promise<Map<string, { minQty: number; stepSize: number; minNotional: number }>> {
+async function getSymbolFilters(): Promise<Map<string, SymbolLotFilters>> {
   // Cache for 10 minutes
   if (symbolFiltersCache && Date.now() - filtersCacheTime < 10 * 60 * 1000) return symbolFiltersCache;
   try {
     const res = await fetch(`${BINANCE_BASE}/api/v3/exchangeInfo`);
+    if (!res.ok) throw new Error("Exchange rules unavailable");
     const data = await res.json();
-    const map = new Map<string, { minQty: number; stepSize: number; minNotional: number }>();
+    const map = new Map<string, SymbolLotFilters>();
     for (const s of data.symbols ?? []) {
       const filters: Record<string, string> = {};
       for (const f of s.filters ?? []) {
         if (f.filterType === "LOT_SIZE") { filters.minQty = f.minQty; filters.stepSize = f.stepSize; }
-        if (f.filterType === "MIN_NOTIONAL") { filters.minNotional = f.minNotional; }
+        if (f.filterType === "MIN_NOTIONAL" || f.filterType === "NOTIONAL") {
+          filters.minNotional = String(Math.max(Number(filters.minNotional ?? 0), Number(f.minNotional)));
+        }
       }
       map.set(s.symbol, {
+        trading: s.status === "TRADING",
         minQty: parseFloat(filters.minQty ?? "0"),
-        stepSize: parseFloat(filters.stepSize ?? "0"),
+        stepSize: filters.stepSize ?? "",
         minNotional: parseFloat(filters.minNotional ?? "0"),
       });
     }
@@ -55,13 +61,8 @@ async function getSymbolFilters(): Promise<Map<string, { minQty: number; stepSiz
     filtersCacheTime = Date.now();
     return map;
   } catch {
-    return symbolFiltersCache ?? new Map();
+    return new Map();
   }
-}
-
-function roundToStep(value: number, step: number): number {
-  if (step <= 0) return value;
-  return Math.floor(value / step) * step;
 }
 
 // Curated list: removed historically losing symbols (DOTUSDT -$6.26, BNBUSDT -$5.61,
@@ -518,25 +519,19 @@ async function getLiveUsdtBalance(): Promise<number> {
   return balance;
 }
 
-async function placeBinanceOrder(symbol: string, side: "BUY" | "SELL", quantity: number, isMarket: boolean, clientOrderId?: string): Promise<ExchangeOrderResult> {
+async function placeBinanceOrder(symbol: string, side: "BUY" | "SELL", quantity: number | string, isMarket: boolean, clientOrderId?: string): Promise<ExchangeOrderResult> {
   if (!BINANCE_API_KEY || !BINANCE_SECRET_KEY) return { orderId: null, error: "Binance API keys not configured", definitiveRejection: true };
 
   // Round quantity to valid LOT_SIZE step
   const filters = await getSymbolFilters();
   const f = filters.get(symbol);
-  let qty = quantity;
-  if (f) {
-    qty = roundToStep(qty, f.stepSize);
-    if (qty < f.minQty) return { orderId: null, error: `Quantity ${qty} below min ${f.minQty} for ${symbol}`, definitiveRejection: true };
+  const wireQuantity = floorLotQuantity(quantity, f?.stepSize ?? "0.000001");
+  const submittedQuantity = Number(wireQuantity);
+  if (!wireQuantity || !Number.isFinite(submittedQuantity) || submittedQuantity <= 0) {
+    return { orderId: null, error: `Invalid quantity or lot step for ${symbol}`, definitiveRejection: true };
   }
-  // Determine decimal precision from step size
-  let decimals = 6;
-  if (f && f.stepSize > 0) {
-    const stepStr = f.stepSize.toString();
-    const dotIdx = stepStr.indexOf(".");
-    decimals = dotIdx >= 0 ? stepStr.length - dotIdx - 1 : 0;
-    // Remove trailing zeros from step like 0.10000 -> 1 decimal
-    while (decimals > 0 && stepStr[stepStr.length - 1] === "0") decimals--;
+  if (f && submittedQuantity < f.minQty) {
+    return { orderId: null, error: `Quantity ${wireQuantity} below min ${f.minQty} for ${symbol}`, definitiveRejection: true };
   }
 
   const params = new URLSearchParams({
@@ -544,7 +539,7 @@ async function placeBinanceOrder(symbol: string, side: "BUY" | "SELL", quantity:
     side,
     type: isMarket ? "MARKET" : "LIMIT",
     newOrderRespType: "FULL",
-    quantity: qty.toFixed(decimals),
+    quantity: wireQuantity,
     recvWindow: "10000",
     timestamp: Date.now().toString(),
   });
@@ -567,7 +562,7 @@ async function placeBinanceOrder(symbol: string, side: "BUY" | "SELL", quantity:
     return { orderId: null, definitiveRejection, error: `${!definitiveRejection ? `${RECONCILIATION_REQUIRED} ` : ""}Order failed (${res.status}): ${text.slice(0, 200)}` };
   }
   const data = await res.json();
-  return parseOrderReceipt(data, Number(qty.toFixed(decimals)));
+  return parseOrderReceipt(data, submittedQuantity);
 }
 
 type EntrySettlement = "rejected" | "reconciliation_required" | "tracked" | "compensated";
@@ -720,9 +715,7 @@ async function checkKillSwitch(config: FullConfig): Promise<{ tripped: boolean; 
   const capital = config.paperMode ? config.startingCapital : config.liveCapital;
   const maxLoss = capital * (config.maxDailyLossPct / 100);
 
-  // Guard: don't trip on dust capital. Below the exchange minimum no new trades
-  // can open, so any accumulated "loss" is bookkeeping noise, not a trading breach.
-  if (capital >= 5.5 && maxLoss > 0 && dailyAccumulator >= maxLoss) {
+  if (maxLoss > 0 && dailyAccumulator >= maxLoss) {
     await tripKillSwitch(`Daily loss limit reached: ${dailyAccumulator.toFixed(2)} >= ${maxLoss.toFixed(2)} (${config.maxDailyLossPct}% of ${capital})`);
     return { tripped: true, reason: `Daily loss limit: ${dailyAccumulator.toFixed(2)}` };
   }
@@ -787,39 +780,18 @@ async function executeTrade(
   } else {
     balance = Number(faction.paper_balance);
   }
-  if (balance < 5) return { tradeId: null, reasoning: `Insufficient balance: ${balance.toFixed(2)}`, error: null };
-
-  // Binance's free USDT already excludes funds locked in existing orders and positions.
-  // Subtracting database positions here would double-count deployed capital and suppress valid entries.
-  const availableBalance = balance;
-  const minNotional = 5.5;
-  if (availableBalance < minNotional) return { tradeId: null, reasoning: `Insufficient available balance: ${availableBalance.toFixed(2)} (min ${minNotional})`, error: null };
-
+  if (!isLive && balance < 5.5) return { tradeId: null, reasoning: "Insufficient paper balance", error: null };
   const paperTierValue = signal.strength >= 0.9 ? 15 : signal.strength >= 0.75 ? 10 : 5;
-  const sizedPosition = isLive ? availableBalance * (config.maxPositionPct / 100) : paperTierValue;
-  // A small account must be allowed to deploy near its full balance: with the
-  // flat 80% buffer, any balance under ~$6.90 clamps the order below the
-  // exchange minimum and the engine can never open a trade again.
-  const affordableCap = availableBalance * (availableBalance < 20 ? 0.98 : 0.8);
-  // Buffer above the exchange minimum so rounding to the lot size cannot drop the order below it
-  const liveFloor = minNotional * 1.1;
-  let positionValue = isLive
-    ? Math.min(Math.max(sizedPosition, liveFloor), affordableCap)
-    : Math.min(sizedPosition, affordableCap);
-  if (isLive && positionValue < minNotional) return { tradeId: null, reasoning: `Position value ${positionValue.toFixed(2)} below exchange minimum`, error: null };
+  const sizedPosition = isLive ? balance * (config.maxPositionPct / 100) : paperTierValue;
+  const affordableCap = balance * (balance < 20 ? 0.98 : 0.8);
+  let positionValue = Math.min(sizedPosition, affordableCap);
   let quantity = positionValue / currentPrice;
 
-  // For live trades: round to valid LOT_SIZE step
   if (isLive) {
     const filters = await getSymbolFilters();
-    const f = filters.get(symbol);
-    if (f) {
-      quantity = roundToStep(quantity, f.stepSize);
-      const exchangeMinNotional = Math.max(minNotional, f.minNotional);
-      if (quantity <= 0 || quantity * currentPrice < exchangeMinNotional) {
-        return { tradeId: null, reasoning: `Rounded order value ${(quantity * currentPrice).toFixed(2)} below exchange minimum ${exchangeMinNotional.toFixed(2)}`, error: null };
-      }
-    }
+    const size = sizeMarketEntry(positionValue, currentPrice, filters.get(symbol));
+    if ("reason" in size) return { tradeId: null, reasoning: size.reason, error: null };
+    quantity = size.quantity;
   }
 
   const isLong = signal.side === "long";
@@ -1564,6 +1536,8 @@ Deno.serve(async (req: Request) => {
       const priceDataMap = new Map<string, PriceData>();
       const tradesOpened: string[] = [];
       const bearishSymbols = new Set<string>();
+      const entryPermission = config.paperMode ? { data: true, error: null } : await supabase.rpc("rise_live_entry_permission");
+      const entriesEnabled = !entryPermission.error && entryPermission.data === true;
       const allowedFactionsBySymbol = await getAllowedFactionsBySymbol();
       const btcCandles = await fetchCandles("BTCUSDT", "1h", 100).catch(() => [] as Candle[]);
       const btcClosedCloses = btcCandles.slice(-1)[0]?.closeTime > Date.now() ? btcCandles.slice(0, -1).map((c) => c.close) : btcCandles.map((c) => c.close);
@@ -1611,6 +1585,12 @@ Deno.serve(async (req: Request) => {
               reasoning: signal.reasoning + " [bearish: exit held position, no new long]", price: currentPrice, strength: signal.strength,
               tradeId: null, indicators: signal.indicators, skippedByWinRate: false,
             });
+            continue;
+          }
+          if (!entriesEnabled) {
+            signals.push({ symbol, faction: await pickFaction(symbol), strategy: signal.strategy, side: signal.side,
+              reasoning: signal.reasoning + " [live entry permission stopped or unavailable]", price: currentPrice,
+              strength: signal.strength, tradeId: null, indicators: signal.indicators, skippedByWinRate: false });
             continue;
           }
           if (signal.side === "long" && !btcRegimeBullish) {
@@ -1721,7 +1701,7 @@ Deno.serve(async (req: Request) => {
 
           signals.push({
             symbol, faction: factionId, strategy: signal.strategy, side: signal.side,
-            reasoning: signal.reasoning, price: currentPrice, strength: signal.strength,
+            reasoning: result.tradeId ? signal.reasoning : signal.reasoning + " [" + result.reasoning + "]", price: currentPrice, strength: signal.strength,
             tradeId: result.tradeId, indicators: signal.indicators, skippedByWinRate: false,
           });
 
@@ -1792,7 +1772,8 @@ Deno.serve(async (req: Request) => {
       }
 
       return new Response(JSON.stringify({
-        scanned: TRADING_PAIRS.length,
+        scanned: currentPrices.size,
+        unavailablePairs: TRADING_PAIRS.filter(symbol => !currentPrices.has(symbol)),
         signals: signals.length,
         tradesOpened: tradesOpened.length,
         tradesClosed: closed,
@@ -1992,17 +1973,15 @@ Deno.serve(async (req: Request) => {
 
         for (const b of (data.balances ?? []) as Array<{ asset: string; free: string; locked: string }>) {
           if (b.asset === "USDT") continue;
-          const free = parseFloat(b.free);
-          if (free <= 0) continue;
-
           const symbol = `${b.asset}USDT`;
           const f = filters.get(symbol);
           if (!f) continue;
 
-          const qty = roundToStep(free, f.stepSize);
-          if (qty < f.minQty) continue;
+          const wireQuantity = floorLotQuantity(b.free, f.stepSize);
+          const qty = Number(wireQuantity);
+          if (!wireQuantity || !Number.isFinite(qty) || qty <= 0 || qty < f.minQty) continue;
 
-          const result = await placeBinanceOrder(symbol, "SELL", qty, true);
+          const result = await placeBinanceOrder(symbol, "SELL", wireQuantity, true);
           let usdtValue = 0;
           if (result.orderId) {
             try {

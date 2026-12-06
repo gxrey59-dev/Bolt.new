@@ -1,4 +1,40 @@
 import { useState } from 'react';
+import OmniController from './OmniController';
+import { operatorFetch } from '@/lib/operatorAuth';
+import { supabase } from '@/lib/supabase';
+import { callWallet } from '@/lib/swarmWallet';
+import { vaultCall } from '@/features/vault/api';
+
+const checkDeadline = () => AbortSignal.timeout(12_000);
+type Check = { name: string; run: () => Promise<string> };
+const phaseOneChecks: Check[] = [
+  { name: 'Scheduled market scan', run: async () => {
+    const { data, error } = await supabase.rpc('rise_scanner_heartbeat').abortSignal(checkDeadline());
+    if (error || !Number.isSafeInteger(data?.scanned) || typeof data?.halted !== 'boolean') throw new Error();
+    const age = Date.now() - Date.parse(data.checkedAt);
+    if (!Number.isFinite(age) || age < -60_000 || age > 5 * 60_000) return 'No recent scanner heartbeat';
+    return data.halted ? 'Halted' : `${data.scanned} pairs in the latest run`;
+  } },
+  { name: 'Bullish signal check', run: async () => {
+    const response = await operatorFetch('omni-bullish-scan', { signal: checkDeadline() });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (data.ordersEnabled !== false || !Array.isArray(data.results)) throw new Error();
+    const quotes = data.results.filter((row: {signal: string}) => ['wait', 'bullish_watch'].includes(row.signal));
+    return quotes.length ? `${quotes.length} of ${data.results.length} feeds responded · no orders` : 'No current candle feeds';
+  } },
+  { name: 'Approved Polygon address', run: async () => {
+    const data = await callWallet('status', { signal: checkDeadline() });
+    if (!data.wallet) return 'Not configured';
+    return data.balances ? 'Address matched · balance data loaded' : 'Address matched · balances unavailable';
+  } },
+  { name: 'Verified order revenue', run: async () => {
+    const data = await vaultCall<{verifiedOrdersCount: number; verifiedOrdersRevenueUsd: number}>('revenue-score', undefined, checkDeadline());
+    if (!Number.isSafeInteger(data?.verifiedOrdersCount) || data.verifiedOrdersCount < 0 || !Number.isFinite(data.verifiedOrdersRevenueUsd) || data.verifiedOrdersRevenueUsd < 0) throw new Error();
+    const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+    return `${usd.format(data.verifiedOrdersRevenueUsd)} · ${data.verifiedOrdersCount} verified paid orders`;
+  } },
+];
 import {
   Crown, Rocket, TrendingUp, Building2, Globe, CheckCircle2,
   Circle, ArrowRight, ChevronDown, Target,
@@ -24,18 +60,18 @@ interface Phase {
 const PHASES: Phase[] = [
   {
     id: 1,
-    name: 'Prove the Engine',
-    target: '$10K/mo',
+    name: 'Prove the first paid delivery',
+    target: 'First verified sale',
     timeline: 'Validation phase',
     icon: Rocket,
     accent: 'text-emerald-400',
     bar: 'bg-emerald-400',
     glow: 'from-emerald-500/15',
     milestones: [
-      { label: 'Reconcile exchange holdings and establish an approved capital budget', done: false },
-      { label: 'Validate net performance including fees and drawdowns', done: false },
-      { label: 'Get first NFT mints (deploy on-chain)', done: false },
-      { label: 'Verify wallet ownership and funded protocol positions', done: false },
+      { label: 'Collect and verify payment for one real order', done: false },
+      { label: 'Create the delivery job only after payment clears', done: false },
+      { label: 'Fulfill the order and record its actual margin', done: false },
+      { label: 'Compare fee-free leads with a fixed-price app audit or a RISE artwork license', done: false },
     ],
   },
   {
@@ -49,7 +85,7 @@ const PHASES: Phase[] = [
     glow: 'from-cyan-500/15',
     milestones: [
       { label: 'Launch signal subscription SaaS (Stripe)', done: false },
-      { label: 'List NFTs on OpenSea/Magic Eden', done: false },
+      { label: 'Review marketplace terms for original collectibles', done: false },
       { label: 'Scale DeFi TVL to $1M+', done: false },
       { label: 'Package strategies for licensing', done: false },
     ],
@@ -65,7 +101,7 @@ const PHASES: Phase[] = [
     glow: 'from-amber-500/15',
     milestones: [
       { label: '10K+ SaaS subscribers at $50–100/mo', done: false },
-      { label: 'NFT secondary market royalties', done: false },
+      { label: 'Evaluate collectible rights and resale terms', done: false },
       { label: '$10M+ DeFi TVL across swarms', done: false },
       { label: 'White-label strategy to 50+ funds', done: false },
     ],
@@ -90,6 +126,19 @@ const PHASES: Phase[] = [
 
 export default function BillionRoadmap() {
   const [expanded, setExpanded] = useState<number | null>(1);
+  const [checks, setChecks] = useState<Record<string, string>>({});
+  const [running, setRunning] = useState(false);
+  const runChecks = async () => {
+    if (running) return;
+    setRunning(true);
+    setChecks(Object.fromEntries(phaseOneChecks.map(({ name }) => [name, 'Checking…'])));
+    await Promise.all(phaseOneChecks.map(async ({ name, run }) => {
+      let result = 'Unavailable';
+      try { result = await run(); } catch { /* Do not infer zero from a failed read. */ }
+      setChecks(previous => ({ ...previous, [name]: result }));
+    }));
+    setRunning(false);
+  };
 
   return (
     <section className="space-y-5">
@@ -104,12 +153,16 @@ export default function BillionRoadmap() {
             <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-400">PLANNING SCENARIO</span>
           </div>
           <p className="text-sm text-zinc-400 max-w-2xl">
-            Four planning phases from operational validation to larger distribution. Targets below are
-            ambitions, not forecasts or current earnings. Each milestone needs evidence before
-            moving to the next phase; no completion dates are assumed.
+            Four planning phases from operational validation to larger distribution. Each milestone needs evidence before advancing. The long-range goal is aspirational, not a forecast or current earnings.
           </p>
 
-          {/* Cumulative revenue axis */}
+          <div className="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3">
+            <div className="text-xs text-amber-300">North-star target</div>
+            <div className="text-2xl font-bold text-zinc-100">$10 zillion</div>
+            <p className="mt-1 text-xs text-zinc-400">A stretch goal, not a measurable dollar balance or payout threshold.</p>
+          </div>
+
+          {/* Phase markers */}
           <div className="mt-5 flex items-center gap-1">
             {PHASES.map((p, i) => (
               <div key={p.id} className="flex-1">
@@ -130,6 +183,22 @@ export default function BillionRoadmap() {
           </div>
         </div>
       </div>
+
+      <section className="space-y-3 rounded-xl border border-zinc-800 p-5">
+        <h3 className="font-semibold text-zinc-100">Phase 1 live checks</h3>
+        <p className="text-sm text-zinc-400">Read-only validation. No orders, payouts, or claims of profit from scanner signals.</p>
+        <button type="button" disabled={running} onClick={() => void runChecks()} className="rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-100 disabled:opacity-50">
+          {running ? 'Checking…' : 'Run live checks'}
+        </button>
+        <dl aria-live="polite" className="grid gap-2 sm:grid-cols-2">
+          {phaseOneChecks.map(({ name }) => <div key={name} className="rounded-lg bg-zinc-950 p-3">
+            <dt className="text-xs text-zinc-400">{name}</dt>
+            <dd className="text-sm text-zinc-100">{checks[name] ?? 'Not run'}</dd>
+          </div>)}
+        </dl>
+      </section>
+
+      <OmniController />
 
       {/* Phase cards */}
       <div className="space-y-3">

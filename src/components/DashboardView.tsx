@@ -113,8 +113,8 @@ export default function DashboardView({ factions }: Props) {
             </div>
             {leader ? (
               <>
-                <p className="text-lg font-bold text-zinc-100">{leader.meta?.name ?? leader.faction.name}</p>
-                <p className="text-xs text-zinc-500">{leader.faction.member_name}</p>
+                <p className="text-lg font-bold text-zinc-100">{leader.meta?.name ?? 'Other strategy'}</p>
+                <p className="text-xs text-zinc-500">{leader.meta?.member ?? 'Strategy desk'}</p>
                 <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-emerald-400">{formatUsd(leader.profit)}</p>
               </>
             ) : (
@@ -128,7 +128,7 @@ export default function DashboardView({ factions }: Props) {
             {chartData.map(d => (
               <div key={d.faction.id} className="flex items-center gap-3 text-xs">
                 <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: d.color }} />
-                <span className="w-28 truncate text-zinc-400">{d.meta?.name ?? d.faction.name}</span>
+                <span className="w-28 truncate text-zinc-400">{d.meta?.name ?? 'Other strategy'}</span>
                 <span className="text-[10px] text-zinc-600">{d.closedTrades} trades</span>
                 <span className={`ml-auto font-mono tabular-nums ${d.profit < 0 ? 'text-red-400' : 'text-zinc-300'}`}>
                   {formatUsd(d.profit)}

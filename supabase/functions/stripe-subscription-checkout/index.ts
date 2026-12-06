@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
     let success_url: string;
     let cancel_url: string;
     try {
-      const allowed = Deno.env.get('CHECKOUT_ALLOWED_URLS') ?? 'https://gxrey59-dev.github.io/Bolt.new/';
+      const allowed = Deno.env.get('CHECKOUT_ALLOWED_URLS') ?? 'https://wu-tang-financial-we-ktxe.bolt.host/,https://gxrey59-dev.github.io/Bolt.new/';
       success_url = validateCheckoutRedirect(requestedSuccessUrl, allowed);
       cancel_url = validateCheckoutRedirect(requestedCancelUrl, allowed);
     } catch {

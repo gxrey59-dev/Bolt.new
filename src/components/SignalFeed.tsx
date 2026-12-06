@@ -64,7 +64,7 @@ export default function SignalFeed({ signals }: Props) {
                       {s.signal_type}
                     </span>
                     <span className="w-14 font-mono text-zinc-300">{s.token_symbol}</span>
-                    <span className="w-20 truncate text-zinc-500">{faction?.name ?? s.faction_id}</span>
+                    <span className="w-20 truncate text-zinc-500">{faction?.name ?? 'Other strategy'}</span>
                     {strategy && (
                       <span className={`flex items-center gap-0.5 text-[10px] font-semibold ${strategyColors[strategy] ?? 'text-zinc-500'}`}>
                         <Brain className="h-2.5 w-2.5" />

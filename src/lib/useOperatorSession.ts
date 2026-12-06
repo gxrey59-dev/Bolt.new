@@ -1,47 +1,79 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { hasDatabaseAccess, supabase } from '@/lib/supabase';
 import { checkIsOperator } from '@/lib/operatorAuth';
 
-export type OperatorStatus = 'loading' | 'signed-out' | 'signed-in' | 'operator';
+export type OperatorStatus = 'loading' | 'unavailable' | 'signed-out' | 'signed-in' | 'operator';
 
-export function useOperatorSession(): { status: OperatorStatus; email: string | null } {
+export function useOperatorSession() {
   const [status, setStatus] = useState<OperatorStatus>('loading');
   const [email, setEmail] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setStatus('loading');
+    setAttempt(value => value + 1);
+  }, []);
 
   useEffect(() => {
     if (!hasDatabaseAccess) { setStatus('signed-out'); return; }
-    let active = true;
-    let revision = 0;
+    let pending: AbortController | undefined;
+    let userId: string | undefined;
 
-    const resolve = async (session: Session | null) => {
-      const currentRevision = ++revision;
-      if (!active) return;
-      if (!session) {
+    const verify = (readSession: () => Session | null | Promise<Session | null>) => {
+      pending?.abort();
+      const request = new AbortController();
+      pending = request;
+      const { signal } = request;
+      const unavailable = () => {
         setEmail(null);
-        setStatus('signed-out');
-        return;
-      }
-      setEmail(session.user.email ?? null);
-      try {
-        const isOperator = await checkIsOperator();
-        if (active && currentRevision === revision) setStatus(isOperator ? 'operator' : 'signed-in');
-      } catch {
-        if (active && currentRevision === revision) setStatus('signed-in');
-      }
+        setStatus('unavailable');
+      };
+      // One deadline covers both session restore and the role lookup.
+      const timeout = setTimeout(() => { unavailable(); request.abort(); }, 8_000);
+      const start = setTimeout(async () => {
+        try {
+          const session = await readSession();
+          if (signal.aborted) return;
+          if (!session) {
+            userId = undefined;
+            setEmail(null);
+            setStatus('signed-out');
+            return;
+          }
+          if (session.user.id !== userId) setStatus('loading');
+          userId = session.user.id;
+          const isOperator = await checkIsOperator(signal);
+          if (!signal.aborted) {
+            setEmail(session.user.email ?? null);
+            setStatus(isOperator ? 'operator' : 'signed-in');
+          }
+        } catch {
+          if (!signal.aborted) unavailable();
+        } finally {
+          request.abort();
+        }
+      }, 0);
+      signal.addEventListener('abort', () => {
+        clearTimeout(start);
+        clearTimeout(timeout);
+      }, { once: true });
     };
 
-    supabase.auth.getSession().then(({ data, error }) => { void resolve(error ? null : data.session); }).catch(() => { void resolve(null); });
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
-      // Finish the auth callback before issuing another Supabase request.
-      setTimeout(() => { if (active) void resolve(session); }, 0);
+    verify(async () => {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      return data.session;
+    });
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      // getSession already loads INITIAL_SESSION. Defer auth calls until the callback returns.
+      if (event !== 'INITIAL_SESSION') verify(() => session);
     });
 
     return () => {
-      active = false;
+      pending?.abort();
       subscription.subscription.unsubscribe();
     };
-  }, []);
+  }, [attempt]);
 
-  return { status, email };
+  return { status, email, retry };
 }

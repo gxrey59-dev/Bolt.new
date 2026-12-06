@@ -341,6 +341,13 @@ async function submitUsdtWithdrawal(
   usdtBalance: number,
 ): Promise<Response> {
   const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
+  const allowedDestination = await supabase.rpc("rise_is_owner_evm_destination", { p_address: destAddress });
+  if (allowedDestination.error || allowedDestination.data !== true) {
+    return new Response(JSON.stringify({
+      success: false,
+      error: allowedDestination.error ? "Owner treasury allowlist unavailable." : "Withdrawal destination is not an approved owner wallet.",
+    }), { status: allowedDestination.error ? 503 : 403, headers: jsonHeaders });
+  }
   const withdrawParams: Record<string, string> = {
     coin: "USDT",
     network: destNetwork,

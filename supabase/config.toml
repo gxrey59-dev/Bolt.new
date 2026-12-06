@@ -7,6 +7,9 @@ verify_jwt = false
 [functions.binance-account]
 verify_jwt = false
 
+[functions.exchange-balances]
+verify_jwt = false
+
 [functions.get-config]
 verify_jwt = false
 
@@ -25,3 +28,54 @@ verify_jwt = false
 
 [functions.stripe-subscription-checkout]
 verify_jwt = true
+
+[functions.vault-finance]
+verify_jwt = false
+
+[functions.collectibles-owner]
+verify_jwt = false
+
+[functions.paid-delivery]
+verify_jwt = false
+
+[functions.omni-bullish-scan]
+verify_jwt = false
+
+[functions.omni-superteam]
+verify_jwt = false
+
+[functions.omni-earnings-reconcile]
+verify_jwt = false
+
+# The merchant has no Supabase sign-in. x402 validates payment on the paid route.
+[functions.agent-merchant]
+verify_jwt = false
+
+[functions.nitrous]
+verify_jwt = false
+
+[functions.paysponge-relay]
+verify_jwt = false
+
+[functions.rise-merchant-metrics]
+verify_jwt = false
+
+[functions.oracle-workspace]
+verify_jwt = false
+
+[functions.rise-public-status]
+verify_jwt = false
+
+[functions.rise-wallet-state]
+verify_jwt = true
+
+# Internal pg_net callback. One-time database ticket authorizes the fixed read-only work.
+[functions.moltjobs-funding]
+verify_jwt = false
+
+# Only the delayed, redacted audit is anonymous. All governance routes check operator identity in Postgres.
+[functions.daemon-capital]
+verify_jwt = false
+
+[functions.rise-buyer-catalog]
+verify_jwt = false

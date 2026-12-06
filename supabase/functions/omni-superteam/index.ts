@@ -23,17 +23,14 @@ const nested=data && typeof data==="object" && "listings" in data ? data.listing
 const rows: unknown[] | null=Array.isArray(data)?data:Array.isArray(nested)?nested:null;
 if(!rows)return reply({error:"Unknown provider response"},502);
 const now=Date.now();
-const listings=rows.flatMap(entry=>{
- if(typeof entry!=="object"||entry===null)return [];
- const x=entry as Record<string,unknown>;
- if(typeof x.slug!=="string"||typeof x.title!=="string"||typeof x.deadline!=="string"||
-   (x.agentAccess!=="AGENT_ALLOWED"&&x.agentAccess!=="AGENT_ONLY")||x.status!=="OPEN"||
-   !(Date.parse(x.deadline)>now)||x.isWinnersAnnounced!==false)return [];
- return [{slug:x.slug,title:x.title,deadline:x.deadline,
-   token:typeof x.token==="string"?x.token:undefined,
-   rewardAmount:typeof x.rewardAmount==="number"&&Number.isFinite(x.rewardAmount)?x.rewardAmount:undefined,
-   requiresManualTermsReview:true}];
-});
+type Listing = { slug: string; title: string; deadline: string; token?: string; rewardAmount?: number; agentAccess: string; status: string; isWinnersAnnounced: boolean };
+const listings=(rows as unknown[]).filter((entry): entry is Listing => {
+ if (typeof entry !== 'object' || entry === null) return false;
+ const x = entry as Partial<Listing>;
+ return typeof x.slug === 'string' && typeof x.title === 'string' && typeof x.deadline === 'string'
+   && ['AGENT_ALLOWED','AGENT_ONLY'].includes(x.agentAccess ?? '') && x.status === 'OPEN'
+   && Date.parse(x.deadline) > now && x.isWinnersAnnounced === false;
+}).map(x=>({slug:x.slug,title:x.title,deadline:x.deadline,token:x.token,rewardAmount:x.rewardAmount,requiresManualTermsReview:true}));
 return reply({listings,source:key?"agent":"public",submissionEnabled:false,earningsVerified:false});
 }catch{return reply({error:"Adapter unavailable"},503)}
 });

@@ -1,0 +1,9 @@
+.hp-lab .glass-casebook { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--hp-line); }
+.hp-lab .glass-casebook p, .hp-lab .glass-casebook time { display: block; margin: 5px 0; font-size: 13px; color: var(--hp-muted); }
+.hp-lab .glass-casebook button { margin: 6px 8px 6px 0; min-height: 40px; }
+.hp-lab .glass-casebook button:disabled { opacity: .55; cursor: default; }
+.hp-lab .glass-casebook [role="status"] { color: var(--hp-accent); font-size: 13px; }
+.hp-lab .glass-casebook summary { width: fit-content; cursor: pointer; padding: 7px 0; }
+.hp-lab .glass-casebook ul { margin: 0; padding: 0; list-style: none; }
+.hp-lab .glass-casebook li { padding: 9px 0; border-bottom: 1px solid var(--hp-line); overflow-wrap: anywhere; }
+.hp-lab .glass-casebook textarea { width: 100%; margin-top: 8px; padding: 8px; color: inherit; background: var(--hp-surface); font: 12px/1.5 ui-monospace, monospace; }

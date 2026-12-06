@@ -1,0 +1,86 @@
+import {PGlite} from '@electric-sql/pglite';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+
+const uid=(n)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+test('negotiation and independent verification enforce actor scope and replay-safe leases',async()=>{
+ const db=new PGlite();
+ try{
+  await db.exec(`create role anon;create role authenticated;create role service_role;
+    create schema autocash_game_private;
+    create schema cron; create function cron.schedule(text,text,text) returns bigint language sql as $$ select 1::bigint $$;
+    create table public.app_operators(user_id uuid primary key);
+    insert into public.app_operators values ('${uid(1)}'), ('${uid(2)}');`);
+  await db.exec(await readFile(new URL('../supabase/migrations/20261203001000_rise_pit_operations.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261203001200_rise_pit_radio_watchdog.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204000300_pit_fleet_capacity.sql',import.meta.url),'utf8'));
+  const watch=async ()=>(await db.query('select autocash_game_private.pit_radio_watchdog() v')).rows[0].v;
+  const run=async (op,actor,params={})=>(await db.query('select public.rise_pit_operations($1,$2,$3) v',[op,actor,JSON.stringify(params)])).rows[0].v;
+  assert.equal((await run('snapshot',uid(5))).status,403);
+  const role = (role,userId,maxQueue=1,maxQuoteMinor=10000)=>({label:role,role,userId,maxQueue,maxQuoteMinor});
+  const op=uid(1), other=uid(2), buyer=uid(3), seller=uid(4), verifier=uid(5);
+  assert.equal((await run('assign',op,role('buyer',buyer))).role,'buyer');
+  assert.equal((await run('assign',op,role('seller',seller))).role,'seller');
+  assert.equal((await run('assign',op,role('verifier',verifier))).role,'verifier');
+  assert.equal((await run('pause',other,{deviceId:seller})).status,404);
+  assert.equal((await run('snapshot',buyer)).status,403);
+  const input={expected:[{id:'order-2',amountMinor:'999999999999999'},{id:'order.1',amountMinor:'31'}],actual:[{id:'order.1',amountMinor:'28'}]};
+  const scope={ownerId:op,key:uid(6),sellerId:seller,verifierId:verifier,priceMinor:10000,asset:'USDC',deadline:new Date(Date.now()+3_600_000).toISOString(),input,constraints:['exact_reconciliation','all_ids','fixed_amount']};
+  assert.equal((await run('propose',buyer,{...scope,priceMinor:10001})).status,403);
+  const p=await run('propose',buyer,scope);
+  assert.equal(p.state,'proposed');
+  assert.equal(p.termsHash.length,64);
+  assert.equal((await run('propose',buyer,scope)).id,p.id);
+  assert.equal((await run('propose',buyer,{...scope,input:{...input,actual:[]}})).status,409);
+  assert.equal((await run('propose',buyer,{...scope,key:uid(7)})).status,429);
+  assert.equal((await run('detail',other,{jobId:p.id})).status,404);
+  assert.equal((await run('verify',verifier,{jobId:p.id})).status,409);
+  assert.equal((await run('pull',seller)).job,null);
+  assert.equal((await run('message',seller,{jobId:p.id,message:'I can match those terms.'})).ok,true);
+  assert.equal((await run('accept',buyer,{jobId:p.id,termsHash:p.termsHash})).status,403);
+  assert.equal((await run('accept',seller,{jobId:p.id,termsHash:'bad'})).status,409);
+  assert.equal((await run('accept',seller,{jobId:p.id,termsHash:p.termsHash})).state,'queued');
+  const lease=(await run('pull',seller)).job;
+  assert.equal(lease.state,'leased');
+  assert.equal((await run('pull',seller)).job,null);
+  await db.query("update autocash_game_private.pit_radio_jobs set lease_until=now()-interval '1 second' where id=$1",[p.id]);
+  assert.equal(await watch(),1);
+  assert.equal(await watch(),0);
+  const lease2=(await run('pull',seller)).job;
+  assert.equal(lease2.attempts,2);
+  assert.notEqual(lease2.leaseToken,lease.leaseToken);
+  const result={version:1,entries:[
+    {id:'order-2',expectedMinor:'999999999999999',actualMinor:null,status:'missing'},
+    {id:'order.1',expectedMinor:'31',actualMinor:'28',status:'different'},
+  ],expectedCount:2,actualCount:1,matchedCount:0,actualMinusExpectedMinor:'-1000000000000002'};
+  assert.equal((await run('deliver',seller,{jobId:p.id,leaseToken:lease.leaseToken,result})).status,409);
+  assert.equal((await run('deliver',seller,{jobId:p.id,leaseToken:lease2.leaseToken,result})).state,'delivered');
+  assert.equal((await run('verify',seller,{jobId:p.id})).status,403);
+  const verdict=await run('verify',verifier,{jobId:p.id});
+  assert.equal(verdict.state,'verified');
+  assert.equal(verdict.retained,3);
+  assert.equal((await run('verify',verifier,{jobId:p.id})).state,'verified');
+  assert.equal((await run('dispute',buyer,{jobId:p.id,message:'Please review the input.'})).state,'disputed');
+  const snap=await run('snapshot',op);
+  assert.deepEqual(snap.alerts.map(x=>x.kind),['dispute','lease_expired','quote_cap']);
+  const detail=await run('detail',buyer,{jobId:p.id});
+  assert.equal(detail.messages.length,9);
+  assert.equal(detail.messages[0].previousHash,null);
+  for (let i=1;i<detail.messages.length;i++) assert.equal(detail.messages[i].previousHash,detail.messages[i-1].hash);
+  assert.equal((await run('ack_alert',op,{alertId:snap.alerts[0].id})).ok,true);
+  const t=await run('propose',buyer,{...scope,key:uid(7)});
+  await run('accept',seller,{jobId:t.id,termsHash:t.termsHash});
+  const tl=(await run('pull',seller)).job;
+  await run('deliver',seller,{jobId:t.id,leaseToken:tl.leaseToken,result:{...result,actualMinusExpectedMinor:'0'}});
+  assert.equal((await run('verify',verifier,{jobId:t.id})).state,'failed');
+  assert.equal((await run('snapshot',op)).alerts[0].kind,'verification_failed');
+  assert.equal((await run('pause',op,{deviceId:seller})).paused,true);
+  assert.equal((await run('pull',seller)).status,403);
+  for(let i=0;i<64;i++) assert.equal((await run('assign',other,role('seller',uid(1000+i),12,0))).role,'seller');
+  assert.equal((await run('assign',other,role('seller',uid(2000),12,0))).status,429);
+  await db.query('insert into autocash_game_private.pit_fleet_capacity values ($1,101)',[other]);
+  for(let i=64;i<101;i++) assert.equal((await run('assign',other,role('seller',uid(1000+i),12,0))).role,'seller');
+  assert.equal((await run('assign',other,role('seller',uid(2000),12,0))).status,429);
+ }finally{await db.close();}
+});

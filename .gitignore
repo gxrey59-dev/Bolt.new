@@ -21,3 +21,7 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+dist-private-collectibles/
+
+/.rise-flywheel/

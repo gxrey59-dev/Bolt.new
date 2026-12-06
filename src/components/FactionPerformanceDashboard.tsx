@@ -211,7 +211,7 @@ export default function FactionPerformanceDashboard({ factions }: Props) {
                     <tr key={r.factionId} className="border-b border-zinc-800/50 transition-colors hover:bg-zinc-800/30">
                       <td className="px-4 py-2.5 font-mono text-zinc-600">{i + 1}</td>
                       <td className="px-4 py-2.5">
-                        <p className="font-semibold text-zinc-200">{meta?.name ?? r.factionId}</p>
+                        <p className="font-semibold text-zinc-200">{meta?.name ?? 'Other strategy'}</p>
                         <p className="text-[11px] text-zinc-500">{meta?.member}</p>
                       </td>
                       <td className="px-4 py-2.5">

@@ -2,6 +2,7 @@
    Every non-local request is intercepted; this suite never contacts live services. */
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const { setOperatorSession } = require('../tests/browser/operator-session.cjs');
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
@@ -12,12 +13,17 @@ const assert = require('node:assert/strict');
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       let offline = false;
+      await page.routeWebSocket('**/*', socket => socket.close());
       await page.route('**/*', route => {
         const url = new URL(route.request().url());
         if (['127.0.0.1', 'localhost'].includes(url.hostname)) return route.continue();
         let body = [];
         let status = 200;
         if (url.pathname.endsWith('/rpc/is_app_operator')) body = true;
+        if (url.pathname.endsWith('/rpc/rise_scanner_heartbeat')) {
+          status = offline ? 503 : 200;
+          body = offline ? { error: 'Fixture outage' } : { checkedAt: new Date().toISOString(), scanned: 3, halted: false };
+        }
         if (url.pathname.includes('/functions/v1/')) {
           if (offline) { status = 503; body = { error: 'Fixture outage' }; }
           else if (url.pathname.endsWith('/config')) body = { paperMode: false, killSwitch: false, liveCapital: 10, dailyLossAccumulator: 0.4, maxDailyLossPct: 5 };
@@ -27,19 +33,21 @@ const assert = require('node:assert/strict');
         }
         return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body), headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Expose-Headers': 'Content-Range', 'Content-Range': '*/0' } });
       });
-      await page.goto(process.env.APP_URL || 'http://127.0.0.1:5174');
+      const base = process.env.APP_URL || 'http://127.0.0.1:5174';
+      await page.goto(base + '/#overview');
+      await page.getByRole('heading', { name: 'Operator access required' }).waitFor();
+      assert.equal(await page.getByRole('navigation', { name: 'Workspace' }).locator('.pit-grid button').count(), 17);
+      assert.equal(await page.getByText('Reporting', { exact: true }).count(), 0);
+      await page.evaluate(setOperatorSession);
+      await page.reload();
       await page.getByText('Reporting', { exact: true }).waitFor();
       assert.ok(await page.getByRole('heading', { name: 'Every position. Every payment. A clearer picture.' }).isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
-      await page.screenshot({ path: `/tmp/bolt-overview-${viewport.width}.png`, fullPage: true });
       await page.getByRole('button', { name: 'Open Live Execution' }).click();
-      await page.getByRole('heading', { name: 'Operator access required' }).waitFor();
+      await page.getByRole('heading', { name: 'Live Execution', exact: true }).waitFor();
       await page.goBack();
       await page.getByText('Reporting', { exact: true }).waitFor();
       await page.getByRole('button', { name: 'Review revenue', exact: true }).click();
-      await page.getByRole('heading', { name: 'Operator access required' }).waitFor();
-      await page.evaluate(() => localStorage.setItem('sb-bydbweyercozwdxcbase-auth-token', JSON.stringify({ access_token: 'test-token', refresh_token: 'test-refresh', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: '00000000-0000-0000-0000-000000000001', email: 'operator@example.invalid' } })));
-      await page.reload();
       await page.getByRole('heading', { name: 'Revenue Command Center' }).waitFor();
       await page.getByText('0 verified closed trades', { exact: true }).waitFor();
       await page.getByRole('button', { name: 'Overview', exact: true }).click();

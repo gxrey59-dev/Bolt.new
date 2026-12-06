@@ -1,9 +1,8 @@
+import { operatorFetch } from '@/lib/operatorAuth';
 import { useCallback, useRef, useState } from 'react';
 import { ChevronDown, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
 import { assessTradingStatus, type FeedConfig } from '@/lib/riskStatus';
-
-const CONFIG_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/binance-feed/config`;
 
 type Level = 'green' | 'yellow' | 'red';
 
@@ -57,13 +56,7 @@ export default function SecurityStatusBar() {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 10_000);
       try {
-        const response = await fetch(CONFIG_URL, {
-          headers: {
-            apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-          },
-          signal: controller.signal,
-        });
+        const response = await operatorFetch('binance-feed/config', { cache: 'no-store', signal: controller.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json() as FeedConfig;
         if (typeof data.killSwitch !== 'boolean' || typeof data.paperMode !== 'boolean') {

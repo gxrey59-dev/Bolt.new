@@ -18,4 +18,10 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.9.6
-      - run: deno check --node-modules-dir=none supabase/functions/binance-feed/index.ts supabase/functions/binance-account/index.ts supabase/functions/stripe-checkout/index.ts supabase/functions/stripe-subscription-checkout/index.ts supabase/functions/stripe-webhook/index.ts
+      - name: Type-check every Edge Function
+        run: deno check --node-modules-dir=none --no-lock supabase/functions/*/index.ts
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.7.1
+      - name: Check wallet policy on a local EVM
+        run: forge test --root wallet-policy

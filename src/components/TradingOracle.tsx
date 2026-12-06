@@ -1,3 +1,4 @@
+import { operatorFetch } from '@/lib/operatorAuth';
 import { useCallback, useState } from 'react';
 import { Brain, Eye, ShieldCheck, ShieldAlert, Sparkles, Hourglass, TrendingUp, Percent, Target, Shield } from 'lucide-react';
 import { hasDatabaseAccess, supabase } from '@/lib/supabase';
@@ -6,9 +7,6 @@ import { assessTradingStatus } from '@/lib/riskStatus';
 import { recordedTradeStats, readTradingResponse } from '@/lib/tradingStatus';
 import { buildOracleReading, rankStrategies, type OracleVerdict, ORACLE_MIN_SAMPLE } from '@/lib/oracleReading';
 import type { PaperTrade } from '@/lib/types';
-
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 interface OracleConfig {
   paperMode: boolean;
@@ -22,10 +20,7 @@ interface OracleConfig {
 }
 
 async function fetchOracleConfig(): Promise<OracleConfig> {
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/binance-feed/config`, {
-    headers: { Authorization: `Bearer ${ANON_KEY}`, apikey: ANON_KEY },
-    signal: AbortSignal.timeout(15000),
-  });
+  const res = await operatorFetch('binance-feed/config', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
   const data = await readTradingResponse(res);
   if (typeof data.paperMode !== 'boolean' || typeof data.killSwitch !== 'boolean') {
     throw new Error('Trading configuration is unavailable.');

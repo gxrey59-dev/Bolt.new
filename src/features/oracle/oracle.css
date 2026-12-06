@@ -1,0 +1,28 @@
+.oracle-dock {
+  position: fixed;
+  z-index: 65;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 32px);
+  font-family: ui-monospace, monospace;
+}
+.oracle-dialog {
+  max-width: 100%;
+  max-height: min(74dvh, calc(100dvh - 142px - env(safe-area-inset-bottom, 0px)));
+  overscroll-behavior: contain;
+}
+.oracle-bubble, .mc .oracle-bubble {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-left: auto;
+  padding: .65rem 1.1rem;
+  border: 1px solid #7e6774;
+  border-radius: 2rem;
+  background: #19151a;
+  color: #ffdfed;
+  font-size: .85rem;
+  font-weight: 650;
+}
+.oracle-bubble:focus-visible, .mc .oracle-bubble:focus-visible { outline: 2px solid white; outline-offset: 3px; }

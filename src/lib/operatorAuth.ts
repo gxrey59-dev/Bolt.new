@@ -1,3 +1,4 @@
+import { fetchOperatorRequest } from './operatorTransport';
 import { hasDatabaseAccess, supabase } from '@/lib/supabase';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -20,8 +21,8 @@ export async function signOutOperator(): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function checkIsOperator(): Promise<boolean> {
-  const { data, error } = await supabase.rpc('is_app_operator');
+export async function checkIsOperator(signal: AbortSignal): Promise<boolean> {
+  const { data, error } = await supabase.rpc('is_app_operator').abortSignal(signal);
   if (error) throw new Error(error.message);
   return data === true;
 }
@@ -35,5 +36,6 @@ export async function operatorFetch(path: string, init: RequestInit = {}): Promi
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${token}`);
   headers.set('apikey', ANON_KEY);
-  return fetch(`${SUPABASE_URL}/functions/v1/${path}`, { ...init, headers, signal: init.signal ?? AbortSignal.timeout(20_000) });
+  const url = `${SUPABASE_URL}/functions/v1/${path}`;
+  return fetchOperatorRequest(path, url, token, headers, init);
 }

@@ -86,8 +86,8 @@ export default function TableView({ factions }: Props) {
             {rows.map(({ faction: f, meta, day, all }, i) => (
               <tr key={f.id} className="border-b border-zinc-800/50 transition-colors hover:bg-zinc-800/30">
                 <td className="px-4 py-2.5 font-mono text-zinc-600">{i + 1}</td>
-                <td className="px-4 py-2.5 font-semibold text-zinc-200">{meta?.name ?? f.name}</td>
-                <td className="px-4 py-2.5 text-zinc-500">{f.member_name}</td>
+                <td className="px-4 py-2.5 font-semibold text-zinc-200">{meta?.name ?? 'Other strategy'}</td>
+                <td className="px-4 py-2.5 text-zinc-500">{meta?.member ?? 'Strategy desk'}</td>
                 <td className={`px-4 py-2.5 text-right font-mono tabular-nums ${tone(day.realizedPnl)}`}>{formatUsd(day.realizedPnl)}</td>
                 <td className="px-4 py-2.5 text-right font-mono tabular-nums text-emerald-400">{formatUsd(all.harvested)}</td>
                 <td className="px-4 py-2.5 text-right font-mono tabular-nums text-red-400">{formatUsd(all.leaked)}</td>
