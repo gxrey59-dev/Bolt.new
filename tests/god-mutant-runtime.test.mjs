@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {forecast,tick,save,load} from '../scripts/god-mutant-runtime.mjs';
+test('forecast rejects insufficient or invalid data',()=>{assert.equal(forecast([1,2]),null);assert.equal(forecast([1,2,3,4,NaN]),null);assert.equal(forecast([1,2,3,4,5]).estimate,6);});
+test('worker excludes paid and unknown jobs',async()=>{const jobs=[{id:'a',kind:'read',cost:0,status:'queued',input:2},{id:'b',kind:'read',cost:1,status:'queued'},{id:'c',kind:'unknown',cost:0,status:'queued'}];const result=await tick({jobs},{read:async x=>x*2},async()=>{});assert.equal(result.jobs[0].result,4);assert.equal(result.jobs[1].status,'queued');assert.equal(result.jobs[2].status,'queued');assert.equal(jobs[0].status,'queued');});
+test('failed handler restores state and marks failure',async()=>{const result=await tick({jobs:[{id:'a',kind:'read',cost:0,status:'queued'}]},{read:async()=>{throw Error('failed');}},async()=>{});assert.equal(result.jobs[0].status,'failed');assert.equal(result.jobs[0].result,undefined);});
+test('checkpoint roundtrip',async()=>{const dir=await mkdtemp(join(tmpdir(),'god-mutant-'));try{const path=join(dir,'state.json');await save(path,{jobs:[]});assert.deepEqual(await load(path),{jobs:[]});}finally{await rm(dir,{recursive:true,force:true});}});
