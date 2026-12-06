@@ -4,12 +4,18 @@ import { supabase } from '@/lib/supabase';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
 import { operatorFetch } from '@/lib/operatorAuth';
 import type { Collection, CollectionRoute } from '@/lib/types';
+import { planBaseUsdcSweep, type BaseUsdcSweepPlan } from '@/lib/revenueSweepPlan';
 
 export default function RevenueSweepPanel() {
   const [collections, setCollections] = useState<Collection[]>([]);
   const [routes, setRoutes] = useState<CollectionRoute[]>([]);
   const [usdtBalance, setUsdtBalance] = useState<number | null>(null);
   const [nonUsdtBalances, setNonUsdtBalances] = useState<{ coin: string; free: string }[]>([]);
+  const [sourceWallet, setSourceWallet] = useState('');
+  const [destination, setDestination] = useState('');
+  const [amount, setAmount] = useState('');
+  const [sweepPlan, setSweepPlan] = useState<BaseUsdcSweepPlan | null>(null);
+  const [sweepPlanError, setSweepPlanError] = useState('');
 
   const load = useCallback(async () => {
 
@@ -48,6 +54,16 @@ export default function RevenueSweepPanel() {
 
   const completedCount = collections.filter(w => w.status === 'completed').length;
   const sellableCoins = nonUsdtBalances.filter(b => parseFloat(b.free) > 0);
+
+  function prepareSweepPlan() {
+    try {
+      setSweepPlan(planBaseUsdcSweep({ sourceWallet, destination, amount }));
+      setSweepPlanError('');
+    } catch (cause) {
+      setSweepPlan(null);
+      setSweepPlanError(cause instanceof Error ? cause.message : 'Sweep plan could not be prepared.');
+    }
+  }
 
   return (
     <section>
@@ -98,8 +114,19 @@ export default function RevenueSweepPanel() {
 
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
           <h3 className="text-sm font-semibold text-zinc-300">Sweep settled checkout revenue</h3>
-          <p className="mt-2 text-xs text-zinc-400">Exchange balances are read-only here. This app does not liquidate holdings to manufacture revenue.</p>
-          <a href="#vault" className="mt-3 inline-block rounded-lg border border-cyan-500/30 px-4 py-2 text-xs font-semibold text-cyan-300">Open Base USDC manual sweep</a>
+          <p className="mt-2 text-xs text-zinc-400">Exchange balances are read-only here. This app does not liquidate holdings to manufacture revenue. Prepare a Base USDC plan for independent wallet review; this action never signs or broadcasts.</p>
+          <form className="mt-4 grid gap-3 sm:grid-cols-3" onSubmit={event => { event.preventDefault(); prepareSweepPlan(); }}>
+            <label className="text-xs text-zinc-400">Source wallet<input required value={sourceWallet} onChange={event => setSourceWallet(event.target.value)} placeholder="0x…" className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-200" /></label>
+            <label className="text-xs text-zinc-400">Destination wallet<input required value={destination} onChange={event => setDestination(event.target.value)} placeholder="0x…" className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-200" /></label>
+            <label className="text-xs text-zinc-400">USDC amount<input required value={amount} onChange={event => setAmount(event.target.value)} placeholder="0.00" inputMode="decimal" className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-200" /></label>
+            <button type="submit" className="rounded-lg border border-cyan-500/30 px-4 py-2 text-xs font-semibold text-cyan-300 sm:col-span-3 sm:justify-self-start">Prepare review-only sweep plan</button>
+          </form>
+          {sweepPlanError && <p role="alert" className="mt-3 text-xs text-red-300">{sweepPlanError}</p>}
+          {sweepPlan && <div className="mt-3 rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-3 text-xs text-cyan-100">
+            <p className="font-semibold">{sweepPlan.status} · {sweepPlan.amount} {sweepPlan.asset} · {sweepPlan.network}</p>
+            <p className="mt-1 break-all font-mono text-cyan-200">From {sweepPlan.sourceWallet} → {sweepPlan.destination}</p>
+            <p className="mt-2 text-cyan-300">No transaction was signed, submitted, or broadcast. Balance, gas, allowance, and final wallet confirmation remain unresolved.</p>
+          </div>}
         </div>
 
         {/* AI Routing Decisions */}
