@@ -6,7 +6,7 @@ type FetchLike = typeof fetch;
 
 const BASE_URL = "https://api.exchange.coinbase.com";
 
-function decodeBase64(value: string): Uint8Array {
+function decodeBase64(value: string) {
   const binary = atob(value);
   return Uint8Array.from(binary, character => character.charCodeAt(0));
 }
@@ -22,7 +22,7 @@ async function hmacSha256Base64(secret: string, message: string): Promise<string
 export function normalizeCoinbaseBalances(input: unknown): ExchangeBalance[] {
   if (!Array.isArray(input)) throw new Error("Coinbase balance response was incomplete");
   const seen = new Set<string>();
-  return input.map((row: CoinbaseAccount) => {
+  return input.map((row: CoinbaseAccount): ExchangeBalance => {
     const asset = typeof row?.currency === "string" ? row.currency.trim().toUpperCase() : "";
     const free = normalizeDecimal(row?.available ?? row?.balance);
     const locked = normalizeDecimal(row?.hold ?? "0");
