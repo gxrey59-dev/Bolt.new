@@ -60,6 +60,21 @@ Deno.serve(async (req: Request) => {
       if (rpc.error) throw new Error('Persistent ledger unavailable');
       return rpc.data as T;
     }
+    // Owner-confirmed sweep destinations (sweep_destinations table, USDC on
+    // Base only), lowercased. Empty when the table is not applied yet —
+    // sweeps then fall back to the secondary wallet.
+    async function confirmedSweepAddresses(): Promise<Set<string>> {
+      const { data, error } = await db.from('sweep_destinations')
+        .select('address').eq('confirmed_by_owner', true).eq('network', 'base').eq('asset', 'USDC');
+      if (error || !data) return new Set<string>();
+      const addresses = new Set<string>();
+      for (const row of data as Array<{ address?: unknown }>) {
+        if (typeof row.address !== 'string') continue;
+        const address = row.address.trim().toLowerCase();
+        if (validRecipient(address)) addresses.add(address);
+      }
+      return addresses;
+    }
     const summary = () => run<{ verifiedOrdersCount: number; verifiedOrdersRevenueUsd: number }>('summary');
     if (input.action === 'revenue-score') return reply(await summary());
     const configured = await db.rpc('rise_vault_wallet_settings');
@@ -103,6 +118,21 @@ Deno.serve(async (req: Request) => {
     if (input.action === 'prepare') {
       const amount = typeof input.amount === 'string' ? sweepUnits(input.amount) : null;
       if (!amount) return reply({ message: 'Enter a positive USDC amount with up to six decimals.' }, 400);
+      let recipient = secondary;
+      if (typeof input.destinationId === 'string' && input.destinationId.trim() !== '') {
+        const destinationId = input.destinationId.trim();
+        if (!uuid.test(destinationId)) return reply({ message: 'Unknown or unconfirmed sweep destination.' }, 400);
+        const { data: destination, error: destinationError } = await db.from('sweep_destinations')
+          .select('address').eq('id', destinationId).maybeSingle();
+        if (destinationError || !destination || typeof destination.address !== 'string') {
+          return reply({ message: 'Unknown or unconfirmed sweep destination.' }, 400);
+        }
+        const address = destination.address.trim().toLowerCase();
+        if (!(await confirmedSweepAddresses()).has(address)) {
+          return reply({ message: 'Unknown or unconfirmed sweep destination.' }, 400);
+        }
+        recipient = address;
+      }
       const [chain, balance] = await Promise.all([
         baseRpc<string>('eth_chainId'), baseRpc<string>('eth_call', [
           { to: BASE_USDC, data: '0x70a08231' + primary.slice(2).padStart(64, '0') }, 'latest',
@@ -112,13 +142,13 @@ Deno.serve(async (req: Request) => {
         return reply({ message: 'Could not confirm the source wallet balance.' }, 503);
       }
       if (BigInt(balance) < BigInt(amount)) return reply({ message: 'Insufficient Base USDC in the source wallet.' }, 409);
-      const pending = await run<Item | { error: string }>('prepare', { id: crypto.randomUUID(), payer: primary, recipient: secondary, amount });
+      const pending = await run<Item | { error: string }>('prepare', { id: crypto.randomUUID(), payer: primary, recipient, amount });
       if ('error' in pending) return reply({ message: pending.error }, 409);
       return reply({
         pending,
         transaction: {
           from: primary, to: BASE_USDC, value: '0x0',
-          data: '0xa9059cbb' + secondary.slice(2).padStart(64, '0') + amount.toString(16).padStart(64, '0'),
+          data: '0xa9059cbb' + recipient.slice(2).padStart(64, '0') + amount.toString(16).padStart(64, '0'),
         },
       }, 201);
     }
@@ -137,7 +167,12 @@ Deno.serve(async (req: Request) => {
     const args = { id: input.id, payer: primary, hash };
     const item = await run<Item | null>(payout ? 'get_sweep' : 'invoice', args);
     if (!item) return reply({ message: 'Record not found.' }, 404);
-    if (payout ? item.payer !== primary || item.recipient !== secondary : item.recipient !== primary) {
+    if (payout) {
+      const sweepRecipients = new Set([secondary, ...(await confirmedSweepAddresses())]);
+      if (item.payer !== primary || !sweepRecipients.has(item.recipient.toLowerCase())) {
+        return reply({ message: 'That record does not match the owner treasury profile.' }, 409);
+      }
+    } else if (item.recipient !== primary) {
       return reply({ message: 'That record does not match the owner treasury profile.' }, 409);
     }
     if (item.tx_hash && item.tx_hash !== hash) return reply({ message: 'A different transaction is already associated with this record.' }, 409);
