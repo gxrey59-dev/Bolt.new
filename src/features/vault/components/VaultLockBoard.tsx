@@ -1,8 +1,79 @@
-import { useState } from 'react';
 import { Crown } from 'lucide-react';
 import { LOCK_CELL_LABELS, LockCell } from '../engine/tictactoeSolver';
 
-import MEDALLION_IMAGE from '@/assets/images/vault-medallion.webp';
+/**
+ * Inline SVG stand-in for the vault medallion photo.
+ * The live site deploys text-only (no binary assets), so the medallion is
+ * drawn as vector art: ridged gold outer ring, dark-green engraved ring,
+ * gold sunburst centre — matching the original coin.
+ */
+function VaultMedallion() {
+  const ringTicks = Array.from({ length: 60 }, (_, i) => i * 6);
+  const sunburstRays = Array.from({ length: 24 }, (_, i) => i * 15);
+
+  return (
+    <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label="Sentinel Engine seal">
+      <defs>
+        <radialGradient id="vaultGold" cx="50%" cy="38%" r="75%">
+          <stop offset="0%" stopColor="#F7DE8B" />
+          <stop offset="55%" stopColor="#D4A843" />
+          <stop offset="100%" stopColor="#8A5E14" />
+        </radialGradient>
+        <radialGradient id="vaultGreen" cx="50%" cy="50%" r="65%">
+          <stop offset="0%" stopColor="#14604A" />
+          <stop offset="70%" stopColor="#0B3D2E" />
+          <stop offset="100%" stopColor="#062A1F" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="49" fill="url(#vaultGold)" />
+      {ringTicks.map((angle) => (
+        <line
+          key={`ridge-${angle}`}
+          x1="50"
+          y1="3"
+          x2="50"
+          y2="9"
+          stroke="#8A5E14"
+          strokeWidth="1"
+          opacity="0.55"
+          transform={`rotate(${angle} 50 50)`}
+        />
+      ))}
+      <circle cx="50" cy="50" r="41" fill="none" stroke="#F3D17A" strokeWidth="1" opacity="0.7" />
+      <circle cx="50" cy="50" r="38" fill="url(#vaultGreen)" />
+      {ringTicks.map((angle) => (
+        <line
+          key={`engrave-${angle}`}
+          x1="50"
+          y1="14"
+          x2="50"
+          y2="19"
+          stroke="#2E8B6A"
+          strokeWidth="1"
+          opacity="0.8"
+          transform={`rotate(${angle} 50 50)`}
+        />
+      ))}
+      <circle cx="50" cy="50" r="31" fill="none" stroke="#1E6B4F" strokeWidth="1" opacity="0.8" />
+      <circle cx="50" cy="50" r="22" fill="url(#vaultGold)" />
+      {sunburstRays.map((angle) => (
+        <line
+          key={`ray-${angle}`}
+          x1="50"
+          y1="30"
+          x2="50"
+          y2="48"
+          stroke="#8A5E14"
+          strokeWidth="0.8"
+          opacity="0.45"
+          transform={`rotate(${angle} 50 50)`}
+        />
+      ))}
+      <circle cx="50" cy="50" r="22" fill="none" stroke="#F7DE8B" strokeWidth="1" opacity="0.8" />
+      <circle cx="50" cy="50" r="4" fill="#C79A2E" stroke="#F3D17A" strokeWidth="0.8" />
+    </svg>
+  );
+}
 
 interface VaultLockBoardProps {
   board: LockCell[];
@@ -19,8 +90,6 @@ export function VaultLockBoard({
   hintIndex,
   onSelectCell,
 }: VaultLockBoardProps) {
-  const [medallionError, setMedallionError] = useState(false);
-
   return (
     <div className="flex flex-col items-center">
       <div className="mb-5 flex min-h-6 items-center justify-center gap-4 text-sm text-[#B8C7BE]">
@@ -70,19 +139,7 @@ export function VaultLockBoard({
 
               {cell === 'RUFLO' && (
                 <div className="h-15 w-15 overflow-hidden rounded-full border-2 border-[#E5C17B]/70 bg-[#0B2D20] shadow-md">
-                  {!medallionError ? (
-                    <img
-                      src={MEDALLION_IMAGE}
-                      alt="Sentinel Engine seal"
-                      referrerPolicy="no-referrer"
-                      onError={() => setMedallionError(true)}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center font-display text-xl font-bold text-[#E5C17B]">
-                      R
-                    </div>
-                  )}
+                  <VaultMedallion />
                 </div>
               )}
 
