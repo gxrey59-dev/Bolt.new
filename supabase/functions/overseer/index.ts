@@ -75,7 +75,11 @@ Deno.serve(async (req: Request) => {
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: { user }, error } = await db.auth.getUser(token);
     if (error || !user) return reply({ message: 'Operator sign-in required.' }, 401);
-    const operator = await db.from('app_operators').select('user_id').eq('user_id', user.id).maybeSingle();
+    // Narrow once: `user` is `User | null` from getUser, and TS does not carry
+    // the early-return narrowing into the `audit` closure below, so capture
+    // the non-null user in a local const and use it everywhere after this.
+    const authedUser = user;
+    const operator = await db.from('app_operators').select('user_id').eq('user_id', authedUser.id).maybeSingle();
     if (operator.error || !operator.data) return reply({ message: 'Operator access required.' }, 403);
 
     const input = await req.json().catch(() => null) as
@@ -89,7 +93,7 @@ Deno.serve(async (req: Request) => {
     // Hard rule: forbidden capabilities are refused before anything happens.
     if (FORBIDDEN.has(capability)) {
       await db.from('overseer_audit_events').insert({
-        user_id: user.id, capability, action: 'denied',
+        user_id: authedUser.id, capability, action: 'denied',
         detail: `Forbidden capability refused: ${capability}`,
       });
       return reply({
@@ -110,7 +114,7 @@ Deno.serve(async (req: Request) => {
 
     async function audit(action: string, detail: string) {
       await db.from('overseer_audit_events').insert({
-        user_id: user.id, capability, action, detail,
+        user_id: authedUser.id, capability, action, detail,
       });
     }
 
@@ -136,7 +140,7 @@ Deno.serve(async (req: Request) => {
     if (action !== 'insert') return reply({ message: 'Only insert is allowed in the sandbox.' }, 400);
     const { error: insertError } = await db.from(input.table).insert({
       ...(input.row as Record<string, unknown>),
-      created_by: user.id,
+      created_by: authedUser.id,
     });
     if (insertError) return reply({ message: 'Sandbox write failed.' }, 503);
     await audit('sandbox_write', `Inserted sandbox row into ${input.table}.`);
