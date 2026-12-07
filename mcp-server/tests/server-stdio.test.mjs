@@ -89,8 +89,8 @@ test("stdio: brain_status, brain_route, app_pause_all refusal, app_switch_tab", 
     const status = await client.request("tools/call", { name: "brain_status", arguments: {} });
     const statusText = status.result.content[0].text;
     const parsed = JSON.parse(statusText);
-    assert.equal(parsed.total_providers, 15);
-    assert.equal(parsed.providers.length, 15);
+    assert.equal(parsed.total_providers, 24);
+    assert.equal(parsed.providers.length, 24);
 
     const route = await client.request("tools/call", {
       name: "brain_route",
@@ -116,7 +116,7 @@ test("stdio: brain_status, brain_route, app_pause_all refusal, app_switch_tab", 
   }
 });
 
-test("stdio: brain_think with no keys files a council plan and returns 15 unlinked seats", async () => {
+test("stdio: brain_think with no keys files a council plan and returns 24 unlinked seats", async () => {
   const dir = mkdtempSync(join(tmpdir(), "neural-savant-stdio-"));
   const inbox = join(dir, "inbox.jsonl");
   const memory = join(dir, "memory.jsonl");
@@ -135,10 +135,10 @@ test("stdio: brain_think with no keys files a council plan and returns 15 unlink
     });
     const result = JSON.parse(think.result.content[0].text);
     assert.equal(result.status, "ok");
-    assert.equal(result.seats.length, 15);
+    assert.equal(result.seats.length, 24);
     assert.equal(result.lead, "perplexity");
     assert.equal(result.linked_count, 0);
-    assert.equal(result.unlinked_count, 15);
+    assert.equal(result.unlinked_count, 24);
     assert.match(result.synthesis_prompt, /not yet filed/);
     assert.ok(result.synthesis_prompt.includes(result.council_id));
     // The plan message was filed in the temp inbox, not the real one.

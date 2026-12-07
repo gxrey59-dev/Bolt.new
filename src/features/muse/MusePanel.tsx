@@ -28,7 +28,7 @@ import "./muse.css";
  * COST GUARD (hard rule): Muse never calls a paid provider and never burns
  * tokens. The council is manual paste-and-copy — the panel plans the council
  * and shows ready-to-paste prompts, the operator runs them by hand. No auto
- * fan-out to all 15 minds. Quiet mode answers from local memory/data only.
+ * fan-out to all 24 minds. Quiet mode answers from local memory/data only.
  *
  * NEVER SPEND. ALWAYS ACQUIRE AND COMPOUND ACQUISITION. The app acquires
  * (revenue, customers, data, assets) and compounds it. Muse never spends,
@@ -62,7 +62,9 @@ type ChatMessage = {
 
 const PROVIDER_ICONS: Record<string, LucideIcon> = {
   deepseek: Brain, claude: MessageSquare, chatgpt: MessageSquare, gemini: Sparkles,
-  perplexity: Lightbulb, manus: Users,
+  grok: Lightbulb, grok_bot: MessageSquare, perplexity: Lightbulb, manus: Users,
+  sol_max: ShieldCheck, neon_1: Brain, neon_2: Lightbulb, neon_3: Users, neon_4: ShieldCheck,
+  lovable: Sparkles, v0: MessageSquare, bolt_new: Brain, replit: Users,
 };
 
 type Props = {
@@ -156,7 +158,7 @@ export default function MusePanel({ onClose, stop, onGo }: Props) {
       if (mode === "quiet") {
         pushMessage({
           role: "muse",
-          text: "Quiet mode is on — I don't plan councils in quiet mode. Flip to council mode and I'll plan the 15 minds for you. Still $0: you paste the prompts, I call nobody.",
+          text: "Quiet mode is on — I don't plan councils in quiet mode. Flip to council mode and I'll plan the 24 minds for you. Still $0: you paste the prompts, I call nobody.",
         });
         return;
       }
@@ -203,7 +205,7 @@ export default function MusePanel({ onClose, stop, onGo }: Props) {
       role: "muse",
       text: `I'd ask ${route.provider.name} first (${route.provider.purpose}) — ${route.reasons[0]} ` +
         `Runner-up ${route.runnerUp.name}, third ${route.third.name}. Kind: ${route.kind}. ` +
-        `No one asked yet: say “queue a council” and I'll plan all 15 seats with copy-ready prompts.`,
+        `No one asked yet: say “queue a council” and I'll plan all 24 seats with copy-ready prompts.`,
       lead: route.provider.id,
       kind: route.kind,
     });

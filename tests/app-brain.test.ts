@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
  * --experimental-strip-types, the runner scripts/run-tests.mjs uses. So this
  * test does two things instead of importing the module:
  *  1. It parses the GENERATED registry (brainRegistry.generated.ts) and checks
- *     the registry itself: exactly the 15 AI apps, in order.
+ *     the registry itself: exactly the 24 AI apps, in order.
  *  2. It extracts the pure routing/council block out of brainProviders.ts
  *     (marked __BRAIN_PURE_START__), writes it to a temp module that imports
  *     only the generated registry, and imports that — so routeBrain,
@@ -40,6 +40,8 @@ const expectedIds = [
   "deepseek", "claude", "chatgpt", "gemini", "gemini_enterprise", "ai_studio",
   "grok", "grok_bot", "perplexity", "manus", "copilot", "microsoft_designer",
   "anythingllm", "termux", "runable",
+  "sol_max", "neon_1", "neon_2", "neon_3", "neon_4",
+  "lovable", "v0", "bolt_new", "replit",
 ];
 
 /* String-aware balanced-literal extraction: strings in the registry hold
@@ -146,10 +148,10 @@ const brain = await import(pathToFileURL(tmpFile).href) as {
 };
 rmSync(tmpDir, { recursive: true, force: true });
 
-test("generated registry has exactly the 15 AI apps, each with a purpose, link method and website", () => {
-  assert.equal(registry.length, 15);
+test("generated registry has exactly the 24 AI apps, each with a purpose, link method and website", () => {
+  assert.equal(registry.length, 24);
   assert.deepEqual(registry.map((p) => p.id as string), expectedIds);
-  assert.equal(new Set(registry.map((p) => p.id)).size, 15);
+  assert.equal(new Set(registry.map((p) => p.id)).size, 24);
   for (const provider of registry) {
     assert.ok(typeof provider.name === "string" && provider.name.length > 0, `${provider.id} needs a name`);
     assert.ok(typeof provider.purpose === "string" && provider.purpose.length > 10, `${provider.id} needs a purpose`);
@@ -160,6 +162,59 @@ test("generated registry has exactly the 15 AI apps, each with a purpose, link m
   /* Runable has no web app to open — the panel must say "open the app", never invent a link. */
   assert.equal(registry.find((p) => p.id === "runable")?.website, null);
   assert.equal(providerKeywords.runable.length > 0, true);
+});
+
+test("Grok, Sol Max, and Neon 1–4 are council seats with real jobs (Dec 6, 2026)", () => {
+  /* Grok was already seat 7 (realtime / live check, XAI_API_KEY) — this pins
+     it so nobody drops it. Sol Max and Neon 1–4 were added Dec 6 on Popeye's
+     word; Sol Max's identity and the "4 Neon" reading are provisional — see
+     docs/COUNCIL-SEATS-DEC6.md. All five are manual paste-and-copy seats. */
+  const grok = registry.find((p) => p.id === "grok");
+  assert.equal(grok?.name, "Grok");
+  assert.equal(grok?.linkMethod, "XAI_API_KEY");
+  assert.equal(providerKind.grok, "realtime");
+  assert.equal(councilRoles.grok, "Live check — anything happening right now that changes the answer.");
+  assert.equal(registry.find((p) => p.id === "grok_bot")?.linkMethod, "XAI_API_KEY");
+  assert.equal(registry.find((p) => p.id === "gemini")?.name, "Gemini");
+  for (const id of ["sol_max", "neon_1", "neon_2", "neon_3", "neon_4"]) {
+    const seat = registry.find((p) => p.id === id);
+    assert.ok(seat, `${id} must be a council seat`);
+    assert.equal(seat?.linkMethod, "MANUAL_PASTE", `${id} must be manual paste-and-copy, no key`);
+    assert.ok((providerKeywords[id] ?? []).length > 0, `${id} needs router keywords`);
+    assert.ok(typeof councilRoles[id] === "string" && councilRoles[id].length > 0, `${id} needs a council role`);
+  }
+  assert.equal(registry.find((p) => p.id === "sol_max")?.website, null);
+  /* Routing still works for the new seats. */
+  assert.equal(brain.routeBrain("check this wallet on-chain on solana").provider.id, "sol_max");
+  assert.equal(brain.routeBrain("design the neon schema for the ledger").provider.id, "neon_1");
+  assert.equal(brain.routeBrain("what is happening on X right now, breaking news").provider.id, "grok");
+  const plan = brain.planCouncil("research the best graffiti supply drop this week");
+  for (const id of ["grok", "sol_max", "neon_1", "neon_2", "neon_3", "neon_4"]) {
+    assert.ok(plan.seats.some((s) => s.provider.id === id), `${id} must be seated in every council`);
+  }
+});
+
+test("AI app builders are council seats with real jobs (Dec 6, 2026)", () => {
+  /* Lovable, v0, Bolt.new, Replit — added Dec 6 on Popeye's word, with the
+     free-tier / paid facts he stated. All four are manual paste-and-copy
+     seats (MANUAL_PASTE): no paid plans, no sign-ups, no API keys, no spend.
+     Bolt.new is this app's home — it gets the fast-prototype seat. */
+  for (const id of ["lovable", "v0", "bolt_new", "replit"]) {
+    const seat = registry.find((p) => p.id === id);
+    assert.ok(seat, `${id} must be a council seat`);
+    assert.equal(seat?.linkMethod, "MANUAL_PASTE", `${id} must be manual paste-and-copy, no key`);
+    assert.ok((providerKeywords[id] ?? []).length > 0, `${id} needs router keywords`);
+    assert.ok(typeof councilRoles[id] === "string" && councilRoles[id].length > 0, `${id} needs a council role`);
+  }
+  assert.equal(registry.find((p) => p.id === "bolt_new")?.website, "https://bolt.new/");
+  assert.equal(brain.routeBrain("build an mvp in lovable").provider.id, "lovable");
+  assert.equal(brain.routeBrain("polish the frontend with v0").provider.id, "v0");
+  assert.equal(brain.routeBrain("build a fast prototype in bolt.new").provider.id, "bolt_new");
+  assert.equal(brain.routeBrain("build this in the replit cloud ide").provider.id, "replit");
+  const plan = brain.planCouncil("research the best graffiti supply drop this week");
+  for (const id of ["lovable", "v0", "bolt_new", "replit"]) {
+    assert.ok(plan.seats.some((s) => s.provider.id === id), `${id} must be seated in every council`);
+  }
 });
 
 test("brainProviders builds its list from the generated registry, all unlinked, no old tables", () => {
@@ -254,14 +309,14 @@ test("netTrustFromSnapshot turns { good, bad } counts into net trust", () => {
   );
 });
 
-test("planCouncil seats all 15 minds exactly once, lead/second/third first, rest in registry order", () => {
+test("planCouncil seats all 24 minds exactly once, lead/second/third first, rest in registry order", () => {
   const plan = brain.planCouncil("research the best graffiti supply drop this week");
-  assert.equal(plan.seats.length, 15);
+  assert.equal(plan.seats.length, 24);
   assert.deepEqual(
     plan.seats.map((s) => s.seat),
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
   );
-  assert.equal(new Set(plan.seats.map((s) => s.provider.id)).size, 15);
+  assert.equal(new Set(plan.seats.map((s) => s.provider.id)).size, 24);
   assert.deepEqual(
     plan.seats.map((s) => s.provider.id).sort(),
     [...expectedIds].sort(),
@@ -344,9 +399,9 @@ test("BRAIN_TABS is the deck list, imported — not a second hardcoded list", ()
   );
 });
 
-test("panel is the Neural Savant: heading, council section with input + answer area, learned strip, all 15 seats", () => {
+test("panel is the Neural Savant: heading, council section with input + answer area, learned strip, all 24 seats", () => {
   assert.match(panelSource, /NEURAL SAVANT/);
-  assert.match(panelSource, /One badass brain · fifteen minds/);
+  assert.match(panelSource, /One badass brain · twenty-four minds/);
   assert.match(panelSource, /Ask the brain/);
   assert.match(panelSource, /planCouncil\(task\.trim\(\), trust\)/);
   assert.match(panelSource, /routeBrain\(task, trust\)/);

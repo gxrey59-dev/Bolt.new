@@ -19,14 +19,14 @@ function readInbox(path) {
     .map((l) => JSON.parse(l));
 }
 
-test("council: plan seats all 15 providers exactly once, lead/second/third distinct", () => {
+test("council: plan seats all 24 providers exactly once, lead/second/third distinct", () => {
   const plan = planCouncil("research the best graffiti supply drop this week");
   assert.equal(plan.status, "ok");
   assert.equal(plan.kind, "research");
   assert.equal(plan.lead, "perplexity");
-  assert.equal(plan.seats.length, 15);
+  assert.equal(plan.seats.length, 24);
   const ids = plan.seats.map((s) => s.provider);
-  assert.equal(new Set(ids).size, 15, "each provider seated exactly once");
+  assert.equal(new Set(ids).size, 24, "each provider seated exactly once");
   assert.deepEqual([...ids].sort(), PROVIDERS.map((p) => p.id).sort());
   assert.notEqual(plan.lead, plan.second);
   assert.notEqual(plan.lead, plan.third);
@@ -66,11 +66,11 @@ test("council: trading tasks carry the live-or-paper open question, others do no
   assert.deepEqual(planCouncil("design a poster for the drop").open_questions, []);
 });
 
-test("council: minds preference picks the lead, all 15 still seated", () => {
+test("council: minds preference picks the lead, all 24 still seated", () => {
   const plan = planCouncil("research the best graffiti supply drop this week", { minds: ["manus", "claude"] });
   assert.equal(plan.lead, "manus");
-  assert.equal(plan.seats.length, 15);
-  assert.equal(new Set(plan.seats.map((s) => s.provider)).size, 15);
+  assert.equal(plan.seats.length, 24);
+  assert.equal(new Set(plan.seats.map((s) => s.provider)).size, 24);
   assert.equal(plan.seats[0].provider, "manus");
   assert.equal(plan.seats[0].role, "Lead");
   // Second/third come from scoring among the rest — perplexity still leads the rest.
@@ -80,13 +80,13 @@ test("council: minds preference picks the lead, all 15 still seated", () => {
   assert.equal(fallback.lead, "perplexity");
 });
 
-test("council: brain_think with no keys returns 15 unlinked seats, no live text", async () => {
+test("council: brain_think with no keys returns 24 unlinked seats, no live text", async () => {
   const inbox = tempInbox();
   const result = await brainThink("research the best graffiti supply drop this week", { env: NO_KEYS, inboxPath: inbox });
   assert.equal(result.status, "ok");
-  assert.equal(result.seats.length, 15);
+  assert.equal(result.seats.length, 24);
   assert.equal(result.linked_count, 0);
-  assert.equal(result.unlinked_count, 15);
+  assert.equal(result.unlinked_count, 24);
   for (const seat of result.seats) {
     assert.equal(seat.status, "unlinked", seat.provider);
     assert.equal(seat.ready_prompt, seat.prompt);
@@ -169,8 +169,8 @@ test("council: status tracks filed answers, next step, synthesis, and the assemb
   assert.match(status.next_step, new RegExp(`Ask ${thought.seats[1].provider_name} \\(Second\\)`));
   assert.equal(status.ready_to_synthesize, false);
 
-  // File the other 14 answers; the council is ready and assembles in seat order.
-  for (let i = 1; i < 15; i += 1) {
+  // File the other 23 answers; the council is ready and assembles in seat order.
+  for (let i = 1; i < 24; i += 1) {
     const seat = thought.seats[i];
     sendMessage(
       { from: seat.provider, to: seat.file_to, subject: id, body: `Answer from ${seat.provider_name}.` },
@@ -178,7 +178,7 @@ test("council: status tracks filed answers, next step, synthesis, and the assemb
     );
   }
   status = councilStatus(id, { inboxPath: inbox });
-  assert.equal(status.answered_count, 15);
+  assert.equal(status.answered_count, 24);
   assert.equal(status.ready_to_synthesize, true);
   assert.equal(status.next_step, null);
   assert.deepEqual(status.waiting, []);

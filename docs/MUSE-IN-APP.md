@@ -20,7 +20,7 @@ Vault Overseer. It lives next to the App Brain panel, not instead of it.
 - **Run simulations in the sandbox** — e.g. “simulate a $100 waterfall at
   2.9%”. Every simulated answer is stamped SIMULATION. Nothing simulated
   ever touches the real ledger.
-- **Draft and queue council jobs** — Muse plans which of the 15 minds to ask
+- **Draft and queue council jobs** — Muse plans which of the 24 minds to ask
   and shows ready-to-paste prompts. The operator pastes them by hand and
   files answers back with `brain_send`. Muse never runs a council itself.
 - **Remember what the operator told it** (“remember that …”) — local only,
@@ -36,7 +36,7 @@ tokens on its own.
 
 - **$0 spent, 0 provider calls made.** The panel shows this guard at the top
   of every session. It is a fact, not a budget: Muse makes no provider calls.
-- **No auto fan-out.** Muse never asks all 15 minds at once on its own. It
+- **No auto fan-out.** Muse never asks all 24 minds at once on its own. It
   shows which minds it *would* ask; the operator runs them.
 - **Council stays manual paste-and-copy.** 0 keys exist, 0 providers linked.
 - **Quiet mode.** Answers from local memory and app data only — no council,

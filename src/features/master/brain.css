@@ -255,7 +255,7 @@
 .ab-learned, .ab-lessons { margin: 0; padding-left: 18px; color: var(--dim); font-size: 12px; line-height: 1.6; }
 .ab-learned b { color: var(--acid); }
 
-/* The fifteen minds */
+/* The twenty minds *
 .ab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .ab-card {
   display: grid;

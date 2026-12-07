@@ -193,6 +193,115 @@ export const BRAIN_REGISTRY = [
     ],
     "linkMethod": "RUNABLE_API_KEY",
     "website": null
+  },
+  {
+    "id": "sol_max",
+    "name": "Sol Max",
+    "purpose": "Solana / on-chain context — the brain's chain scout. Identity unconfirmed (Popeye's wording, Dec 6); treat as provisional until he confirms what Sol Max is.",
+    "bestFor": [
+      "Solana chain context",
+      "on-chain lookups",
+      "wallet and token questions"
+    ],
+    "linkMethod": "MANUAL_PASTE",
+    "website": null
+  },
+  {
+    "id": "neon_1",
+    "name": "Neon 1",
+    "purpose": "Database schema design — the brain's architect. What tables, what shape, what indexes.",
+    "bestFor": [
+      "schema design",
+      "table shape",
+      "indexes and relations"
+    ],
+    "linkMethod": "MANUAL_PASTE",
+    "website": "https://neon.tech/"
+  },
+  {
+    "id": "neon_2",
+    "name": "Neon 2",
+    "purpose": "Database queries and reads — the brain's librarian. What to fetch, how to ask, what it returns.",
+    "bestFor": [
+      "SQL queries",
+      "reading data",
+      "finding rows and patterns"
+    ],
+    "linkMethod": "MANUAL_PASTE",
+    "website": "https://neon.tech/"
+  },
+  {
+    "id": "neon_3",
+    "name": "Neon 3",
+    "purpose": "Database migrations and writes — the brain's scribe. Safe changes, in order, reversible where possible.",
+    "bestFor": [
+      "migrations",
+      "safe writes",
+      "schema changes"
+    ],
+    "linkMethod": "MANUAL_PASTE",
+    "website": "https://neon.tech/"
+  },
+  {
+    "id": "neon_4",
+    "name": "Neon 4",
+    "purpose": "Database health, backups, and monitoring — the brain's watchdog. Is it up, is it safe, what broke.",
+    "bestFor": [
+      "health checks",
+      "backups",
+      "monitoring and alerts"
+    ],
+    "linkMethod": "MANUAL_PASTE",
+    "website": "https://neon.tech/"
+  },
+  {
+    "id": "lovable",
+    "name": "Lovable",
+    "purpose": "Non-technical full-stack MVPs — the brain's MVP builder. Generates React/TypeScript with a built-in backend. Free tier: 30 credits/month; Paid: $25/mo (Popeye's stated facts).",
+    "bestFor": [
+      "full-stack MVPs",
+      "React/TypeScript generation",
+      "built-in backend",
+      "non-technical friendly"
+    ],
+    "linkMethod": "MANUAL_PASTE",
+    "website": "https://lovable.dev/"
+  },
+  {
+    "id": "v0",
+    "name": "v0",
+    "purpose": "Clean, professional React/Next.js frontends — the brain's frontend polisher. Deploys to Vercel. Free: 7 messages/day; Paid: $20/mo (Popeye's stated facts).",
+    "bestFor": [
+      "React/Next.js frontends",
+      "clean professional UI",
+      "Vercel deployment"
+    ],
+    "linkMethod": "MANUAL_PASTE",
+    "website": "https://v0.app/"
+  },
+  {
+    "id": "bolt_new",
+    "name": "Bolt.new",
+    "purpose": "Fast prototypes — the brain's home builder. Bolt.new is this app's home: the Pit Lane app itself was built here. Uses Bolt Cloud for backend. Free: 1M tokens/mo; Paid: $25/mo (Popeye's stated facts).",
+    "bestFor": [
+      "fast prototypes",
+      "this app's home",
+      "Bolt Cloud backend"
+    ],
+    "linkMethod": "MANUAL_PASTE",
+    "website": "https://bolt.new/"
+  },
+  {
+    "id": "replit",
+    "name": "Replit",
+    "purpose": "Full cloud IDE experience — the brain's cloud workshop. Supports web and mobile, in the browser. Free Starter plan; Paid from ~$18/mo (annual) (Popeye's stated facts).",
+    "bestFor": [
+      "cloud IDE",
+      "web and mobile",
+      "in-browser development"
+    ],
+    "linkMethod": "MANUAL_PASTE",
+    "website": "https://replit.com/"
   }
 ] as const;
 
@@ -414,6 +523,66 @@ export const PROVIDER_KEYWORDS: Record<string, string[]> = {
     "execute script",
     "run agent",
     "run it"
+  ],
+  "sol_max": [
+    "solana",
+    "sol max",
+    "on-chain",
+    "onchain",
+    "spl token"
+  ],
+  "neon_1": [
+    "neon schema",
+    "neon database schema",
+    "schema design",
+    "neon tables"
+  ],
+  "neon_2": [
+    "neon query",
+    "neon sql",
+    "query the database",
+    "neon read"
+  ],
+  "neon_3": [
+    "neon migration",
+    "neon migrate",
+    "migrate the database",
+    "neon write"
+  ],
+  "neon_4": [
+    "neon health",
+    "neon backup",
+    "neon monitoring",
+    "database health"
+  ],
+  "lovable": [
+    "lovable",
+    "mvp",
+    "full-stack mvp",
+    "build an mvp",
+    "no-code app"
+  ],
+  "v0": [
+    "v0",
+    "vercel v0",
+    "frontend",
+    "next.js frontend",
+    "polish the frontend",
+    "landing page"
+  ],
+  "bolt_new": [
+    "bolt.new",
+    "bolt",
+    "fast prototype",
+    "prototype in bolt",
+    "build it in bolt"
+  ],
+  "replit": [
+    "replit",
+    "cloud ide",
+    "mobile app",
+    "build in the browser",
+    "replit app"
   ]
 };
 
@@ -538,7 +707,16 @@ export const PROVIDER_KIND: Record<string, string> = {
   "microsoft_designer": "design",
   "anythingllm": "private",
   "termux": "automation",
-  "runable": "code"
+  "runable": "code",
+  "sol_max": "realtime",
+  "neon_1": "design",
+  "neon_2": "research",
+  "neon_3": "code",
+  "neon_4": "automation",
+  "lovable": "code",
+  "v0": "design",
+  "bolt_new": "code",
+  "replit": "automation"
 };
 
 export const COUNCIL_ROLES: Record<string, string> = {
@@ -556,7 +734,16 @@ export const COUNCIL_ROLES: Record<string, string> = {
   "microsoft_designer": "Visual — what should this look like? A poster, a card, a layout.",
   "anythingllm": "Memory check — what did I already write about this in my own docs and lyrics?",
   "termux": "On-device check — anything to run on the phone itself to verify or fetch this.",
-  "runable": "Prove it — run the code in a sandbox and verify it actually works."
+  "runable": "Prove it — run the code in a sandbox and verify it actually works.",
+  "sol_max": "Chain check — anything on Solana / on-chain that bears on this.",
+  "neon_1": "Schema check — is the data shaped right for this?",
+  "neon_2": "Query check — what would the database say about this?",
+  "neon_3": "Migration check — what change would this need, and is it safe?",
+  "neon_4": "Health check — is the database up, backed up, and safe?",
+  "lovable": "MVP check — can this be a working full-stack MVP, and what's the smallest version?",
+  "v0": "Frontend check — how should this look? Clean, professional, shippable.",
+  "bolt_new": "Prototype check — build the fastest working version of this first.",
+  "replit": "Cloud check — run it in the cloud IDE; web or mobile, what breaks?"
 };
 
 export const JOB_KINDS = ["research","reasoning","design","private","code","realtime","automation","writing","general"] as const;

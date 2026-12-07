@@ -1,8 +1,8 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
-  Bot, Brain, Briefcase, Calculator, Check, Code2, Copy, ExternalLink, FlaskConical,
-  Inbox, Lightbulb, Lock, MessageSquare, Palette, PenLine, Play, Radio, Search,
-  Send, Sparkles, Terminal, Users, Workflow, X,
+  Bot, Brain, Briefcase, Calculator, Check, Code2, Coins, Copy, Database, ExternalLink, FlaskConical,
+  Globe, Inbox, Lightbulb, Lock, MessageSquare, Palette, PenLine, Play, Radio, Search,
+  Send, Sparkles, Terminal, Users, Workflow, X, Zap,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -16,7 +16,7 @@ import { deckLabels } from "./deckSections";
 import type { DeckSection } from "./deckSections";
 import "./brain.css";
 
-/* Neural Savant — the cockpit's view of its fifteen minds.
+/* Neural Savant — the cockpit's view of its twenty-four minds.
    Every provider starts "Not linked yet": the panel never shows a connected
    state it cannot prove. Linking happens in the MCP server's environment
    (mcp-server/README.md), never from this panel and never with a key typed
@@ -42,6 +42,15 @@ const PROVIDER_ICONS: Record<string, LucideIcon> = {
   anythingllm: Lock,
   termux: Terminal,
   runable: Play,
+  sol_max: Coins,
+  neon_1: Database,
+  neon_2: Search,
+  neon_3: Code2,
+  neon_4: Workflow,
+  lovable: Sparkles,
+  v0: Palette,
+  bolt_new: Zap,
+  replit: Globe,
 };
 
 const INBOX_EXAMPLE = `{
@@ -113,7 +122,7 @@ export default function BrainPanel({ onClose, stop, onGo }: Props) {
             <Brain size={19} aria-hidden="true" />
             <span>
               <strong>NEURAL SAVANT</strong>
-              <small>One badass brain · fifteen minds</small>
+              <small>One badass brain · twenty-four minds</small>
             </span>
           </span>
           <button type="button" className="ab-close" aria-label="Close Neural Savant" onClick={onClose}>
@@ -129,7 +138,7 @@ export default function BrainPanel({ onClose, stop, onGo }: Props) {
 
         <section className="ab-panel" aria-label="Ask the brain">
           <h2><Send size={14} aria-hidden="true" /> Ask the brain</h2>
-          <p className="ab-note">Type a task and the brain seats all fifteen minds on it — no keys needed to plan the council. Paste each seat&apos;s prompt into its app, then file the answers back.</p>
+          <p className="ab-note">Type a task and the brain seats all twenty-four minds on it — no keys needed to plan the council. Paste each seat&apos;s prompt into its app, then file the answers back.</p>
           <form onSubmit={askBrain}>
             <input
               type="text"
@@ -183,7 +192,7 @@ export default function BrainPanel({ onClose, stop, onGo }: Props) {
               </div>
 
               <div className="ab-seats">
-                <h3><Users size={14} aria-hidden="true" /> The fifteen seats</h3>
+                <h3><Users size={14} aria-hidden="true" /> The twenty-four seats</h3>
                 <div className="ab-seat-grid">
                   {council.seats.map((seat) => {
                     const Icon = PROVIDER_ICONS[seat.provider.id] ?? Brain;
@@ -251,7 +260,7 @@ export default function BrainPanel({ onClose, stop, onGo }: Props) {
         </section>
 
         <section className="ab-panel" aria-label="Providers">
-          <h2><Brain size={14} aria-hidden="true" /> The fifteen minds</h2>
+          <h2><Brain size={14} aria-hidden="true" /> The twenty-four minds</h2>
           <div className="ab-grid">
             {BRAIN_PROVIDERS.map((provider) => {
               const Icon = PROVIDER_ICONS[provider.id] ?? Brain;

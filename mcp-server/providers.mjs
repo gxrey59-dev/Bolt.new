@@ -1,7 +1,9 @@
 // Provider registry for the RISE Pit Lane app brain.
-// One entry per AI app in the user's Ai Chat folder (15 unique apps — Gemini
-// appears twice on the phone, so it is one provider). Each provider has ONE
-// distinct purpose; the router in brain.mjs picks by keyword, never by vibe.
+// One entry per AI app in the user's Ai Chat folder (24 seats as of Dec 6,
+// 2026 — the original 15 unique apps plus Grok Bot's sibling seat, Sol Max,
+// Neon 1–4, and the four AI app builders Lovable, v0, Bolt.new, Replit).
+// Each provider has ONE distinct purpose; the router in brain.mjs picks by
+// keyword, never by vibe.
 // No API keys live here. Keys come from environment variables only.
 // `api: null` means the provider has no public chat API this server can call:
 // brain_ask then returns `unlinked` with the exact step to use the app itself.
@@ -309,6 +311,173 @@ export const PROVIDERS = [
     },
     website: null,
   },
+  {
+    // Added Dec 6, 2026 on Popeye's word ("Sol Max"). Identity UNCONFIRMED:
+    // no "Sol Max" appears anywhere in the repo, docs, or his AI-app lists
+    // before this entry. Best-fit reading: Solana / on-chain context, the
+    // chain scout. If he meant something else, rename/repurpose this seat —
+    // do not silently treat it as confirmed. Manual paste-and-copy only.
+    id: "sol_max",
+    name: "Sol Max",
+    purpose: "Solana / on-chain context — the brain's chain scout. Identity unconfirmed (Popeye's wording, Dec 6); treat as provisional until he confirms what Sol Max is.",
+    strengths: ["Solana chain context", "on-chain lookups", "wallet and token questions"],
+    best_for: ["what's on Solana", "check this wallet / token on-chain", "Solana question"],
+    keywords: ["solana", "sol max", "on-chain", "onchain", "spl token"],
+    api: null,
+    link: {
+      method: "manual",
+      env: null,
+      docs_url: null,
+      signup_url: null,
+      steps: ["Sol Max has no confirmed app or API yet — use it by hand: paste the seat prompt into whatever Sol Max turns out to be, and file the answer back", "If Popeye confirms an app or API for Sol Max, add its link steps here and regenerate"],
+    },
+    website: null,
+  },
+  {
+    // Added Dec 6, 2026 on Popeye's word ("4 Neon"). Read as FOUR Neon seats
+    // (Neon 1–4, distinct database jobs). Ambiguity flagged in
+    // docs/COUNCIL-SEATS-DEC6.md: if he meant one Neon, collapse these to a
+    // single seat. Neon = serverless Postgres (neon.tech). Manual
+    // paste-and-copy only; no keys, no direct calls.
+    id: "neon_1",
+    name: "Neon 1",
+    purpose: "Database schema design — the brain's architect. What tables, what shape, what indexes.",
+    strengths: ["schema design", "table shape", "indexes and relations"],
+    best_for: ["design the schema", "what tables do we need", "how should this data be shaped"],
+    keywords: ["neon schema", "neon database schema", "schema design", "neon tables"],
+    api: null,
+    link: {
+      method: "manual",
+      env: null,
+      docs_url: "https://neon.tech/docs",
+      signup_url: "https://neon.tech/",
+      steps: ["Neon 1 is a manual seat — paste the seat prompt into the Neon console / SQL editor by hand", "For API access, a Neon API key would be needed; none exists, and none is to be created without Popeye's say-so"],
+    },
+    website: "https://neon.tech/",
+  },
+  {
+    id: "neon_2",
+    name: "Neon 2",
+    purpose: "Database queries and reads — the brain's librarian. What to fetch, how to ask, what it returns.",
+    strengths: ["SQL queries", "reading data", "finding rows and patterns"],
+    best_for: ["write the query", "fetch this from the database", "what does the data say"],
+    keywords: ["neon query", "neon sql", "query the database", "neon read"],
+    api: null,
+    link: {
+      method: "manual",
+      env: null,
+      docs_url: "https://neon.tech/docs",
+      signup_url: "https://neon.tech/",
+      steps: ["Neon 2 is a manual seat — paste the seat prompt into the Neon console / SQL editor by hand", "For API access, a Neon API key would be needed; none exists, and none is to be created without Popeye's say-so"],
+    },
+    website: "https://neon.tech/",
+  },
+  {
+    id: "neon_3",
+    name: "Neon 3",
+    purpose: "Database migrations and writes — the brain's scribe. Safe changes, in order, reversible where possible.",
+    strengths: ["migrations", "safe writes", "schema changes"],
+    best_for: ["migrate the schema", "write this change safely", "add a table / column"],
+    keywords: ["neon migration", "neon migrate", "migrate the database", "neon write"],
+    api: null,
+    link: {
+      method: "manual",
+      env: null,
+      docs_url: "https://neon.tech/docs",
+      signup_url: "https://neon.tech/",
+      steps: ["Neon 3 is a manual seat — paste the seat prompt into the Neon console / SQL editor by hand", "For API access, a Neon API key would be needed; none exists, and none is to be created without Popeye's say-so"],
+    },
+    website: "https://neon.tech/",
+  },
+  {
+    id: "neon_4",
+    name: "Neon 4",
+    purpose: "Database health, backups, and monitoring — the brain's watchdog. Is it up, is it safe, what broke.",
+    strengths: ["health checks", "backups", "monitoring and alerts"],
+    best_for: ["is the database healthy", "back up the data", "what broke in the database"],
+    keywords: ["neon health", "neon backup", "neon monitoring", "database health"],
+    api: null,
+    link: {
+      method: "manual",
+      env: null,
+      docs_url: "https://neon.tech/docs",
+      signup_url: "https://neon.tech/",
+      steps: ["Neon 4 is a manual seat — paste the seat prompt into the Neon console by hand", "For API access, a Neon API key would be needed; none exists, and none is to be created without Popeye's say-so"],
+    },
+    website: "https://neon.tech/",
+  },
+  {
+    // Added Dec 6, 2026 on Popeye's word. AI app builders — each gets the
+    // seat matching its strength. Free-tier / paid facts below are Popeye's
+    // stated facts, recorded as given, not re-priced. All four are manual
+    // paste-and-copy seats: no paid plans, no sign-ups, no API keys, no spend.
+    id: "lovable",
+    name: "Lovable",
+    purpose: "Non-technical full-stack MVPs — the brain's MVP builder. Generates React/TypeScript with a built-in backend. Free tier: 30 credits/month; Paid: $25/mo (Popeye's stated facts).",
+    strengths: ["full-stack MVPs", "React/TypeScript generation", "built-in backend", "non-technical friendly"],
+    best_for: ["build an MVP", "full-stack app without writing code", "React app with a backend"],
+    keywords: ["lovable", "mvp", "full-stack mvp", "build an mvp", "no-code app"],
+    api: null,
+    link: {
+      method: "manual",
+      env: null,
+      docs_url: "https://lovable.dev/",
+      signup_url: "https://lovable.dev/",
+      steps: ["Lovable is a manual seat — paste the seat prompt into Lovable by hand", "Free tier is 30 credits/month; Paid is $25/mo (Popeye's stated facts). No plan is to be bought and no account created without his say-so"],
+    },
+    website: "https://lovable.dev/",
+  },
+  {
+    id: "v0",
+    name: "v0",
+    purpose: "Clean, professional React/Next.js frontends — the brain's frontend polisher. Deploys to Vercel. Free: 7 messages/day; Paid: $20/mo (Popeye's stated facts).",
+    strengths: ["React/Next.js frontends", "clean professional UI", "Vercel deployment"],
+    best_for: ["polish the frontend", "clean landing page", "Next.js frontend"],
+    keywords: ["v0", "vercel v0", "frontend", "next.js frontend", "polish the frontend", "landing page"],
+    api: null,
+    link: {
+      method: "manual",
+      env: null,
+      docs_url: "https://v0.app/",
+      signup_url: "https://v0.app/",
+      steps: ["v0 is a manual seat — paste the seat prompt into v0 by hand", "Free is 7 messages/day; Paid is $20/mo (Popeye's stated facts). No plan is to be bought and no account created without his say-so"],
+    },
+    website: "https://v0.app/",
+  },
+  {
+    id: "bolt_new",
+    name: "Bolt.new",
+    purpose: "Fast prototypes — the brain's home builder. Bolt.new is this app's home: the Pit Lane app itself was built here. Uses Bolt Cloud for backend. Free: 1M tokens/mo; Paid: $25/mo (Popeye's stated facts).",
+    strengths: ["fast prototypes", "this app's home", "Bolt Cloud backend"],
+    best_for: ["build a fast prototype", "prototype it in Bolt", "fastest working version"],
+    keywords: ["bolt.new", "bolt", "fast prototype", "prototype in bolt", "build it in bolt"],
+    api: null,
+    link: {
+      method: "manual",
+      env: null,
+      docs_url: "https://bolt.new/",
+      signup_url: "https://bolt.new/",
+      steps: ["Bolt.new is a manual seat — paste the seat prompt into Bolt.new by hand", "Free is 1M tokens/mo; Paid is $25/mo (Popeye's stated facts). No plan is to be bought and no account created without his say-so"],
+    },
+    website: "https://bolt.new/",
+  },
+  {
+    id: "replit",
+    name: "Replit",
+    purpose: "Full cloud IDE experience — the brain's cloud workshop. Supports web and mobile, in the browser. Free Starter plan; Paid from ~$18/mo (annual) (Popeye's stated facts).",
+    strengths: ["cloud IDE", "web and mobile", "in-browser development"],
+    best_for: ["build in the cloud IDE", "mobile app in the browser", "full IDE in the cloud"],
+    keywords: ["replit", "cloud ide", "mobile app", "build in the browser", "replit app"],
+    api: null,
+    link: {
+      method: "manual",
+      env: null,
+      docs_url: "https://replit.com/",
+      signup_url: "https://replit.com/",
+      steps: ["Replit is a manual seat — paste the seat prompt into Replit by hand", "Free Starter plan; Paid from ~$18/mo annual (Popeye's stated facts). No plan is to be bought and no account created without his say-so"],
+    },
+    website: "https://replit.com/",
+  },
 ];
 
 export function getProvider(id) {
@@ -319,7 +488,7 @@ export function providerIds() {
   return PROVIDERS.map((p) => p.id);
 }
 
-// Senders allowed on the brain bus: the 15 providers plus the app itself,
+// Senders allowed on the brain bus: the 24 providers plus the app itself,
 // the brain router, and the user.
 export const BUS_SENDERS = [...providerIds(), "app", "brain", "user"];
 export const BUS_RECIPIENTS = [...providerIds(), "all", "app", "brain", "user"];
@@ -372,6 +541,15 @@ export const PROVIDER_KIND = {
   anythingllm: "private",
   termux: "automation",
   runable: "code",
+  sol_max: "realtime",
+  neon_1: "design",
+  neon_2: "research",
+  neon_3: "code",
+  neon_4: "automation",
+  lovable: "code",
+  v0: "design",
+  bolt_new: "code",
+  replit: "automation",
 };
 
 /** The seat job each provider does when it is NOT one of the top 3 leads.
@@ -393,4 +571,13 @@ export const COUNCIL_ROLES = {
   anythingllm: "Memory check — what did I already write about this in my own docs and lyrics?",
   termux: "On-device check — anything to run on the phone itself to verify or fetch this.",
   runable: "Prove it — run the code in a sandbox and verify it actually works.",
+  sol_max: "Chain check — anything on Solana / on-chain that bears on this.",
+  neon_1: "Schema check — is the data shaped right for this?",
+  neon_2: "Query check — what would the database say about this?",
+  neon_3: "Migration check — what change would this need, and is it safe?",
+  neon_4: "Health check — is the database up, backed up, and safe?",
+  lovable: "MVP check — can this be a working full-stack MVP, and what's the smallest version?",
+  v0: "Frontend check — how should this look? Clean, professional, shippable.",
+  bolt_new: "Prototype check — build the fastest working version of this first.",
+  replit: "Cloud check — run it in the cloud IDE; web or mobile, what breaks?",
 };

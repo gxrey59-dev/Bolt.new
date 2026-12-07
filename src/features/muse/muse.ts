@@ -10,9 +10,9 @@
  * COST GUARD — hard rule, from Popeye (2026-12-06): "Everybody talking
  * altogether back and forth accumulating my money." So:
  * - Muse NEVER calls a paid provider and NEVER burns tokens on its own.
- * - The 15-provider council stays MANUAL paste-and-copy (0 keys exist,
+ * - The 24-provider council stays MANUAL paste-and-copy (0 keys exist,
  *   0 providers linked). Muse shows which minds it WOULD ask — it does
- *   not fan out to all 15 at once, and it never auto-runs a council.
+ *   not fan out to all 24 at once, and it never auto-runs a council.
  * - QUIET MODE: answers from local memory/data only, no council at all.
  * - The panel shows a visible cost guard: $0 spent, no provider calls made.
  *
@@ -44,7 +44,7 @@ export const COST_GUARD = {
   totalProviders: BRAIN_REGISTRY.length,
   /** The council never runs itself. The operator pastes prompts by hand. */
   councilMode: "manual paste-and-copy" as const,
-  /** No auto fan-out: Muse never asks all 15 minds at once on its own. */
+  /** No auto fan-out: Muse never asks all 24 minds at once on its own. */
   autoFanOut: false,
 } as const;
 
@@ -265,7 +265,7 @@ export function verifiedFacts(): string[] {
   return [
     `${OVERSEER_TABS.length} tabs in the cockpit (17 real deck sections + the #play Strategy Table).`,
     `${BRAIN_REGISTRY.length} minds in the Neural Savant council — ${COST_GUARD.linkedProviders} linked, no keys exist.`,
-    `Council runs on manual paste-and-copy. Muse never fans out to all 15 on its own.`,
+    `Council runs on manual paste-and-copy. Muse never fans out to all 24 on its own.`,
     `Sweep destination: ${CONFIGURED_BINANCE_US_DESTINATION.exchange}, USDC on ${SWEEP_NETWORK.name} (chain ${SWEEP_NETWORK.chainId}) — manual only, signed outside God Mode, nothing moved yet.`,
     `Hard rule: no real ledger writes, no Stripe writes, no USDC transfers, no signing, no escrow claims.`,
   ];

@@ -1,6 +1,6 @@
 # Neural Savant — RISE Pit Lane App Brain MCP Server
 
-One badass brain, fifteen minds. This MCP server links all 15 AI apps from
+One badass brain, twenty-four minds. This MCP server links all 24 AI apps from
 the phone's Ai Chat folder into a single council that remembers, learns, and
 answers as one mind — and lets that mind control the Bolt.new RISE Pit Lane
 cockpit. Zero dependencies — Node builtins only, Node 24.
@@ -8,14 +8,14 @@ cockpit. Zero dependencies — Node builtins only, Node 24.
 One brain means three things here, and they are all real:
 
 - **One entry point.** `brain_think` takes one task and returns one council
-  plan (all 15 seats), one synthesis prompt, and one council id. The 15
+  plan (all 24 seats), one synthesis prompt, and one council id. The 15
   `ask_<provider>` tools are plumbing underneath, not the story.
 - **One memory.** The inbox (`brain-inbox.jsonl`) plus the learning file
   (`brain-memory.jsonl`) is the single store. The council plan is filed
   there, answers are filed there, and feedback is filed there. Nothing else
   remembers anything.
 - **One registry, one router.** `providers.mjs` is the single source of
-  truth for the 15 providers, their keywords, their job kinds, and their
+  truth for the 24 providers, their keywords, their job kinds, and their
   council seats. The App Brain panel's registry is generated from it
   (`node mcp-server/sync-providers.mjs`); a drift test fails the build if
   the two ever disagree again. Both routers score providers with the same
@@ -74,7 +74,7 @@ file, and never paste a key in chat. The secure credential flow is the right
 way to hand a key over. Keys are read from the environment only; nothing in
 this folder stores one. Restart the MCP client after editing the config.
 
-## The 15 providers — one job each, and how each one connects
+##   The 24 providers — one job each, and how each one connects
 
 | Provider | Job in the brain | Path to live |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ this folder stores one. Restart the MCP client after editing the config.
 | Termux | On-device Android terminal | No cloud API — runs on the phone itself; the server hands it the exact command |
 | Runable | Sandbox code execution + verification | No public API/docs found — check the Runable app's Settings / API |
 
-`brain_status` reports all of this live. Right now, with no keys set, all 15
+`brain_status` reports all of this live. Right now, with no keys set, all 24
 are `unlinked` — that is expected, not a bug. A provider only answers live
 once its key is set; until then `brain_ask` / `brain_think` return `unlinked`
 plus a ready-to-paste prompt for that app's website. It never pretends an
@@ -108,7 +108,7 @@ outside provider by this server.
 
 `brain_think` {task} is the entry point. Behind one call it:
 
-1. Routes the task (same scoring as `brain_route`) and seats **all 15**
+1. Routes the task (same scoring as `brain_route`) and seats **all 24**
    providers on it: the top 3 by score lead (Lead, Second, Third) and the
    other 12 each get a real seat from their purpose — fact-checker,
    logic check, visual, memory check, code check, doer, and the rest.
@@ -126,7 +126,7 @@ outside provider by this server.
 anyone — the plan plus the filing instructions. `brain_council_status`
 {council_id} reads the inbox and reports progress toward the one final
 answer: per-seat answered / waiting, the filed answers in seat order, the
-next seat to ask, and the synthesis prompt; when all 15 have filed, the
+next seat to ask, and the synthesis prompt; when all 24 have filed, the
 assembled answers come back as the material for the final answer.
 
 Answers flow back with `brain_send` {from, to, subject: council_id, body} —
@@ -177,7 +177,7 @@ Examples (all covered by tests in `tests/brain-router.test.mjs`):
 `brain_send` / `brain_broadcast` / `brain_inbox` are the message bus.
 Messages are appended to `brain-inbox.jsonl` (append-only — never deleted),
 with `from`, `to`, `subject`, `body`, `ts`. `brain_inbox` lists messages for
-one provider, including broadcasts. Valid senders: the 15 providers, `app`,
+one provider, including broadcasts. Valid senders: the 24 providers, `app`,
 `brain`, `user`.
 
 ## One data-read path for the tabs
@@ -225,7 +225,7 @@ here picks a mode silently.
 
 ## Tools (32)
 
-15 × `ask_<provider>` (one per provider, plumbing underneath), plus
+24 × `ask_<provider>` (one per provider, plumbing underneath), plus
 `brain_route`, `brain_ask`, `brain_think`, `brain_council`,
 `brain_council_status`, `brain_feedback`, `brain_memory`, `brain_send`,
 `brain_broadcast`, `brain_inbox`, `brain_status`, `app_snapshot`,
@@ -245,7 +245,7 @@ here picks a mode silently.
 | File | What it is |
 | --- | --- |
 | `server.mjs` | MCP JSON-RPC over stdio: initialize, ping, tools/list, tools/call, resources/list, resources/read |
-| `providers.mjs` | The 15-provider registry: purpose, strengths, keywords, API shape, link steps — plus the shared routing tables, job kinds, and council seats. Single source of truth. |
+| `providers.mjs` | The 24-provider registry: purpose, strengths, keywords, API shape, link steps — plus the shared routing tables, job kinds, and council seats. Single source of truth. |
 | `brain.mjs` | Router (shared rule + trust boosts), council planning, live provider calls (30s timeout), message bus, memory, link status |
 | `app.mjs` | Pit Lane control via Supabase RPCs, fail-closed, confirm-gated; deck tabs read from deckSections.ts at runtime |
 | `sync-providers.mjs` | Regenerates the UI registry (`src/features/master/brainRegistry.generated.ts`) + the learning snapshot from this folder |
@@ -261,7 +261,7 @@ node --test tests/*.test.mjs
 ```
 
 43 tests, all passing: router picks the right provider for reasoning /
-research / design / private-docs tasks; council seats all 15 exactly once
+research / design / private-docs tasks; council seats all 24 exactly once
 with distinct lead/second/third; unlinked minds yield ready prompts, never
 live text; a keyed Gemini (mocked) answers live inside `brain_think`;
 council status tracks filed answers and the next step; feedback measurably

@@ -9,7 +9,7 @@ import {
   type BrainMemorySnapshot,
 } from "./brainRegistry.generated";
 
-/* Neural Savant — one brain, fifteen minds.
+/* Neural Savant — one brain, twenty-four minds.
    The registry, keyword tables, kinds, council roles and learned memory all
    come from brainRegistry.generated.ts, generated from mcp-server/providers.mjs
    (the single source of truth). Nothing here is connected until its key is set
@@ -167,7 +167,7 @@ export function routeBrain(task: string, trust?: TrustMap): BrainRoute {
 const TRADING_QUESTION =
   "Live or paper? The repo holds both live-trading config and paper-trading tables, and the scanner's live mode is unverified (the Claude Phase 0 audit claim needs Supabase access to check) — confirm the mode before any trade-related step, and never assume.";
 
-/** Seat the full 15-mind council on a task. The top 3 by final score are
+/** Seat the full 24-mind council on a task. The top 3 by final score are
     Lead / Second / Third (job = their purpose); the other 12 use
     COUNCIL_ROLES[provider] verbatim. Seat order: lead, second, third, then
     the remaining 12 in registry order. */

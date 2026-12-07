@@ -24,6 +24,15 @@ const LINK_METHOD_OVERRIDE = {
   microsoft_designer: "MICROSOFT_ACCOUNT_LINK",
   termux: "TERMUX_SSH_KEY",
   runable: "RUNABLE_API_KEY",
+  sol_max: "MANUAL_PASTE",
+  neon_1: "MANUAL_PASTE",
+  neon_2: "MANUAL_PASTE",
+  neon_3: "MANUAL_PASTE",
+  neon_4: "MANUAL_PASTE",
+  lovable: "MANUAL_PASTE",
+  v0: "MANUAL_PASTE",
+  bolt_new: "MANUAL_PASTE",
+  replit: "MANUAL_PASTE",
 };
 
 function linkMethodOf(provider) {
@@ -72,7 +81,7 @@ test("registry drift: generated UI registry matches providers.mjs", () => {
   const councilRoles = extractJson(text, "COUNCIL_ROLES");
   const jobKinds = extractJson(text, "JOB_KINDS");
 
-  assert.equal(registry.length, 15, `generated registry has ${registry.length} providers, expected 15 — ${REGEN}`);
+  assert.equal(registry.length, 24, `generated registry has ${registry.length} providers, expected 24 — ${REGEN}`);
   assert.deepEqual(
     registry.map((p) => p.id),
     PROVIDERS.map((p) => p.id),

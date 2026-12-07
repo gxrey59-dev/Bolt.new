@@ -549,7 +549,7 @@ export function readMemory({ provider } = {}, opts = {}) {
   };
 }
 
-// --- Council (neural savant): all 15 minds on one task ---------------------
+// --- Council (neural savant): all 24 minds on one task ---------------------
 
 const TRADING_OPEN_QUESTION =
   "Live or paper? The repo holds both live-trading config and paper-trading tables, and the scanner's live mode is unverified (the Claude Phase 0 audit claim needs Supabase access to check) — confirm the mode before any trade-related step, and never assume.";
