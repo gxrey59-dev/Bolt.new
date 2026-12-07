@@ -1,0 +1,1 @@
+import{o}from"./operatorAuth-hx44Yao9.js";async function i(t,n={},r){const a=await o("vault-finance",{body:JSON.stringify({...n,action:t})}),e=await a.json();if(!a.ok)throw new Error(e.message||"Revenue Vault service unavailable.");return e}export{i as v};
