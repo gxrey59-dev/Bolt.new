@@ -23,6 +23,7 @@ import {
   Gamepad2,
   Gauge,
   Joystick,
+  MessageSquare,
   Plus,
   Radio,
   SlidersHorizontal,
@@ -49,6 +50,7 @@ import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import DeckEvidence from "./DeckEvidence";
 import ControllerConsole, { type ConsoleSignal } from "./ControllerConsole";
 import BrainPanel from "./BrainPanel";
+import MusePanel from "../muse/MusePanel";
 import PowerOverlayHost from "../xmen/PowerOverlayHost";
 import { OracleDock } from "../oracle/OracleDock";
 import { signOutOperator } from "@/lib/operatorAuth";
@@ -239,6 +241,7 @@ function Cockpit({ panel, switchPanel, getScreen }: {
   const [consoleOpen, setConsoleOpen] = useState(() => location.hash === "#console");
   const [empireOpen, setEmpireOpen] = useState(() => location.hash === "#empire");
   const [brainOpen, setBrainOpen] = useState(() => location.hash === "#brain");
+  const [museOpen, setMuseOpen] = useState(() => location.hash === "#muse");
   const closeEmpire = () => {
     setEmpireOpen(false);
     if (location.hash === "#empire") history.replaceState(null, "", location.pathname + location.search);
@@ -247,11 +250,16 @@ function Cockpit({ panel, switchPanel, getScreen }: {
     setBrainOpen(false);
     if (location.hash === "#brain") history.replaceState(null, "", location.pathname + location.search);
   };
+  const closeMuse = () => {
+    setMuseOpen(false);
+    if (location.hash === "#muse") history.replaceState(null, "", location.pathname + location.search);
+  };
   useEffect(() => {
     const sync = () => {
       if (location.hash === "#console") setConsoleOpen(true);
       if (location.hash === "#empire") setEmpireOpen(true);
       if (location.hash === "#brain") setBrainOpen(true);
+      if (location.hash === "#muse") setMuseOpen(true);
     };
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
@@ -953,7 +961,7 @@ function Cockpit({ panel, switchPanel, getScreen }: {
         onGo={(id) => { setConsoleOpen(false); setDrawer(""); switchPanel("deck-" + id); }}
         onLeave={() => setConsoleOpen(false)}
       />
-      {!consoleOpen && !empireOpen && !brainOpen && (
+      {!consoleOpen && !empireOpen && !brainOpen && !museOpen && (
         <>
           <button type="button" className="mc-console-btn" aria-label="Open console" title="Open console"
             onClick={() => setConsoleOpen(true)}>
@@ -966,6 +974,10 @@ function Cockpit({ panel, switchPanel, getScreen }: {
           <button type="button" className="mc-brain-btn" aria-label="Open App Brain" title="Open App Brain"
             onClick={() => setBrainOpen(true)}>
             <Brain aria-hidden="true" />
+          </button>
+          <button type="button" className="mc-brain-btn" aria-label="Open Muse" title="Open Muse — in-app assistant, $0 spent, never calls a provider"
+            onClick={() => setMuseOpen(true)}>
+            <MessageSquare aria-hidden="true" />
           </button>
           <button type="button" className="mc-brain-btn" aria-label="Open Vault Overseer" title="Open Vault Overseer — God View, God Sandbox, God Game"
             onClick={() => { location.hash = '#overseer'; }}>
@@ -983,6 +995,11 @@ function Cockpit({ panel, switchPanel, getScreen }: {
       {brainOpen && (
         <ErrorBoundary label="App Brain" reloadScreen={panel}>
           <BrainPanel onClose={closeBrain} stop={button("all-stop", <><CircleStop size={15} /> PAUSE ALL</>, "mc-kill-btn")} onGo={(id) => { setBrainOpen(false); setDrawer(""); switchPanel("deck-" + id); }} />
+        </ErrorBoundary>
+      )}
+      {museOpen && (
+        <ErrorBoundary label="Muse" reloadScreen={panel}>
+          <MusePanel onClose={closeMuse} stop={button("all-stop", <><CircleStop size={15} /> PAUSE ALL</>, "mc-kill-btn")} onGo={(id) => { setMuseOpen(false); setDrawer(""); switchPanel("deck-" + id); }} />
         </ErrorBoundary>
       )}
       <header className="mc-kill">
