@@ -16,6 +16,7 @@ import {
   Brain,
   Crown,
   CircleStop,
+  Eye,
   Orbit,
   Command as Cmd,
   Copy,
@@ -965,6 +966,10 @@ function Cockpit({ panel, switchPanel, getScreen }: {
           <button type="button" className="mc-brain-btn" aria-label="Open App Brain" title="Open App Brain"
             onClick={() => setBrainOpen(true)}>
             <Brain aria-hidden="true" />
+          </button>
+          <button type="button" className="mc-brain-btn" aria-label="Open Vault Overseer" title="Open Vault Overseer — God View, God Sandbox, God Game"
+            onClick={() => { location.hash = '#overseer'; }}>
+            <Eye aria-hidden="true" />
           </button>
         </>
       )}

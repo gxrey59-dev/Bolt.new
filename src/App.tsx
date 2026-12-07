@@ -9,6 +9,7 @@ import { screens } from "@/features/master/screens";
 const DaemonCapital = lazy(() => import("@/features/daemon/DaemonCapital"));
 const HedgePowerLab = lazy(() => import("@/features/hedgePowers/HedgePowerLab"));
 const Master = lazy(() => import("@/features/master/Master"));
+const Overseer = lazy(() => import("@/features/overseer/Overseer"));
 const Practice = lazy(() => import("@/features/vault/PlayVault"));
 
 export default function App() {
@@ -34,6 +35,15 @@ export default function App() {
         </Suspense>
         <a href="#play" className="public-arena-link">Open Strategy Table</a>
       </main>
+    </ErrorBoundary>
+  );
+  if (route === "#overseer") return (
+    <ErrorBoundary label="Vault Overseer">
+      <OperatorGate status={status} onRetry={retry} allowSignup={false}>
+        <Suspense fallback={<p role="status">Loading Vault Overseer…</p>}>
+          <Overseer operator={status === "operator"} />
+        </Suspense>
+      </OperatorGate>
     </ErrorBoundary>
   );
   return (

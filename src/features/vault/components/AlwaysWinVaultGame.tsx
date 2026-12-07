@@ -54,6 +54,8 @@ import {
   solveLock,
 } from '../engine/tictactoeSolver';
 import { useVaultStore, vaultStore } from '../store/vaultStore';
+import type { GodGameControls } from '@/features/overseer/GodGame';
+import { GOD_WATERMARK } from '@/features/overseer/overseer';
 import {
   ARENA_LIST,
   ArenaId,
@@ -72,7 +74,7 @@ import { VaultGridBoard } from './VaultGridBoard';
 import { VaultLedgerPanel } from './VaultLedgerPanel';
 import { VaultLockBoard } from './VaultLockBoard';
 
-export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }: { showMoneyStats?: boolean; operator?: boolean }) {
+export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, god }: { showMoneyStats?: boolean; operator?: boolean; god?: GodGameControls }) {
   const store = useVaultStore();
   const { gameState, activeArena: arena, winMode: mode, stats, sessions, roundSummary } = store;
 
@@ -225,8 +227,11 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
         };
       });
       void requestPaidWork();
+      // God Game: a win under god controls lands on the SEPARATE god
+      // leaderboard only — never on the real ledger, never redeemable.
+      god?.onRoundWin?.({ arena: targetArena, moves: movesPlayed, mode });
     },
-    [clearScheduledTimers, requestPaidWork]
+    [clearScheduledTimers, requestPaidWork, god, mode]
   );
 
   const commitChompMove = useCallback(
@@ -683,6 +688,8 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
     if (paused || gameState !== 'PLAYING' || activeSession.completed || activeSession.turn !== 'RUFLO') {
       return;
     }
+    // God Game: frozen AI never replies.
+    if (god?.enabled && god.aiFrozen) return;
 
     aiTimerRef.current = window.setTimeout(() => {
       aiTimerRef.current = null;
@@ -691,22 +698,39 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
 
       if (arena === 'vault-grid') {
         const heights = latest.sessions['vault-grid'].heights;
+        if (god?.enabled && god.plus) {
+          // God Mode++: the AI plays the solver-optimal reply instead of
+          // the player-favored one. Stricter, zero tolerance.
+          const best = solveChomp(heights).bestMove;
+          commitChompMove(best.row, best.col, 'RUFLO');
+          return;
+        }
         const reply = selectPlayerFavoredChompReply(heights, seed);
         commitChompMove(reply.move.row, reply.move.col, 'RUFLO', reply.nextSeed);
       } else if (arena === 'bullion-stacks') {
         const piles = latest.sessions['bullion-stacks'].piles;
+        if (god?.enabled && god.plus) {
+          const best = solveNim(piles).bestMove;
+          if (best.removeCount > 0) commitNimMove(best.pileIndex, best.removeCount, 'RUFLO');
+          return;
+        }
         const reply = selectPlayerFavoredNimReply(piles, seed);
         if (reply.move.removeCount > 0) {
           commitNimMove(reply.move.pileIndex, reply.move.removeCount, 'RUFLO', reply.nextSeed);
         }
       } else {
         const board = latest.sessions['vault-lock'].board;
+        if (god?.enabled && god.plus) {
+          const best = solveLock(board, 'RUFLO').bestMove;
+          if (best >= 0) commitLockMove(best, 'RUFLO');
+          return;
+        }
         const reply = selectPlayerFavoredLockReply(board, seed);
         if (reply.index >= 0) {
           commitLockMove(reply.index, 'RUFLO', reply.nextSeed);
         }
       }
-    }, mode === 'guaranteed-win' ? 130 : 480);
+    }, (mode === 'guaranteed-win' ? 130 : 480) * (god?.enabled ? god.timeScale : 1));
 
     return () => {
       if (aiTimerRef.current !== null) {
@@ -717,7 +741,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
   }, [
     mode, paused, activeSession.completed,
     activeSession.turn,
-    arena,
+    arena, god?.enabled, god?.timeScale, god?.aiFrozen, god?.plus,
     commitChompMove,
     commitLockMove,
     commitNimMove,
@@ -986,6 +1010,35 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false }:
           </button>
         </div>
       </div>
+
+      {/* God Game debug overlay — client-side only, watermarked. */}
+      {god?.enabled && god.debug && (
+        <div role="status" className="rounded-xl border border-amber-300/50 bg-zinc-900 p-4 text-xs text-amber-100">
+          <p className="font-bold uppercase tracking-widest">{GOD_WATERMARK}</p>
+          <p className="mt-1">
+            Arena {arena} · Turn {activeSession.turn} · Mode {mode}
+            {god.plus ? ' · God Mode++ (AI solver-optimal)' : ''} · Time {god.timeScale.toFixed(2)}x
+            {god.aiFrozen ? ' · AI frozen' : ''}
+          </p>
+          <p>
+            RNG seed {store.rngSeed} · Raw roll {activeSession.lastRawRoll.toFixed(4)} · Biased roll{' '}
+            {activeSession.lastBiasedRoll.toFixed(4)} · Moves {activeSession.history.length} · Overrides{' '}
+            {activeSession.overridesUsed}
+          </p>
+          <p>
+            Score — wins {stats.playerWins} · streak {stats.currentStreak} (best {stats.bestStreak}) ·
+            blunders intercepted {stats.blundersIntercepted} · overrides triggered {stats.overridesTriggered}
+          </p>
+          <p>
+            Board:{' '}
+            {arena === 'vault-grid'
+              ? `heights [${gridSession.heights.join(' ')}]`
+              : arena === 'bullion-stacks'
+                ? `piles [${nimSession.piles.join(' ')}]`
+                : `lock [${lockSession.board.map((cell) => (cell === null ? '.' : cell === 'PLAYER' ? 'X' : 'O')).join('')}]`}
+          </p>
+        </div>
+      )}
 
       {/* Main 12-Col Tabletop Grid */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">

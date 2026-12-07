@@ -1,5 +1,6 @@
 import { vaultCall } from '../api';
 import { ManualRevenueSweep } from './ManualRevenueSweep';
+import { SweepDestinationPicker } from './SweepDestinationPicker';
 import { useEffect, useState } from 'react';
 
 interface Wallet {
@@ -96,6 +97,7 @@ export function VaultMoneyStats() {
         </p>
       </>}
       <ManualRevenueSweep />
+      <SweepDestinationPicker />
     </section>
   );
 }
