@@ -1,0 +1,328 @@
+/* Neural Savant — the cockpit's App Brain panel.
+   Acid-green HUD: acid green = live, violet = in progress, amber = escrow.
+   Glass panels with corner brackets on a dark field. Rebuilt Dec 6, 2026
+   after the working tree was lost; the classes match BrainPanel.tsx. */
+.ab {
+  --acid: #b6ff3b;
+  --violet: #8b3dff;
+  --amber: #ffb347;
+  --chrome: #c9d1d6;
+  --text: #eef1f2;
+  --dim: #7c868b;
+  --line: rgba(201, 209, 214, .16);
+  --mono: "Share Tech Mono", "JetBrains Mono", monospace;
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  display: grid;
+  place-items: start center;
+  padding: max(14px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
+  overflow: auto;
+  background: radial-gradient(ellipse 60% 30% at 50% 0%, rgba(182, 255, 59, .07), transparent 70%), rgba(2, 4, 3, .94);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  font: 13px Inter, system-ui, sans-serif;
+  animation: ab-in .4s cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes ab-in { from { opacity: 0; transform: scale(.985); } }
+.ab * { box-sizing: border-box; }
+.ab button { font: inherit; color: inherit; cursor: pointer; }
+
+.ab-shell {
+  width: min(880px, 100%);
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(170deg, rgba(20, 24, 18, .92), rgba(8, 10, 8, .96));
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(182, 255, 59, .06);
+}
+
+.ab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ab-title { display: flex; align-items: center; gap: 10px; }
+.ab-title svg { color: var(--acid); flex: none; }
+.ab-title strong { display: block; font: 600 16px var(--mono); letter-spacing: .14em; color: var(--chrome); }
+.ab-title small { display: block; color: var(--dim); font-size: 11px; }
+.ab-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+}
+.ab-close:hover { color: var(--acid); border-color: var(--acid); }
+
+.ab-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--dim);
+  font: 11px var(--mono);
+}
+.ab-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--acid);
+  box-shadow: 0 0 8px var(--acid);
+  animation: ab-pulse 2s infinite;
+}
+@keyframes ab-pulse { 50% { opacity: .4; } }
+
+.ab-panel {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .35);
+}
+.ab-panel::before,
+.ab-panel::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--acid);
+  opacity: .6;
+  pointer-events: none;
+}
+.ab-panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; border-radius: 12px 0 0 0; }
+.ab-panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; border-radius: 0 0 12px 0; }
+.ab-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--chrome);
+  font: 600 11px var(--mono);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.ab-panel h2 svg { color: var(--acid); }
+.ab-note { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.6; }
+.ab-note code {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, .4);
+  color: var(--acid);
+  font: 11px var(--mono);
+}
+
+.ab-task {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .5);
+  color: var(--text);
+  font: 13px var(--mono);
+}
+.ab-task::placeholder { color: var(--dim); }
+.ab-task:focus { outline: none; border-color: var(--acid); box-shadow: 0 0 12px rgba(182, 255, 59, .25); }
+.ab-panel form { display: grid; gap: 8px; }
+.ab-route { display: grid; gap: 4px; }
+.ab-route p { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.5; }
+.ab-route p b { color: var(--chrome); }
+.ab-route ul { margin: 4px 0 0; padding-left: 18px; color: var(--dim); font-size: 12px; line-height: 1.6; }
+
+/* Council (Ask the brain) — answer first, seats second. */
+.ab-ask {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--acid);
+  border-radius: 8px;
+  background: var(--acid);
+  color: #06130a;
+  font: 600 12px "JetBrains Mono", monospace;
+  letter-spacing: .06em;
+}
+.ab-ask:hover:not(:disabled) { box-shadow: 0 0 16px rgba(182, 255, 59, .35); }
+.ab-ask:disabled { opacity: .4; cursor: not-allowed; }
+
+.ab-council { margin-top: 14px; display: grid; gap: 14px; }
+.ab-answer, .ab-seats { display: grid; gap: 8px; }
+.ab-answer h3, .ab-seats h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--chrome);
+  font: 600 11px "JetBrains Mono", monospace;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.ab-answer h3 svg, .ab-seats h3 svg { color: var(--acid); }
+.ab-answer .ab-note { margin: 0; }
+.ab-answer .ab-note code {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, .4);
+  color: var(--acid);
+  font: 11px "JetBrains Mono", monospace;
+}
+.ab-openq { margin: 0; padding-left: 18px; color: var(--amber); font-size: 12px; line-height: 1.5; }
+.ab-synth {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .5);
+  color: var(--chrome);
+  font: 11px "JetBrains Mono", monospace;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ab-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(6, 14, 9, .9);
+  font: 11px "JetBrains Mono", monospace;
+  letter-spacing: .06em;
+}
+.ab-copy:hover { color: var(--acid); border-color: var(--acid); box-shadow: 0 0 14px rgba(182, 255, 59, .22); }
+
+.ab-seat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.ab-seat {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: rgba(0, 0, 0, .35);
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.ab-seat-lead { border-color: var(--acid); box-shadow: 0 0 16px rgba(182, 255, 59, .18); }
+.ab-seat header { display: flex; align-items: center; gap: 8px; }
+.ab-seat header svg { color: var(--acid); flex: none; }
+.ab-seat header strong { flex: 1; font-size: 13px; }
+.ab-seat-num { color: var(--dim); font: 10px "JetBrains Mono", monospace; letter-spacing: .06em; white-space: nowrap; }
+.ab-seat-role { margin: 0; color: var(--acid); font: 600 11px "JetBrains Mono", monospace; letter-spacing: .08em; }
+.ab-seat-job { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.5; }
+.ab-seat-prompt {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .5);
+  color: var(--chrome);
+  font: 11px "JetBrains Mono", monospace;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ab-seat-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ab-site {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--acid);
+  font: 11px "JetBrains Mono", monospace;
+  letter-spacing: .04em;
+  text-decoration: none;
+}
+.ab-site:hover { text-decoration: underline; }
+.ab-site-none { color: var(--dim); }
+
+.ab-learned, .ab-lessons { margin: 0; padding-left: 18px; color: var(--dim); font-size: 12px; line-height: 1.6; }
+.ab-learned b { color: var(--acid); }
+
+/* The fifteen minds */
+.ab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.ab-card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, .35);
+}
+.ab-card header { display: flex; align-items: center; gap: 8px; }
+.ab-card header svg { color: var(--acid); flex: none; }
+.ab-card header strong { flex: 1; font-size: 13px; }
+.ab-card p { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.5; }
+.ab-pill {
+  padding: 2px 8px;
+  border: 1px solid var(--amber);
+  border-radius: 999px;
+  color: var(--amber);
+  font: 10px var(--mono);
+  letter-spacing: .06em;
+  white-space: nowrap;
+}
+.ab-best { color: var(--dim); font-size: 11px; }
+.ab-link { font-size: 11px; }
+.ab-link code {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, .4);
+  color: var(--acid);
+  font: 11px var(--mono);
+}
+.ab-example {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .5);
+  color: var(--chrome);
+  font: 11px var(--mono);
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* App controls — the cockpit's own buttons, rendered as-is. */
+.ab-stop { margin-bottom: 10px; }
+.ab-stop button { min-height: 40px; }
+.ab-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ab-tabs button {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dim);
+  font: 11px var(--mono);
+}
+.ab-tabs button:hover { color: var(--acid); border-color: var(--acid); }
+
+@media (max-width: 640px) {
+  .ab-shell { padding: 12px; }
+  .ab-grid { grid-template-columns: 1fr; }
+  .ab-seat-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ab, .ab-led { animation: none !important; }
+}

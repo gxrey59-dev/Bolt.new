@@ -13,6 +13,7 @@ import {
 import {
   Activity,
   Bell,
+  Brain,
   Crown,
   CircleStop,
   Orbit,
@@ -46,6 +47,7 @@ import { activeDeckSection, cockpitScreens, deckLabels, deckSections, isCockpitS
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import DeckEvidence from "./DeckEvidence";
 import ControllerConsole, { type ConsoleSignal } from "./ControllerConsole";
+import BrainPanel from "./BrainPanel";
 import PowerOverlayHost from "../xmen/PowerOverlayHost";
 import { OracleDock } from "../oracle/OracleDock";
 import { signOutOperator } from "@/lib/operatorAuth";
@@ -235,14 +237,20 @@ function Cockpit({ panel, switchPanel, getScreen }: {
   });
   const [consoleOpen, setConsoleOpen] = useState(() => location.hash === "#console");
   const [empireOpen, setEmpireOpen] = useState(() => location.hash === "#empire");
+  const [brainOpen, setBrainOpen] = useState(() => location.hash === "#brain");
   const closeEmpire = () => {
     setEmpireOpen(false);
     if (location.hash === "#empire") history.replaceState(null, "", location.pathname + location.search);
+  };
+  const closeBrain = () => {
+    setBrainOpen(false);
+    if (location.hash === "#brain") history.replaceState(null, "", location.pathname + location.search);
   };
   useEffect(() => {
     const sync = () => {
       if (location.hash === "#console") setConsoleOpen(true);
       if (location.hash === "#empire") setEmpireOpen(true);
+      if (location.hash === "#brain") setBrainOpen(true);
     };
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
@@ -610,6 +618,7 @@ function Cockpit({ panel, switchPanel, getScreen }: {
   add("close", "Close expansion", close);
   add("console", "Open console", () => setConsoleOpen(true));
   add("empire", "Open Empire OS", () => { setConsoleOpen(false); setEmpireOpen(true); });
+  add("brain", "Open App Brain", () => { setConsoleOpen(false); setEmpireOpen(false); setBrainOpen(true); });
   add("runbook", "Read operating runbook", () => switchPanel("deck-runbook"));
   add("hedge-desk", "Open Hedge Desk", () => {
     switchPanel("deck-house");
@@ -943,7 +952,7 @@ function Cockpit({ panel, switchPanel, getScreen }: {
         onGo={(id) => { setConsoleOpen(false); setDrawer(""); switchPanel("deck-" + id); }}
         onLeave={() => setConsoleOpen(false)}
       />
-      {!consoleOpen && !empireOpen && (
+      {!consoleOpen && !empireOpen && !brainOpen && (
         <>
           <button type="button" className="mc-console-btn" aria-label="Open console" title="Open console"
             onClick={() => setConsoleOpen(true)}>
@@ -953,6 +962,10 @@ function Cockpit({ panel, switchPanel, getScreen }: {
             onClick={() => setEmpireOpen(true)}>
             <Crown aria-hidden="true" />
           </button>
+          <button type="button" className="mc-brain-btn" aria-label="Open App Brain" title="Open App Brain"
+            onClick={() => setBrainOpen(true)}>
+            <Brain aria-hidden="true" />
+          </button>
         </>
       )}
       {empireOpen && (
@@ -960,6 +973,11 @@ function Cockpit({ panel, switchPanel, getScreen }: {
           <Suspense fallback={<p className="mc-hedge-loading" role="status">Loading Empire OS…</p>}>
             <EmpireOS onClose={closeEmpire} />
           </Suspense>
+        </ErrorBoundary>
+      )}
+      {brainOpen && (
+        <ErrorBoundary label="App Brain" reloadScreen={panel}>
+          <BrainPanel onClose={closeBrain} stop={button("all-stop", <><CircleStop size={15} /> PAUSE ALL</>, "mc-kill-btn")} onGo={(id) => { setBrainOpen(false); setDrawer(""); switchPanel("deck-" + id); }} />
         </ErrorBoundary>
       )}
       <header className="mc-kill">
@@ -991,6 +1009,7 @@ function Cockpit({ panel, switchPanel, getScreen }: {
         </div>
         <div className="mc-tools">
           {button("section-play", <><Gamepad2 size={16} /><span className="mc-tool-label">Strategy Table</span></>, "mc-strategy")}
+          {button("brain", <><Brain size={16} /><span className="mc-tool-label">App Brain</span></>)}
           <button type="button" className="mc-powers" aria-label="Use X-Men powers" aria-haspopup="dialog" title="Use X-Men powers"
             onClick={() => window.dispatchEvent(new Event('rise:open-xmen'))}>
             <Orbit size={16} /><span className="mc-tool-label">Powers</span>
