@@ -1,0 +1,1 @@
+import{o as r}from"./index-wWpgI3Y5.js";async function i(t,o={},n){const e=await r("vault-finance",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...o,action:t}),signal:n}),a=await e.json();if(!e.ok)throw new Error(a.message||"Revenue Vault service unavailable.");return a}export{i as v};
