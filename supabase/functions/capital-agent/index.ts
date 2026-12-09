@@ -169,6 +169,16 @@ async function handlePlan(req: Request) {
   if (problem) return json({ error: problem }, 400);
   const plan = buildAllocationPlan(totalUsd, allocations, guardrails, mode());
   const stored = await recordPlan(plan);
+  // A plan that fails a guardrail check (e.g. the 24h ceiling) is still
+  // returned so the operator can see what failed — but as a 422, not a
+  // 201, so no caller can mistake it for an executable plan.
+  if (!plan.allChecksPassed) {
+    const failed = plan.checks.filter((c) => !c.passed).map((c) => c.name).join(", ");
+    return json(
+      { error: `Plan violates guardrail(s): ${failed}.`, plan, persisted: stored.persisted, ...(stored.error ? { persistError: stored.error } : {}) },
+      422,
+    );
+  }
   return json({ plan, persisted: stored.persisted, ...(stored.error ? { persistError: stored.error } : {}) }, 201);
 }
 
@@ -182,6 +192,25 @@ async function handleList() {
   return json({ plans: data ?? [], persisted: true });
 }
 
+/** Validate the legs of a client-supplied plan before quoting or creating
+ *  routes from it. The plan object comes from the caller, so its legs are
+ *  untrusted input — a NaN, negative, or unknown-venue leg used to sail
+ *  through and produce a "NaN" amountRaw for the live API. */
+function validatePlanLegs(plan: AllocationPlan | undefined): string | null {
+  if (!plan || !Array.isArray(plan.legs) || plan.legs.length === 0) {
+    return "plan (from the plan action) is required.";
+  }
+  for (const leg of plan.legs) {
+    if (!VENUES.includes(leg.venue as (typeof VENUES)[number])) {
+      return `Unknown venue "${leg.venue}" in plan leg.`;
+    }
+    if (typeof leg.usd !== "number" || !Number.isFinite(leg.usd) || leg.usd <= 0) {
+      return `Plan leg "${leg.venue}" has an invalid usd amount.`;
+    }
+  }
+  return null;
+}
+
 /** Turn a plan's legs into MultiHopper estimate requests. A leg is routed in
  *  USDC from the agent wallet; the venue is recorded as the route's purpose
  *  (externalId), not as an on-chain hop — MultiHopper routes the value, the
@@ -193,32 +222,35 @@ async function handleEstimateRoutes(req: Request) {
   const body = await readBody(req);
   const plan = body.plan as AllocationPlan | undefined;
   const sourceOwner = typeof body.sourceOwner === "string" ? body.sourceOwner : "";
-  if (!plan || !Array.isArray(plan.legs) || plan.legs.length === 0) {
-    return json({ error: "plan (from the plan action) is required." }, 400);
-  }
+  const legProblem = validatePlanLegs(plan);
+  if (legProblem) return json({ error: legProblem }, 400);
   if (!isSolanaAddress(sourceOwner)) {
     return json({ error: "sourceOwner must be the agent wallet address." }, 400);
   }
   // Estimates are quotes only — safe in both modes. Amounts are USD here;
   // the live estimate prices the USDC amount in base units (6 decimals).
-  const results: unknown[] = [];
-  for (const leg of plan.legs) {
-    const amountRaw = String(Math.round(leg.usd * 1_000_000));
-    try {
-      const estimate = await mhEstimate(client, key, {
-        tokenMint: USDC_MINT,
-        amountRaw,
-        hops: 3,
-        destinationCount: 1,
-      });
-      results.push({ venue: leg.venue, usd: leg.usd, source: "live", estimate });
-    } catch (cause) {
-      if (cause instanceof MultihopperError) {
-        results.push({ venue: leg.venue, usd: leg.usd, source: "live", error: cause.message, code: cause.code });
-      } else throw cause;
-    }
-  }
-  return json({ mode: client.endpoint.mode, planId: plan.planId, legs: results });
+  // Legs are independent quotes, so they run concurrently instead of
+  // sequentially (was N × upstream latency, up to 5 × 15s timeout).
+  const results = await Promise.all(
+    plan!.legs.map(async (leg) => {
+      const amountRaw = String(Math.round(leg.usd * 1_000_000));
+      try {
+        const estimate = await mhEstimate(client, key, {
+          tokenMint: USDC_MINT,
+          amountRaw,
+          hops: 3,
+          destinationCount: 1,
+        });
+        return { venue: leg.venue, usd: leg.usd, source: "live", estimate };
+      } catch (cause) {
+        if (cause instanceof MultihopperError) {
+          return { venue: leg.venue, usd: leg.usd, source: "live", error: cause.message, code: cause.code };
+        }
+        throw cause;
+      }
+    }),
+  );
+  return json({ mode: client.endpoint.mode, planId: plan!.planId, legs: results });
 }
 
 async function handleCreateRoutes(req: Request) {
@@ -238,15 +270,16 @@ async function handleCreateRoutes(req: Request) {
   const plan = body.plan as AllocationPlan | undefined;
   const sourceOwner = typeof body.sourceOwner === "string" ? body.sourceOwner : "";
   const recipientWallet = typeof body.recipientWallet === "string" ? body.recipientWallet : "";
-  if (!plan || !Array.isArray(plan.legs) || plan.legs.length === 0) {
-    return json({ error: "plan (from the plan action) is required." }, 400);
-  }
+  const legProblem = validatePlanLegs(plan);
+  if (legProblem) return json({ error: legProblem }, 400);
   if (!isSolanaAddress(sourceOwner)) return json({ error: "sourceOwner must be the agent wallet address." }, 400);
   if (!isSolanaAddress(recipientWallet)) return json({ error: "recipientWallet must be a Solana wallet address." }, 400);
+  // Creates stay sequential (unlike estimates): each one has a side effect
+  // upstream, and per-leg errors are reported in order.
   const created: unknown[] = [];
-  for (const leg of plan.legs) {
+  for (const leg of plan!.legs) {
     const amountRaw = String(Math.round(leg.usd * 1_000_000));
-    const externalId = `${plan.planId}-${leg.venue}`;
+    const externalId = `${plan!.planId}-${leg.venue}`;
     try {
       const transfer = await mhCreate(
         client,
@@ -273,7 +306,7 @@ async function handleCreateRoutes(req: Request) {
   }
   return json(
     {
-      planId: plan.planId,
+      planId: plan!.planId,
       mode: client.endpoint.mode,
       routes: created,
       note: "Routes are created (planned) only. Nothing moves until the operator signs the prepare bundle with their own wallet and confirms.",

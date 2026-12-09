@@ -77,6 +77,8 @@ export interface AllocationPlan {
   legs: PlanLeg[];
   guardrails: Guardrails;
   checks: { name: string; passed: boolean; detail: string }[];
+  /** False when any check failed — the plan must not be executed as-is. */
+  allChecksPassed: boolean;
   createdAt: string;
 }
 
@@ -150,7 +152,26 @@ export function buildAllocationPlan(
       subRoutes,
     };
   });
+  // Rounding each leg to cents can drift the legs' sum away from
+  // deployableUsd (e.g. 33.33/33.33/33.34 of $80 sums to $79.99, leaving
+  // $0.01 unallocated and invisible). Fold the drift into the largest leg
+  // so the legs always sum to deployableUsd exactly, then re-derive that
+  // leg's split — a drift-adjusted leg can cross the per-tx ceiling.
+  const legSum = round2(legs.reduce((s, l) => s + l.usd, 0));
+  const drift = round2(deployableUsd - legSum);
+  if (drift !== 0 && legs.length > 0) {
+    const largest = legs.reduce((best, l) => (l.usd > best.usd ? l : best), legs[0]);
+    largest.usd = round2(largest.usd + drift);
+    largest.subRoutes = Math.max(1, Math.ceil(largest.usd / guardrails.maxPerTxUsd));
+    largest.withinPerTxCeiling = largest.subRoutes === 1;
+  }
   const routedUsd = round2(legs.reduce((s, l) => s + l.usd, 0));
+  // The per-transaction check tests the plan's actual numbers: the largest
+  // single sub-route across all legs must fit the ceiling. The old check
+  // (legs.every(l => l.subRoutes >= 1)) was tautological — subRoutes is
+  // max(1, ...) by construction, so it passed no matter what the split did.
+  const largestSubRouteUsd = Math.max(...legs.map((l) => l.usd / l.subRoutes));
+  const splitLegs = legs.filter((l) => l.subRoutes > 1).length;
   const checks = [
     {
       name: "Minimum funding",
@@ -164,10 +185,11 @@ export function buildAllocationPlan(
     },
     {
       name: "Per-transaction ceiling",
-      passed: legs.every((l) => l.subRoutes >= 1),
-      detail: legs.some((l) => l.subRoutes > 1)
-        ? `${legs.filter((l) => l.subRoutes > 1).length} leg(s) split into sub-routes so no single route exceeds $${guardrails.maxPerTxUsd}.`
-        : `Every leg fits the $${guardrails.maxPerTxUsd} per-transaction ceiling.`,
+      passed: largestSubRouteUsd <= guardrails.maxPerTxUsd + 1e-9,
+      detail:
+        splitLegs > 0
+          ? `${splitLegs} leg(s) split into sub-routes; largest single sub-route $${largestSubRouteUsd.toFixed(2)} vs $${guardrails.maxPerTxUsd} ceiling.`
+          : `Every leg fits the $${guardrails.maxPerTxUsd} per-transaction ceiling (largest sub-route $${largestSubRouteUsd.toFixed(2)}).`,
     },
     {
       name: "Single-venue cap",
@@ -176,7 +198,7 @@ export function buildAllocationPlan(
     },
     {
       name: "Reserve held",
-      passed: reserveUsd >= guardrails.minReserveUsd || totalUsd < guardrails.minReserveUsd,
+      passed: reserveUsd >= guardrails.minReserveUsd,
       detail: `$${reserveUsd} held unallocated as reserve.`,
     },
   ];
@@ -189,6 +211,7 @@ export function buildAllocationPlan(
     legs,
     guardrails,
     checks,
+    allChecksPassed: checks.every((c) => c.passed),
     createdAt: new Date().toISOString(),
   };
 }

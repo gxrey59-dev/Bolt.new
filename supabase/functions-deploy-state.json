@@ -124,14 +124,14 @@
    "note": "v1 had verify_jwt=true mismatching config.toml; v2 matches config.toml (false). Still needs task-6 read-only keys to return live data; persist/reconcile half not built."
   },
   "multihopper": {
-   "version": 1,
+   "version": 2,
    "status": "ACTIVE",
    "verify_jwt": false,
-   "updated_at": 1796842631604,
-   "ezbr_sha256": "2ecd4f1ba96ec8812372682a69b8a1e7c34ffe6a207762237daf19a4b06930f3",
+   "updated_at": 1796845195651,
+   "ezbr_sha256": "428838bf45db7ad7026f4f4d291c50f9594a62476823258777bdd9e53df0283e",
    "deployed": "2026-12-09",
    "migration": "20261209120000_multihopper_routes.sql applied; multihopper_routes table verified present",
-   "note": "Routed Solana payouts via MultiHopper (Build & Route Challenge). Key MULTIHOPPER_API_KEY not configured; estimate falls back to local fee math. Live create locked unless MULTIHOPPER_LIVE_ENABLED=true."
+   "note": "Routed Solana payouts via MultiHopper (Build & Route Challenge). Key MULTIHOPPER_API_KEY not configured; estimate falls back to local fee math. Live create locked unless MULTIHOPPER_LIVE_ENABLED=true. | v2 Dec 9 optimization fixes deployed."
   },
   "omni-superteam": {
    "version": 12,
@@ -143,33 +143,33 @@
    "note": "v12: agent-endpoint 401/403 now falls back to the public listings feed and reports keyValid, so a dead SUPERTEAM_API_KEY no longer breaks the scout. Key validity still unverified (needs an operator call to the status action)."
   },
   "capital-agent": {
-   "version": 1,
+   "version": 2,
    "status": "ACTIVE",
    "verify_jwt": false,
-   "updated_at": 1796843469780,
-   "ezbr_sha256": "59abc5eab224001d8a9e10941dfaa566a1691f29cdc9692377ca7205de8cce5e",
+   "updated_at": 1796845198402,
+   "ezbr_sha256": "57f04af53e7b9490b3dcb63c15fd7d1c4bd8c6803109d7261c4dc824200f1f57",
    "deployed": "2026-12-09",
    "migration": "20261209130000_capital_agent_plans.sql applied; capital_agent_plans table verified present",
-   "note": "OOBE autonomous capital agent (Steve Capital challenge). Operator-gated; simulation by default; live double-locked behind CAPITAL_AGENT_LIVE_ENABLED + MULTIHOPPER_LIVE_ENABLED + confirmLive. MultiHopper client copied locally (flat deploy bundle). Code alone does not qualify for OOBE \u2014 needs Steve Capital deploy + >=20 USDC funding + Arena XP + social posts (Popeye-only)."
+   "note": "OOBE autonomous capital agent (Steve Capital challenge). Operator-gated; simulation by default; live double-locked behind CAPITAL_AGENT_LIVE_ENABLED + MULTIHOPPER_LIVE_ENABLED + confirmLive. MultiHopper client copied locally (flat deploy bundle). Code alone does not qualify for OOBE \u2014 needs Steve Capital deploy + >=20 USDC funding + Arena XP + social posts (Popeye-only). | v2 Dec 9 optimization fixes deployed."
   },
   "rent-reclaim-bot": {
-   "version": 1,
+   "version": 2,
    "status": "ACTIVE",
    "verify_jwt": false,
-   "updated_at": 1796843486722,
-   "ezbr_sha256": "bff54d8836d6c56df7327a87366f006fda1279a96da9a43f16ae30002fada299",
+   "updated_at": 1796845202653,
+   "ezbr_sha256": "c91b4c9a9e859d2ed61d7af3e4a00545a419b3b365161fdfdf4558436b46af13",
    "deployed": "2026-12-09",
    "migration": "20261209130000_capital_agent_plans.sql applied; rent_reclaim_scans + rent_reclaim_items tables verified present",
-   "note": "Kora rent-reclaim bot. WARNING: the Kora Earn listing is CONCLUDED (winners announced Feb 14, 2026) \u2014 do not submit. Built as a working tool anyway. Operator-gated; live reclaim double-locked. Only owner/close-authority can close an account; user-owned accounts reported needs-review, never touched."
+   "note": "Kora rent-reclaim bot. WARNING: the Kora Earn listing is CONCLUDED (winners announced Feb 14, 2026) \u2014 do not submit. Built as a working tool anyway. Operator-gated; live reclaim double-locked. Only owner/close-authority can close an account; user-owned accounts reported needs-review, never touched. | v2 Dec 9 optimization fixes deployed."
   },
   "coingecko-price": {
-   "version": 1,
+   "version": 2,
    "status": "ACTIVE",
    "verify_jwt": false,
-   "updated_at": 1796843476038,
-   "ezbr_sha256": "1d3a88f7553d5a877c8815a2f30c77aeab77bfd07d158b4885b5ab01c37330ec",
+   "updated_at": 1796845204689,
+   "ezbr_sha256": "75d5f1fca663a1521b152fd58abf047bb323766f8af81b64287dd4b0c438f35d",
    "deployed": "2026-12-09",
-   "note": "CoinGecko execution-quality price check for routed payouts (Long Tail hackathon: CoinGecko data core to the product). Free public API, no key; on-demand only (free-tier rate limit). Wired into MultiHopperPanel estimator. Long Tail still needs Popeye's Analyst key form by Dec 12 23:59 UTC + demo video + his submission by Dec 15."
+   "note": "CoinGecko execution-quality price check for routed payouts (Long Tail hackathon: CoinGecko data core to the product). Free public API, no key; on-demand only (free-tier rate limit). Wired into MultiHopperPanel estimator. Long Tail still needs Popeye's Analyst key form by Dec 12 23:59 UTC + demo video + his submission by Dec 15. | v2 Dec 9 optimization fixes deployed."
   }
  }
 }

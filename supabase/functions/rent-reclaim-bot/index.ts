@@ -36,6 +36,7 @@ import {
   summarizeScan,
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
+  type ParsedTokenAccount,
   type ScannedAccount,
 } from "./rent.ts";
 import {
@@ -47,6 +48,7 @@ import {
   rentExemptMinimum,
   SolanaRpcError,
   type Network,
+  type RpcProgramAccount,
 } from "./solana.ts";
 import { mhReclaimConfirm, mhReclaimPrepare } from "./reclaim.ts";
 import { isSolanaAddress } from "./fees.ts";
@@ -143,19 +145,41 @@ async function handleScan(req: Request) {
     ]);
     const accounts: ScannedAccount[] = [];
     const sliced = programAccounts.slice(0, MAX_SCAN_ACCOUNTS);
+    const parsedEntries: { entry: RpcProgramAccount; program: ScannedAccount["program"]; parsed: ParsedTokenAccount }[] = [];
     for (const entry of sliced) {
-      const program = entry.account.owner === TOKEN_2022_PROGRAM_ID ? "token-2022" : "spl-token";
-      const bytes = decodeBase64(entry.account.data[0]);
-      const parsed = parseTokenAccount(bytes);
+      const parsed = parseTokenAccount(decodeBase64(entry.account.data[0]));
       if (!parsed) continue;
-      let lastActivity: number | null = null;
-      if (parsed.tokenBalanceRaw === 0n) {
-        try {
-          lastActivity = await daysSinceLastActivity(network, entry.pubkey);
-        } catch {
-          lastActivity = null;
-        }
-      }
+      parsedEntries.push({
+        entry,
+        program: entry.account.owner === TOKEN_2022_PROGRAM_ID ? "token-2022" : "spl-token",
+        parsed,
+      });
+    }
+    // Last-activity lookups are one RPC call per zero-balance account and
+    // used to run sequentially (N × ~200-500ms each — a 100-account scan
+    // could take close to a minute). They are independent reads, so run
+    // them in batches of 5; a single lookup failing still yields null
+    // (unknown activity -> needs-review), never a failed scan.
+    const ACTIVITY_CONCURRENCY = 5;
+    const lastActivities = new Map<string, number | null>();
+    const zeroBalance = parsedEntries.filter((p) => p.parsed.tokenBalanceRaw === 0n);
+    for (let i = 0; i < zeroBalance.length; i += ACTIVITY_CONCURRENCY) {
+      const batch = zeroBalance.slice(i, i + ACTIVITY_CONCURRENCY);
+      const results = await Promise.all(
+        batch.map(async (p) => {
+          try {
+            return await daysSinceLastActivity(network, p.entry.pubkey);
+          } catch {
+            return null;
+          }
+        }),
+      );
+      batch.forEach((p, j) => lastActivities.set(p.entry.pubkey, results[j]));
+    }
+    for (const { entry, program, parsed } of parsedEntries) {
+      const lastActivity = parsed.tokenBalanceRaw === 0n
+        ? (lastActivities.get(entry.pubkey) ?? null)
+        : null;
       accounts.push(
         classifyAccount(parsed, entry.pubkey, program, wallet, entry.account.lamports, lastActivity),
       );

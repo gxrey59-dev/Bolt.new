@@ -77,6 +77,17 @@ Nothing here guarantees revenue. See the revenue-certainty ranking at the end.
 
 ## Revenue-certainty ranking (most certain first)
 
+**Dec 9, 2026 update (verified from the official campaign page
+https://business.multihopper.com/build-and-route/): the MultiHopper
+measurement window was Oct 21–Nov 30, 2026. December 2026 volume does NOT
+count toward the $100,000 entry bar, and submissions stay open until Jan 11,
+2027 only for products that already hit $100k in that window. This app had
+$0 volume in the window, so the $50k prize is unreachable — do not optimize
+for winning it. The live MultiHopper money path is the 0.25% integrator
+share per route (rank 2 below), which still pays on real volume whenever it
+happens. The cockpit's challenge card now says this instead of showing a
+progress bar toward the bar.
+
 1. **Stripe sales (RISE $75 / $500 / $25 offers) — CERTAIN on sale.**
    Money is paid by a buyer at checkout; no judge, no volume bar, no
    competition. What has to happen: a buyer must find the shop and pay.

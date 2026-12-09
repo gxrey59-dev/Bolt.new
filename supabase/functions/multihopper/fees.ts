@@ -33,7 +33,20 @@ export const CHALLENGE = {
   maxPoolUsd: 50000,
   qualifyingVolumeUsd: 100000,
   integratorShareBps: INTEGRATOR_SHARE_BPS,
+  // Verified 2026-12-09 from https://business.multihopper.com/build-and-route/:
+  // the measurement window was Oct 21–Nov 30, 2026. Volume routed in
+  // December 2026 does NOT count toward the $100k entry bar, and submissions
+  // stay open only for products that already hit $100k in that window. This
+  // app had $0 window volume, so the prize is unreachable — the live money
+  // path is the 0.25% integrator share per route, which still pays.
+  measurementWindow: "2026-10-21 to 2026-11-30",
+  measurementWindowClosed: true,
 } as const;
+
+// Minimum principal for a native-SOL route, lamports (OpenAPI FeeEstimate.sol
+// minTransferAmountLamports): the first hop must wrap at least the wSOL
+// rent-exempt floor. 0 for SPL routes.
+export const SOL_MIN_TRANSFER_LAMPORTS = 2_039_280n;
 
 export type MultihopperMode = "test" | "live";
 
@@ -96,14 +109,34 @@ export interface LocalFeeEstimate {
 }
 
 /** Exact local math for the percentage half of the fee. The flat per-hop
- *  charge is deliberately not invented — see flatFeeNote. */
+ *  charge is deliberately not invented — see flatFeeNote.
+ *
+ *  The API computes the percent fee on the POST-fee hop amount, not the
+ *  gross amount (OpenAPI FeeEstimate: percentFeeRaw =
+ *  floor(hopAmountRaw × percentFeeBps / 10000), verified against the spec's
+ *  own example numbers 2026-12-09). So the fee is the fixed point of
+ *  fee = floor((amount - fee) × 50 / 10000), solved by iterating from the
+ *  gross-amount fee until stable (a contraction, ~200x error shrink per
+ *  step; 2-3 steps for normal amounts, up to ~7 for u64-max amounts).
+ *  Charging the fee on the gross amount instead overstates it by ~0.5% of
+ *  the fee (1 SOL: 5,000,000 vs the correct 4,975,124 lamports) and
+ *  overstates the integrator share the same way. The integrator share is
+ *  half the percent fee, floor(fee / 2). */
 export function localFeeEstimate(
   amountRaw: string,
   hops: number,
 ): LocalFeeEstimate {
   const amount = BigInt(amountRaw);
-  const percentFee = (amount * BigInt(PERCENT_FEE_BPS)) / 10000n;
-  const integratorShare = (amount * BigInt(INTEGRATOR_SHARE_BPS)) / 10000n;
+  let percentFee = (amount * BigInt(PERCENT_FEE_BPS)) / 10000n;
+  // Fixed-point iteration: each step shrinks the error ~200x, but for a
+  // u64-max amount the starting error is ~4.6e14 lamports, so it needs up
+  // to 7 steps to converge — the loop runs until stable, capped at 10.
+  for (let i = 0; i < 10; i++) {
+    const next = ((amount - percentFee) * BigInt(PERCENT_FEE_BPS)) / 10000n;
+    if (next === percentFee) break;
+    percentFee = next;
+  }
+  const integratorShare = percentFee / 2n;
   const hopAmount = amount - percentFee;
   return {
     source: "local",
@@ -141,6 +174,18 @@ export function validateRouteInput(input: RouteInput): string | null {
   if (!isSolanaAddress(input.tokenMint)) return "tokenMint is not a Solana mint address.";
   if (!isU64String(input.amountRaw)) return "amountRaw must be a positive integer string (base units).";
   if (!isSolanaAddress(input.sourceOwner)) return "sourceOwner is not a Solana wallet address.";
+  if (input.tokenDecimals !== undefined) {
+    if (!Number.isInteger(input.tokenDecimals) || input.tokenDecimals < 0 || input.tokenDecimals > 18) {
+      return "tokenDecimals must be an integer from 0 to 18.";
+    }
+  }
+  // Native-SOL routes need at least the wSOL rent-exempt floor as principal
+  // (OpenAPI FeeEstimate.sol minTransferAmountLamports); SPL routes have no
+  // minimum. Checked here so a too-small SOL route fails fast instead of
+  // failing upstream after the estimate looked fine.
+  if (input.tokenMint === SOL_MINT && BigInt(input.amountRaw) < SOL_MIN_TRANSFER_LAMPORTS) {
+    return `SOL routes need at least ${SOL_MIN_TRANSFER_LAMPORTS} lamports (0.00203928 SOL) as principal.`;
+  }
   const hops = input.hops ?? 3;
   if (!Number.isInteger(hops) || hops < 3 || hops > 10) {
     return "hops must be an integer from 3 to 10.";

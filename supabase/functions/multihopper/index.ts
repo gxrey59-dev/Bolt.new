@@ -26,6 +26,7 @@ import {
   CHALLENGE,
   SOL_MINT,
   amountRawToTokens,
+  isSolanaAddress,
   localFeeEstimate,
   resolveEndpoint,
   validateRouteInput,
@@ -116,6 +117,8 @@ function challengeFacts() {
     maxPoolUsd: CHALLENGE.maxPoolUsd,
     qualifyingVolumeUsd: CHALLENGE.qualifyingVolumeUsd,
     integratorShareBps: CHALLENGE.integratorShareBps,
+    measurementWindow: CHALLENGE.measurementWindow,
+    measurementWindowClosed: CHALLENGE.measurementWindowClosed,
   };
 }
 
@@ -149,11 +152,25 @@ async function handleEstimate(req: Request) {
   const hops = typeof body.hops === "number" ? body.hops : 3;
   const destinationCount = typeof body.destinationCount === "number" ? body.destinationCount : 1;
   const arrivalSeconds = typeof body.arrivalSeconds === "number" ? body.arrivalSeconds : undefined;
-  if (!/^[0-9]+$/.test(amountRaw) || BigInt(amountRaw) <= 0n) {
-    return json({ error: "amountRaw must be a positive integer string (base units)." }, 400);
+  // Validate the estimate request the same way the API will (OpenAPI
+  // EstimateFeeRequest): previously only amountRaw/hops were checked, so a
+  // bad mint, a 0/negative destinationCount, or an out-of-range
+  // arrivalSeconds sailed through to the live API (or silently priced
+  // local math for a nonexistent mint).
+  if (!isSolanaAddress(tokenMint)) {
+    return json({ error: "tokenMint is not a Solana mint address." }, 400);
+  }
+  if (!/^[0-9]+$/.test(amountRaw) || BigInt(amountRaw) <= 0n || BigInt(amountRaw) > 18446744073709551615n) {
+    return json({ error: "amountRaw must be a positive integer string (base units, u64)." }, 400);
   }
   if (!Number.isInteger(hops) || hops < 3 || hops > 10) {
     return json({ error: "hops must be an integer from 3 to 10." }, 400);
+  }
+  if (!Number.isInteger(destinationCount) || destinationCount < 1 || destinationCount > 20) {
+    return json({ error: "destinationCount must be an integer from 1 to 20." }, 400);
+  }
+  if (arrivalSeconds !== undefined && (!Number.isInteger(arrivalSeconds) || arrivalSeconds < 60 || arrivalSeconds > 2592000)) {
+    return json({ error: "arrivalSeconds must be between 60 and 2592000 (30 days)." }, 400);
   }
   const key = readKey();
   const client = key ? buildClient(key) : null;
@@ -369,8 +386,16 @@ async function handleChains() {
   const client = key ? buildClient(key) : null;
   if (!client) return notConfigured();
   try {
-    const [chains, hopLibrary] = await Promise.all([mhChains(client, key), mhHopLibrary(client, key)]);
-    return json({ mode: client.endpoint.mode, chains, hopLibrary });
+    // Partial results, not all-or-nothing: previously one failing call
+    // (usually the hop library) took the chains list down with it.
+    const [chains, hopLibrary] = await Promise.allSettled([mhChains(client, key), mhHopLibrary(client, key)]);
+    return json({
+      mode: client.endpoint.mode,
+      chains: chains.status === "fulfilled" ? chains.value : null,
+      chainsError: chains.status === "rejected" ? String((chains.reason as Error)?.message ?? chains.reason) : null,
+      hopLibrary: hopLibrary.status === "fulfilled" ? hopLibrary.value : null,
+      hopLibraryError: hopLibrary.status === "rejected" ? String((hopLibrary.reason as Error)?.message ?? hopLibrary.reason) : null,
+    });
   } catch (cause) {
     if (cause instanceof MultihopperError) return json({ error: cause.message, code: cause.code }, cause.status);
     throw cause;

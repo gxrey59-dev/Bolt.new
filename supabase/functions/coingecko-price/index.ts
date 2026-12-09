@@ -70,7 +70,8 @@ interface CoinGeckoPriceMap {
 
 async function fetchPrices(ids: string[]): Promise<{ prices: CoinGeckoPriceMap; fetchedAt: string }> {
   const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids.join(","))}&vs_currencies=usd`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  // Timeout: previously a hung CoinGecko call hung the whole function.
+  const res = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
   if (res.status === 429) {
     throw new Error("CoinGecko rate limit hit (free tier) — wait a minute and retry.");
   }
@@ -102,9 +103,17 @@ Deno.serve(async (req) => {
       const amount = Number(body.amount);
       const fee = Number(body.fee);
       const received = Number(body.received);
+      // Validate BEFORE spending a rate-limited CoinGecko call: previously
+      // a negative amount (or fee > amount) fetched the price first and
+      // then failed with a 500 from checkRoute's throw.
       if (![amount, fee, received].every((n) => Number.isFinite(n))) {
         return json({ error: "amount, fee and received must be numbers" }, 400);
       }
+      if (amount <= 0) return json({ error: "amount must be a positive number" }, 400);
+      if (fee < 0) return json({ error: "fee must be a non-negative number" }, 400);
+      if (received < 0) return json({ error: "received must be a non-negative number" }, 400);
+      if (fee > amount) return json({ error: "fee cannot exceed amount" }, 400);
+      if (received > amount) return json({ error: "received cannot exceed amount" }, 400);
       const { prices, fetchedAt } = await fetchPrices([id]);
       const midUsd = prices[id]?.usd;
       if (typeof midUsd !== "number" || midUsd <= 0) {

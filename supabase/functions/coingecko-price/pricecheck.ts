@@ -24,8 +24,15 @@ export interface RouteCheckResult {
   receivedPctOfValue: number;
   /** Expected fee at the 0.5% MultiHopper rate, in USD. */
   expectedFeeUsd: number;
-  /** |actual fee - expected fee| in USD — should be ~0 for a clean route. */
+  /** |actual fee - expected fee| in USD. This is NOT ~0 for a clean route:
+   *  it equals the route's flat per-hop charges (plus rounding) in USD —
+   *  the percent fee is 0.5% by construction, the flat charge sits on top.
+   *  ~0 only means the route had no flat fees at all. See flatFeeUsd. */
   feeDeviationUsd: number;
+  /** Flat per-hop charges above the 0.5% rate, in USD. Same value as
+   *  feeDeviationUsd, under the honest name: for a clean route this is the
+   *  tiered per-hop charge priced by the live estimate, not an error. */
+  flatFeeUsd: number;
 }
 
 export function checkRoute(input: RouteCheckInput): RouteCheckResult {
@@ -34,10 +41,13 @@ export function checkRoute(input: RouteCheckInput): RouteCheckResult {
   if (!Number.isFinite(fee) || fee < 0) throw new Error("fee must be a non-negative number");
   if (!Number.isFinite(received) || received < 0) throw new Error("received must be a non-negative number");
   if (!Number.isFinite(midUsd) || midUsd <= 0) throw new Error("midUsd must be a positive number");
+  if (fee > amount) throw new Error("fee cannot exceed amount");
+  if (received > amount) throw new Error("received cannot exceed amount");
   const amountUsd = amount * midUsd;
   const feeUsd = fee * midUsd;
   const receivedUsd = received * midUsd;
   const expectedFeeUsd = amountUsd * 0.005;
+  const feeDeviationUsd = Math.abs(feeUsd - expectedFeeUsd);
   return {
     token,
     amountUsd,
@@ -46,7 +56,8 @@ export function checkRoute(input: RouteCheckInput): RouteCheckResult {
     feePctOfValue: (feeUsd / amountUsd) * 100,
     receivedPctOfValue: (receivedUsd / amountUsd) * 100,
     expectedFeeUsd,
-    feeDeviationUsd: Math.abs(feeUsd - expectedFeeUsd),
+    feeDeviationUsd,
+    flatFeeUsd: feeDeviationUsd,
   };
 }
 

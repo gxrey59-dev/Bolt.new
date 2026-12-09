@@ -44,6 +44,7 @@ interface AllocationPlan {
   legs: PlanLeg[];
   guardrails: { maxPerTxUsd: number; max24hUsd: number; maxSingleVenuePct: number; minReserveUsd: number };
   checks: PlanCheck[];
+  allChecksPassed?: boolean;
 }
 
 interface Status {
@@ -108,8 +109,10 @@ export default function CapitalAgentPanel() {
         body: JSON.stringify({ totalUsd: Number(totalUsd), allocations }),
       });
       const data = await res.json();
+      // A plan that fails a guardrail comes back as 422 WITH the plan, so
+      // the failed checks stay visible instead of the plan being dropped.
+      if (data.plan) setPlan(data.plan as AllocationPlan);
       if (!res.ok) throw new Error(data.error ?? 'Plan could not be built.');
-      setPlan(data.plan as AllocationPlan);
     } catch (cause) {
       setPlanError(cause instanceof Error ? cause.message : 'Plan could not be built.');
     } finally {
@@ -248,6 +251,13 @@ export default function CapitalAgentPanel() {
                 Plan {plan.planId} · ${plan.totalUsd} total · ${plan.deployableUsd} deployable · $
                 {plan.reserveUsd} reserve · {plan.mode}
               </p>
+              {plan.allChecksPassed === false && (
+                <p role="alert" className="mt-2 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-300">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  This plan violates a guardrail (see the failed check below) — it is shown for
+                  review only and must not be executed as-is. Lower the total or re-balance the legs.
+                </p>
+              )}
               <div className="mt-3 space-y-1">
                 {plan.legs.map((leg) => (
                   <div key={leg.venue} className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-xs hover:bg-zinc-800/40">

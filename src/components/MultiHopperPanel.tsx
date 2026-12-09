@@ -26,6 +26,8 @@ interface ChallengeFacts {
   qualifyingVolumeUsd: number;
   integratorShareBps: number;
   listingUrl: string;
+  measurementWindow?: string;
+  measurementWindowClosed?: boolean;
 }
 
 interface UsageSummary {
@@ -112,22 +114,36 @@ export default function MultiHopperPanel() {
   const [prepareResult, setPrepareResult] = useState<Record<string, unknown> | null>(null);
 
   const load = useCallback(async () => {
-    try {
-      const res = await operatorFetch('multihopper?action=status');
-      if (!res.ok) throw new Error('Status could not be loaded.');
-      setStatus(await res.json());
-      setStatusError('');
-    } catch (e) {
-      setStatusError(e instanceof Error ? e.message : 'Status failed.');
+    // Status and routes are independent — fetch concurrently instead of
+    // sequentially (was 2 × round-trip on every mount and 60s refresh).
+    const [statusRes, routesRes] = await Promise.allSettled([
+      operatorFetch('multihopper?action=status'),
+      operatorFetch('multihopper?action=list'),
+    ]);
+    if (statusRes.status === 'fulfilled') {
+      try {
+        const res = statusRes.value;
+        if (!res.ok) throw new Error('Status could not be loaded.');
+        setStatus(await res.json());
+        setStatusError('');
+      } catch (e) {
+        setStatusError(e instanceof Error ? e.message : 'Status failed.');
+      }
+    } else {
+      setStatusError(statusRes.reason instanceof Error ? statusRes.reason.message : 'Status failed.');
     }
-    try {
-      const res = await operatorFetch('multihopper?action=list');
-      if (!res.ok) throw new Error('Routes could not be loaded.');
-      const data = await res.json();
-      setRoutes(Array.isArray(data.routes) ? data.routes : []);
-      setRoutesError('');
-    } catch (e) {
-      setRoutesError(e instanceof Error ? e.message : 'Routes failed.');
+    if (routesRes.status === 'fulfilled') {
+      try {
+        const res = routesRes.value;
+        if (!res.ok) throw new Error('Routes could not be loaded.');
+        const data = await res.json();
+        setRoutes(Array.isArray(data.routes) ? data.routes : []);
+        setRoutesError('');
+      } catch (e) {
+        setRoutesError(e instanceof Error ? e.message : 'Routes failed.');
+      }
+    } else {
+      setRoutesError(routesRes.reason instanceof Error ? routesRes.reason.message : 'Routes failed.');
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -168,8 +184,21 @@ export default function MultiHopperPanel() {
   async function runPriceCheck() {
     const est = estimate?.estimate as { percentFeeRaw?: string; hopAmountRaw?: string } | undefined;
     const amt = Number(amount);
-    if (!est?.percentFeeRaw || !est?.hopAmountRaw || !Number.isFinite(amt) || amt <= 0) {
+    if (!est?.hopAmountRaw || !amountRaw || !Number.isFinite(amt) || amt <= 0) {
       setPriceCheckError('Run an estimate first.');
+      return;
+    }
+    // Total fee = amount − received, in base units. That includes the flat
+    // per-hop charge on live estimates; passing percentFeeRaw alone
+    // understated the fee by the flat charge (and made the CoinGecko
+    // "fee vs 0.5%" deviation look like an error instead of the hop fees).
+    let feeTokens: number;
+    let receivedTokens: number;
+    try {
+      feeTokens = Number(BigInt(amountRaw) - BigInt(est.hopAmountRaw)) / 10 ** decimals;
+      receivedTokens = Number(BigInt(est.hopAmountRaw)) / 10 ** decimals;
+    } catch {
+      setPriceCheckError('Estimate amounts could not be read — run the estimate again.');
       return;
     }
     setPriceChecking(true);
@@ -181,8 +210,8 @@ export default function MultiHopperPanel() {
         body: JSON.stringify({
           token,
           amount: amt,
-          fee: Number(est.percentFeeRaw) / 10 ** decimals,
-          received: Number(est.hopAmountRaw) / 10 ** decimals,
+          fee: feeTokens,
+          received: receivedTokens,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -211,12 +240,26 @@ export default function MultiHopperPanel() {
     if (!multiDest && !recipient) { setCreateError('Enter a recipient wallet.'); return; }
     setCreating(true);
     try {
+      // Validate destination amounts up front: Number('') is 0 and
+      // BigInt(NaN) throws, so an empty or garbage amount used to reach
+      // the API call and fail there with a generic "Create failed."
       const destRaw = multiDest
-        ? destinations!.map((d) => ({
-          wallet: d.wallet.trim(),
-          amountRaw: BigInt(Math.round(Number(d.amount) * 10 ** decimals)).toString(),
-        }))
+        ? destinations!.map((d) => {
+          const n = Number(d.amount);
+          if (!d.wallet.trim()) throw new Error('Every destination needs a wallet address.');
+          if (!Number.isFinite(n) || n <= 0) throw new Error(`Destination ${d.wallet.trim()} needs a positive amount.`);
+          return {
+            wallet: d.wallet.trim(),
+            amountRaw: BigInt(Math.round(n * 10 ** decimals)).toString(),
+          };
+        })
         : undefined;
+      if (destRaw) {
+        const shareSum = destRaw.reduce((s, d) => s + BigInt(d.amountRaw), 0n);
+        if (shareSum !== BigInt(amountRaw)) {
+          throw new Error('Destination shares must sum to the amount exactly.');
+        }
+      }
       const res = await operatorFetch('multihopper?action=create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -269,8 +312,8 @@ export default function MultiHopperPanel() {
       : <span className="rounded-full bg-amber-500/15 px-3 py-1 text-[11px] font-semibold text-amber-400">Not configured</span>;
 
   const volumeSol = lamportsToSol(status?.usage?.totalVolumeRaw);
-  const volumePct = Math.min(100, (volumeSol * 60.52 / QUALIFYING_VOLUME_USD) * 100);
   const feesEarnedSol = ((status?.usage?.totalFlatFeeEarned ?? 0) / 1e9).toFixed(6);
+  const windowClosed = status?.challenge.measurementWindowClosed === true;
 
   const est = estimate?.estimate as Record<string, unknown> | undefined;
   const fee = est as { percentFeeRaw?: string; integratorPercentShare?: string; hopAmountRaw?: string; percentFeeBps?: number; flatFeeNote?: string } | undefined;
@@ -302,14 +345,13 @@ export default function MultiHopperPanel() {
           </div>
           <div className="mt-3">
             <div className="flex justify-between text-[11px] text-zinc-500">
-              <span>Qualifying volume: ${QUALIFYING_VOLUME_USD.toLocaleString()} to enter</span>
-              <span>{volumeSol.toFixed(4)} SOL routed · {feesEarnedSol} SOL earned</span>
-            </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-zinc-800">
-              <div className="h-full bg-cyan-500" style={{ width: `${Math.max(volumePct, volumeSol > 0 ? 1 : 0)}%` }} />
+              <span>Routed to date: {volumeSol.toFixed(4)} SOL</span>
+              <span>{feesEarnedSol} SOL earned</span>
             </div>
             <p className="mt-1 text-[11px] text-zinc-500">
-              {volumePct.toFixed(1)}% of the bar (SOL at $60.52 for display only — MultiHopper measures qualifying volume from collected fees). No volume yet: the prize needs real users routing real money, and that bar is not manufactured.
+              {windowClosed
+                ? `The challenge measurement window (${status?.challenge.measurementWindow ?? 'Oct 21–Nov 30, 2026'}) is closed — volume routed now does not count toward the $${QUALIFYING_VOLUME_USD.toLocaleString()} prize bar, and the prize is out of reach at $0 window volume. What still pays is the 0.25% integrator share on every route, which MultiHopper measures from collected fees.`
+                : `${volumeSol.toFixed(4)} SOL routed. The prize needs real users routing real money, and that bar is not manufactured.`}
             </p>
           </div>
         </div>
@@ -379,7 +421,7 @@ export default function MultiHopperPanel() {
                   <div><p className="text-zinc-500">{token} mid (CoinGecko)</p><p className="font-mono text-zinc-200">${Number(priceCheck.midUsd).toFixed(token === 'USDC' ? 4 : 2)}</p></div>
                   <div><p className="text-zinc-500">Routed value</p><p className="font-mono text-zinc-200">${check.amountUsd.toFixed(2)}</p></div>
                   <div><p className="text-zinc-500">Fee in USD</p><p className="font-mono text-zinc-200">${check.feeUsd.toFixed(4)} ({check.feePctOfValue.toFixed(2)}% of value)</p></div>
-                  <div><p className="text-zinc-500">Fee vs 0.5% expected</p><p className={`font-mono ${check.feeDeviationUsd < 0.01 ? 'text-emerald-400' : 'text-amber-300'}`}>${check.feeDeviationUsd.toFixed(4)} off</p></div>
+                  <div><p className="text-zinc-500">Flat hop fees (above 0.5%)</p><p className={`font-mono ${Number(check.flatFeeUsd ?? check.feeDeviationUsd) < 0.01 ? 'text-emerald-400' : 'text-amber-300'}`}>${Number(check.flatFeeUsd ?? check.feeDeviationUsd).toFixed(4)}</p></div>
                   <p className="col-span-2 text-[11px] text-zinc-500 sm:col-span-4">Recipient receives ${check.receivedUsd.toFixed(2)} ({check.receivedPctOfValue.toFixed(2)}% of value) · priced {typeof priceCheck.fetchedAt === 'string' ? new Date(priceCheck.fetchedAt).toLocaleTimeString() : '—'}</p>
                 </div>
               );

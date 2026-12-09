@@ -70,26 +70,27 @@ export interface RpcProgramAccount {
 
 /** All token accounts (SPL + Token-2022) whose owner is `wallet`.
  *  Uses getProgramAccounts with a memcmp filter on the owner field
- *  (offset 32 in the 165-byte account layout). */
+ *  (offset 32 in the 165-byte account layout). The two program scans are
+ *  independent, so they run concurrently instead of sequentially. */
 export async function getTokenAccountsByOwner(
   network: Network,
   wallet: string,
 ): Promise<RpcProgramAccount[]> {
-  const out: RpcProgramAccount[] = [];
-  for (const programId of [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID]) {
-    const accounts = await rpcCall<RpcProgramAccount[]>(network, "getProgramAccounts", [
-      programId,
-      {
-        encoding: "base64",
-        filters: [
-          { dataSize: TOKEN_ACCOUNT_SIZE },
-          { memcmp: { offset: 32, bytes: wallet } },
-        ],
-      },
-    ]);
-    out.push(...(accounts ?? []));
-  }
-  return out;
+  const perProgram = await Promise.all(
+    [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID].map((programId) =>
+      rpcCall<RpcProgramAccount[]>(network, "getProgramAccounts", [
+        programId,
+        {
+          encoding: "base64",
+          filters: [
+            { dataSize: TOKEN_ACCOUNT_SIZE },
+            { memcmp: { offset: 32, bytes: wallet } },
+          ],
+        },
+      ]),
+    ),
+  );
+  return perProgram.flatMap((accounts) => accounts ?? []);
 }
 
 /** Raw account info (null when the account does not exist / is closed). */

@@ -36,16 +36,30 @@ test("amountRawToTokens converts without float error", () => {
   assert.equal(amountRawToTokens("890880", 9), "0.00089088");
 });
 
-test("localFeeEstimate charges exactly 0.5% and keeps 0.25% for the integrator", () => {
+test("localFeeEstimate charges 0.5% on the post-fee hop amount, per the API spec", () => {
+  // OpenAPI FeeEstimate: percentFeeRaw = floor(hopAmountRaw × 50 / 10000).
+  // The fee is the fixed point of fee = floor((amount - fee) × 50 / 10000),
+  // not 0.5% of the gross amount (that overstated the fee by 25,000
+  // lamports on 1 SOL and the integrator share with it).
   const est = localFeeEstimate("1000000000", 3);
   assert.equal(est.source, "local");
   assert.equal(est.percentFeeBps, 50);
-  assert.equal(est.percentFeeRaw, "5000000");
-  assert.equal(est.integratorPercentShare, "2500000");
-  assert.equal(est.hopAmountRaw, "995000000");
-  assert.equal(est.recipientReceivesRaw, "995000000");
+  assert.equal(est.percentFeeRaw, "4975124");
+  assert.equal(est.integratorPercentShare, "2487562");
+  assert.equal(est.hopAmountRaw, "995024876");
+  assert.equal(est.recipientReceivesRaw, "995024876");
   assert.equal(est.flatFeeLamports, null);
   assert.match(est.flatFeeNote, /live estimate/);
+});
+
+test("localFeeEstimate matches the API fee formula at any amount", () => {
+  for (const amountRaw of ["1", "19999", "2039280", "1000000", "123456789", "1000000000", "18446744073709551615"]) {
+    const est = localFeeEstimate(amountRaw, 3);
+    const hop = BigInt(est.hopAmountRaw);
+    assert.equal(est.percentFeeRaw, ((hop * 50n) / 10000n).toString(), `fee formula for ${amountRaw}`);
+    assert.equal(est.integratorPercentShare, (BigInt(est.percentFeeRaw) / 2n).toString(), `share for ${amountRaw}`);
+    assert.equal((hop + BigInt(est.percentFeeRaw)).toString(), amountRaw, `hop + fee = amount for ${amountRaw}`);
+  }
 });
 
 test("validateRouteInput accepts a valid single-recipient route", () => {
@@ -119,6 +133,7 @@ test("validateRouteInput rejects bad inputs", () => {
   assert.match(
     validateRouteInput({
       ...base,
+      amountRaw: "21000000",
       recipientWallet: undefined,
       destinations: Array.from({ length: 21 }, (_, i) => ({
         wallet: `7wqP9wt5yWQ7Mzf1J8Q4J7gY9E1eP8x5NsQmY1rN2d${i % 10}G`,
@@ -129,17 +144,57 @@ test("validateRouteInput rejects bad inputs", () => {
   );
 });
 
-test("validateRouteInput enforces the SOL rent-exempt minimum per destination", () => {
-  // 0.001 SOL total; after the 0.5% fee each 50% share is ~0.0004975 SOL,
-  // below the 0.00089088 rent-exempt minimum.
+test("validateRouteInput enforces the SOL minimum principal", () => {
+  // Below the 2,039,280-lamport wSOL floor: fails fast here instead of
+  // failing upstream after the estimate looked fine.
   assert.match(
     validateRouteInput({
       tokenMint: SOL_MINT,
       amountRaw: "1000000",
       sourceOwner: WALLET_A,
+      recipientWallet: WALLET_B,
+      hops: 3,
+    }) ?? "",
+    /at least 2039280/,
+  );
+  // Exactly at the floor: accepted.
+  assert.equal(
+    validateRouteInput({
+      tokenMint: SOL_MINT,
+      amountRaw: "2039280",
+      sourceOwner: WALLET_A,
+      recipientWallet: WALLET_B,
+      hops: 3,
+    }),
+    null,
+  );
+});
+
+test("validateRouteInput rejects out-of-range tokenDecimals", () => {
+  const base = {
+    tokenMint: SOL_MINT,
+    amountRaw: "1000000000",
+    sourceOwner: WALLET_A,
+    recipientWallet: WALLET_B,
+  };
+  assert.match(validateRouteInput({ ...base, tokenDecimals: 19 }) ?? "", /tokenDecimals/);
+  assert.match(validateRouteInput({ ...base, tokenDecimals: -1 }) ?? "", /tokenDecimals/);
+  assert.equal(validateRouteInput({ ...base, tokenDecimals: 9 }), null);
+});
+
+test("validateRouteInput enforces the SOL rent-exempt minimum per destination", () => {
+  // 0.0021 SOL total (above the 0.00203928 min principal) split 3 ways;
+  // after the 0.5% fee each ~0.000697 SOL share is below the 0.00089088
+  // rent-exempt minimum.
+  assert.match(
+    validateRouteInput({
+      tokenMint: SOL_MINT,
+      amountRaw: "2100000",
+      sourceOwner: WALLET_A,
       destinations: [
-        { wallet: WALLET_B, amountRaw: "500000" },
-        { wallet: WALLET_C, amountRaw: "500000" },
+        { wallet: WALLET_B, amountRaw: "700000" },
+        { wallet: WALLET_C, amountRaw: "700000" },
+        { wallet: "7wqP9wt5yWQ7Mzf1J8Q4J7gY9E1eP8x5NsQmY1rN2d3H", amountRaw: "700000" },
       ],
     }) ?? "",
     /rent-exempt minimum/,
