@@ -69,6 +69,9 @@ const LiveExecutionDashboard = lazy(
 );
 
 const SignalsPro = lazy(() => import("@/components/SignalsPro"));
+const MultiHopperPanel = lazy(() => import("@/components/MultiHopperPanel"));
+const CapitalAgentPanel = lazy(() => import("@/components/CapitalAgentPanel"));
+const RentReclaimPanel = lazy(() => import("@/components/RentReclaimPanel"));
 
 export default function WorkspacePanel({
   panel,
@@ -248,6 +251,24 @@ export default function WorkspacePanel({
         return <OperatorGate status={operatorStatus}><OmniController recoveryView /></OperatorGate>;
       case "roadmap":
         return <BillionRoadmap />;
+      case "multihopper":
+        return (
+          <OperatorGate status={operatorStatus}>
+            <MultiHopperPanel />
+          </OperatorGate>
+        );
+      case "capital-agent":
+        return (
+          <OperatorGate status={operatorStatus}>
+            <CapitalAgentPanel />
+          </OperatorGate>
+        );
+      case "rent-reclaim":
+        return (
+          <OperatorGate status={operatorStatus}>
+            <RentReclaimPanel />
+          </OperatorGate>
+        );
     }
   }
 

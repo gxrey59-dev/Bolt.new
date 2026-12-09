@@ -79,3 +79,17 @@ verify_jwt = false
 
 [functions.rise-buyer-catalog]
 verify_jwt = false
+
+# Operator-gated in the handler (auth.getUser + app_operators), like
+# exchange-balances: the function does its own operator auth.
+[functions.multihopper]
+verify_jwt = false
+
+[functions.capital-agent]
+verify_jwt = false
+
+[functions.rent-reclaim-bot]
+verify_jwt = false
+
+[functions.coingecko-price]
+verify_jwt = false
