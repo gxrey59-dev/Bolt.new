@@ -117,7 +117,7 @@ function Allocation({ portfolio }: { portfolio: HedgePortfolio }) {
 }
 
 function ExchangeBalancePanel({ readbacks, error }: { readbacks: ExchangeReadback[]; error: string | null }) {
-  const label = (exchange: ExchangeReadback["exchange"]) => exchange === "binance_us" ? "Binance.US" : "Coinbase";
+  const label = (exchange: ExchangeReadback["exchange"]) => exchange === "coinbase" ? "Coinbase" : exchange;
   return <section className="hd-section hd-exchange-balances" aria-labelledby="hd-exchange-balances">
     <div className="hd-section-head"><h3 id="hd-exchange-balances">Exchange balances</h3><span>Stage 1 · read only</span></div>
     <p className="hd-note">Server-side operator authorization. Amounts are returned as exact decimal strings; no simulated fallback is used.</p>
@@ -189,7 +189,7 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
 
     <div className="hd-status" role="status">
       <span className="hd-readonly"><ShieldCheck size={15} aria-hidden="true" /> Read only</span>
-      <span>{account.status === "loading" && !account.data ? "Reading Binance.US spot account…" : !portfolio.balanceAvailable ? "Spot account unavailable" : account.stale ? "Stale account snapshot" : "Binance.US spot account"}</span>
+      <span>{account.status === "loading" && !account.data ? "Reading Coinbase account…" : !portfolio.balanceAvailable ? "Spot account unavailable" : account.stale ? "Stale account snapshot" : "Coinbase account"}</span>
       {accountStamp && <span>Balances · {accountStamp}</span>}
       {quoteStamp && <span>{quotes.stale ? "Stale price marks" : "USD price marks"} · {quoteStamp}</span>}
     </div>
@@ -213,12 +213,12 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
           <div className="hd-segments hd-pairs" aria-label="Market asset" role="group">
             {pairs.map(([item, name]) => <button key={item} type="button" aria-pressed={symbol === item} onClick={() => setSymbol(item)}>{name}</button>)}
           </div>
-          <span>Binance.US · daily closes</span>
+          <span>Coinbase · daily closes</span>
         </div>
         {marketPoints.length >= 2
           ? <PricePlot key={`${symbol}-${range}-${marketPoints.length}-${marketPoints[marketPoints.length - 1].at}`} points={marketPoints} label={label} />
           : <div className="hd-chart-empty" aria-live="polite"><p>{market.status === "loading" ? "Loading market history…" : market.error ?? "Not enough published daily closes to chart."}</p></div>}
-        <p className="hd-note">{market.stale ? "Stale market history. " : ""}Binance.US daily closes. This is market price history, not portfolio performance.</p>
+        <p className="hd-note">{market.stale ? "Stale market history. " : ""}Coinbase daily closes. This is market price history, not portfolio performance.</p>
       </section>
       <Allocation portfolio={portfolio} />
     </div>
@@ -268,7 +268,7 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
     <section className="hd-section" aria-label="Legion and Manhattan">
       <div className="hd-section-head"><h3>GOD-MUTANT · Legion × Manhattan</h3><span>Read-only intelligence</span></div>
       {(() => {
-        const signals: Signal[] = (["binance_us", "coinbase"] as const).map(id => ({
+        const signals: Signal[] = (["coinbase"] as const).map(id => ({
           id, status: exchangeBalances.status === "ready" ? exchangeBalances.data?.exchanges.find(e => e.exchange === id)?.status ?? "unavailable" : exchangeBalances.status,
           stale: !exchangeBalances.data || Date.now() - Date.parse(exchangeBalances.data.fetchedAt) > 120000
         }));

@@ -1,10 +1,10 @@
 import { parseSpotPrice } from '../hedge/hedgeReadbacks.ts';
-import { publicMarketBase, publicMarketRead } from '../hedge/publicMarketRead.ts';
+import { coinbaseCandlePath, coinbaseCandlesAsKlines, publicMarketBase, publicMarketRead } from '../hedge/publicMarketRead.ts';
 
 const hour = 3_600_000;
 const count = 169; // 168 hourly close-to-close returns require 169 closed bars.
-const source = 'Binance.US public spot · BTC/USD and ETH/USD';
-const sources = Object.freeze(['Binance.US BTC/USD hourly spot candles', 'Binance.US ETH/USD hourly spot candles']);
+const source = 'Coinbase public spot · BTC/USD and ETH/USD';
+const sources = Object.freeze(['Coinbase BTC-USD hourly spot candles', 'Coinbase ETH-USD hourly spot candles']);
 
 export type SpotBar = Readonly<{ open: number; high: number; low: number; close: number; volume: number }>;
 export type HedgeBar = Readonly<{ closeTime: number; btc: SpotBar; eth: SpotBar }>;
@@ -38,7 +38,15 @@ export type HedgeMarketSnapshot = VerifiedHedgeMarket | Readonly<{
 
 function closedHour(now: number) { return Math.floor(now / hour) * hour; }
 function candlePath(symbol: 'BTCUSD' | 'ETHUSD', boundary: number) {
-  return `klines?symbol=${symbol}&interval=1h&endTime=${boundary - 1}&limit=${count}`;
+  return coinbaseCandlePath(symbol, 3600, boundary - count * hour, boundary - hour);
+}
+/** Coinbase rows adapted to kline shape, limited to the 169 closed hours ending at the boundary. */
+export function coinbaseHourlyRows(raw: unknown, boundary: number): unknown[] | null {
+  const rows = coinbaseCandlesAsKlines(raw, hour);
+  return rows && rows.filter(row => {
+    const opened = (row as number[])[0];
+    return opened >= boundary - count * hour && opened < boundary;
+  });
 }
 function unavailable(reason: string, now: number): HedgeMarketSnapshot {
   return Object.freeze({ state: 'unavailable', source, reason, fetchedAt: new Date(now).toISOString() });
@@ -120,11 +128,11 @@ export async function loadHedgeMarket(signal?: AbortSignal): Promise<HedgeMarket
       publicMarketRead(candlePath('BTCUSD', boundary), signal), publicMarketRead(candlePath('ETHUSD', boundary), signal),
     ]);
     signal?.throwIfAborted();
-    const snapshot = verifyHedgeMarket(btc, eth, Date.now());
+    const snapshot = verifyHedgeMarket(coinbaseHourlyRows(btc, boundary), coinbaseHourlyRows(eth, boundary), Date.now());
     if (snapshot.state === 'verified') latest = snapshot;
     return snapshot;
   } catch {
     signal?.throwIfAborted();
-    return unavailable('The public Binance.US spot market could not be read. Retry when the source is available.', Date.now());
+    return unavailable('The public Coinbase spot market could not be read. Retry when the source is available.', Date.now());
   }
 }

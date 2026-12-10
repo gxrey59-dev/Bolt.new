@@ -1,6 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { readBinanceBalances, type ExchangeBalance } from "./binance.ts";
-import { readCoinbaseBalances } from "./coinbase.ts";
+import { readCoinbaseBalances, type ExchangeBalance } from "./coinbase.ts";
 import { isBalancesRoute } from "./route.ts";
 import { buildBalanceResponse, type ExchangeResult } from "./response.ts";
 
@@ -42,9 +41,10 @@ Deno.serve(async req => {
   try {
     const denied = await requireOperator(req);
     if (denied) return denied;
+    // Coinbase Advanced Trade is the only exchange. Promise.all keeps the shape
+    // ready for another independent readback without coupling failures.
     const results = await Promise.all([
-      readExchange("binance_us", readBinanceBalances),
-      readExchange("coinbase", readCoinbaseBalances),
+      readExchange("coinbase", () => readCoinbaseBalances()),
     ]);
     return jsonResponse(buildBalanceResponse(results, new Date().toISOString()));
   } catch (error) {

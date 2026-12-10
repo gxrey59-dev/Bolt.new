@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { operatorFetch } from '@/lib/operatorAuth';
-import { publicMarketRead } from './publicMarketRead';
+import { coinbaseCandlePath, coinbaseCandlesAsKlines, publicMarketRead, readCoinbaseQuotes } from './publicMarketRead';
 import { supabase } from '@/lib/supabase';
 import { normalizeBalances, type HedgeBalance } from './model';
+import { coinbaseBalancesAsHedge } from './coinbaseBalances';
 import {
-  hedgeAccountMaxAge, hedgeCandleMaxAge, hedgeChartSymbols, hedgeQuoteMaxAge, parseClosedDailyCandles, parseUsdReadback, selectHedgeRange,
+  hedgeAccountMaxAge, hedgeCandleMaxAge, hedgeChartSymbols, hedgeDayMs, hedgeQuoteMaxAge, parseClosedDailyCandles, parseUsdReadback, selectHedgeRange,
   type HedgeChartSymbol, type HedgeMarketSnapshot, type HedgeQuoteSnapshot, type HedgeRange,
 } from './hedgeReadbacks';
 
@@ -18,11 +19,11 @@ const loading = <T>(): Readback<T> => ({ data: null, status: 'loading', error: n
 class HedgeSessionDenied extends Error {}
 
 async function fetchVerifiedBalances(signal: AbortSignal): Promise<HedgeAccountSnapshot> {
-  const res = await operatorFetch('binance-account/overview', { signal });
+  const res = await operatorFetch('exchange-balances/balances', { signal });
   if (res.status === 401 || res.status === 403) throw new HedgeSessionDenied('Sign in as an operator to read exchange balances.');
-  if (!res.ok) throw Error('Exchange balances are unavailable. Check the Binance.US account connection.');
+  if (!res.ok) throw Error('Exchange balances are unavailable. Check the Coinbase account connection.');
   const raw = await res.json();
-  const balances = normalizeBalances(raw?.balances);
+  const balances = normalizeBalances(coinbaseBalancesAsHedge(raw));
   const asOf = typeof raw?.fetchedAt === 'string' ? Date.parse(raw.fetchedAt) : NaN;
   if (raw?.ok !== true || balances === null || !Number.isFinite(asOf) || asOf > Date.now() + 60_000) {
     throw Error('Exchange balance readback could not be verified.');
@@ -72,7 +73,6 @@ export function useHedgeData(symbol: HedgeChartSymbol, range: HedgeRange) {
     const accountRevision = authRevision.current;
     const sameAccount = () => active() && accountRevision === authRevision.current;
     setAccount(prior => ({ ...prior, status: 'loading', error: null }));
-    setQuotes(prior => ({ ...prior, status: 'loading', error: null }));
     void fetchVerifiedBalances(AbortSignal.any([controller.signal, AbortSignal.timeout(22_000)])).then(data => {
       if (!sameAccount()) return;
       setAccount({ data, status: 'ready', error: null });
@@ -80,24 +80,36 @@ export function useHedgeData(symbol: HedgeChartSymbol, range: HedgeRange) {
     }).catch(error => {
       if (!sameAccount()) return;
       const message = error instanceof Error && /^(Sign in as an operator|Exchange balances are unavailable|Exchange balance readback)/.test(error.message)
-        ? error.message : 'Exchange balances are unavailable. Check the Binance.US account connection.';
+        ? error.message : 'Exchange balances are unavailable. Check the Coinbase account connection.';
       setAccount(prior => ({ data: error instanceof HedgeSessionDenied ? null : prior.data, status: 'unavailable', error: message }));
-    });
-    void publicMarketRead('ticker/24hr', controller.signal).then(raw => {
-      const data = parseUsdReadback(raw, Date.now());
-      if (!data) throw Error('No fresh USD market quotes were returned.');
-      if (!active()) return;
-      setQuotes({ data, status: 'ready', error: null });
-      setClock(Date.now());
-    }).catch(() => {
-      if (active()) setQuotes(prior => ({ ...prior, status: 'unavailable', error: 'Fresh Binance.US USD market quotes are unavailable.' }));
     });
     return () => controller.abort();
   }, [revision]);
 
+  // Quote the chart pairs plus any other held asset; Coinbase has no all-pairs 24 h ticker.
+  // Only assets outside the chart set change the key, so loading balances does not re-read the same quotes.
+  const chartAssets = hedgeChartSymbols.map(symbol => symbol.replace(/USD$/, ''));
+  const heldAssets = account.data?.balances.map(balance => balance.asset)
+    .filter(asset => asset !== 'USD' && !chartAssets.includes(asset)).sort().join(',') ?? '';
+  useEffect(() => {
+    const controller = new AbortController();
+    setQuotes(prior => ({ ...prior, status: 'loading', error: null }));
+    const assets = [...hedgeChartSymbols.map(symbol => symbol.replace(/USD$/, '')), ...heldAssets.split(',').filter(Boolean)];
+    void readCoinbaseQuotes(assets, controller.signal).then(rows => {
+      const data = parseUsdReadback(rows, Date.now());
+      if (!data) throw Error('No fresh USD market quotes were returned.');
+      if (controller.signal.aborted) return;
+      setQuotes({ data, status: 'ready', error: null });
+      setClock(Date.now());
+    }).catch(() => {
+      if (!controller.signal.aborted) setQuotes(prior => ({ ...prior, status: 'unavailable', error: 'Fresh Coinbase USD market quotes are unavailable.' }));
+    });
+    return () => controller.abort();
+  }, [revision, heldAssets]);
+
   useEffect(() => {
     if (!hedgeChartSymbols.includes(symbol)) {
-      setMarket({ symbol, readback: { data: null, status: 'unavailable', error: 'This Binance.US chart pair is not available.' } });
+      setMarket({ symbol, readback: { data: null, status: 'unavailable', error: 'This Coinbase chart pair is not available.' } });
       return;
     }
     const cached = chartCache.current.get(symbol);
@@ -107,17 +119,17 @@ export function useHedgeData(symbol: HedgeChartSymbol, range: HedgeRange) {
     }
     const controller = new AbortController();
     setMarket({ symbol, readback: { data: cached?.data ?? null, status: 'loading', error: null } });
-    const query = new URLSearchParams({ symbol, interval: '1d', limit: '91' });
-    void publicMarketRead('klines?' + query, controller.signal).then(raw => {
+    const today = Math.floor(Date.now() / hedgeDayMs) * hedgeDayMs;
+    void publicMarketRead(coinbaseCandlePath(symbol, 86_400, today - 90 * hedgeDayMs, today), controller.signal).then(raw => {
       const now = Date.now();
-      const data = parseClosedDailyCandles(raw, symbol, now);
+      const data = parseClosedDailyCandles(coinbaseCandlesAsKlines(raw, hedgeDayMs), symbol, now);
       if (!data) throw Error('No verified daily closes were returned.');
       if (controller.signal.aborted) return;
       chartCache.current.set(symbol, { checkedAt: now, revision, data });
       setMarket({ symbol, readback: { data, status: 'ready', error: null } });
       setClock(now);
     }).catch(() => {
-      if (!controller.signal.aborted) setMarket({ symbol, readback: { data: cached?.data ?? null, status: 'unavailable', error: 'Binance.US daily price history is unavailable for this pair.' } });
+      if (!controller.signal.aborted) setMarket({ symbol, readback: { data: cached?.data ?? null, status: 'unavailable', error: 'Coinbase daily price history is unavailable for this pair.' } });
     });
     return () => controller.abort();
   }, [revision, symbol]);

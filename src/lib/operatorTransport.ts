@@ -7,7 +7,7 @@ const recoverableReads = new Set([
   'binance-feed/positions',
   'binance-feed/sprint-data',
 ]);
-const accountReads = new Set(['binance-feed/account', 'binance-account/overview']);
+const accountReads = new Set(['binance-feed/account', 'binance-account/overview', 'exchange-balances/balances']);
 const transientStatus = new Set([502, 503, 504]);
 const readTimeoutMs = 20_000;
 

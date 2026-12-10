@@ -1,7 +1,7 @@
-import type { ExchangeBalance } from "./binance.ts";
+import type { ExchangeBalance } from "./coinbase.ts";
 
 export type ExchangeResult = {
-  exchange: "binance_us" | "coinbase";
+  exchange: "coinbase";
   status: "ready" | "unavailable";
   balances: ExchangeBalance[];
   reason?: string;

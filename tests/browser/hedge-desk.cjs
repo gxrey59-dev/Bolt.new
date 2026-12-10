@@ -9,7 +9,7 @@ assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'Point th
 const origin = new URL(process.env.FIXTURE_SUPABASE_URL || 'https://bydbweyercozwdxcbase.supabase.co').origin;
 assert.notEqual(origin, base.origin, 'Fixture account and app origins must be distinct for isolation');
 const projectRef = new URL(origin).hostname.split('.')[0];
-const exchange = 'https://api.binance.us';
+const exchange = 'https://api.exchange.coinbase.com';
 const user = '00000000-0000-4000-8000-000000000001';
 const DAY = 86_400_000;
 const usdPrices = { BTCUSD: 48_000, ETHUSD: 2_400 };
@@ -37,15 +37,19 @@ const lanes = Object.fromEntries(['intake', 'settlement', 'queue', 'payouts'].ma
   { held: false, state: ['intake', 'queue'].includes(lane) ? 'running' : 'unknown', changedAt: stamp },
 ]));
 
+/** Coinbase daily candles: [time(s), low, high, open, close, volume], newest first, including today's open candle. */
 function candles(symbol, limit) {
   const recent = Math.floor(Date.now() / DAY) * DAY;
   const lastPrice = usdPrices[symbol] ?? 110;
-  return Array.from({ length: limit - 1 }, (_, index) => {
+  return Array.from({ length: limit }, (_, index) => {
     const start = recent - (limit - 1 - index) * DAY;
     const price = lastPrice * (0.87 + index * 0.0013 + 0.018 * Math.sin(index / 4));
-    return [start, String(price * 0.998), String(price * 1.01), String(price * 0.99), String(price), '850', start + DAY - 1, '0', 12];
-  });
+    return [start / 1000, price * 0.99, price * 1.01, price * 0.998, price, 850];
+  }).reverse();
 }
+const asDecimal = value => String(value);
+const tickerProduct = endpoint => /^\/products\/([A-Z0-9]+)-USD\/ticker$/.exec(endpoint)?.[1];
+const candleProduct = endpoint => /^\/products\/([A-Z0-9]+)-USD\/candles$/.exec(endpoint)?.[1];
 
 async function fixture(browser, viewport, { linked = true, isOperator = true } = {}) {
   const page = await browser.newPage({ viewport, hasTouch: viewport.width <= 600, serviceWorkers: 'block' });
@@ -94,40 +98,33 @@ async function fixture(browser, viewport, { linked = true, isOperator = true } =
         uniqueBuyerWallets: 0, repeatBuyerWallets: 0, grossUsdcAtomic: '0',
       });
       if (endpoint.endsWith('/functions/v1/nitrous')) return reply({ stopped: false, pack: null, creditsAvailable: 0, merchant: [], routerRuns: [] });
-      if (/\/functions\/v1\/binance-account\/(overview|account)$/.test(endpoint)) {
-        observed.account.push({ method, endpoint, authorized: req.headers().authorization === 'Bearer ' + jwt });
-        if (!accountLinked) return reply({ ok: false, error: 'Exchange account is unavailable.' }, 503);
-        return reply({
-          ok: true, canTrade: true, fetchedAt: stamp, balances: fixtureBalances,
-          symbols: ['BTCUSD', 'ETHUSD', 'SOLUSD'], omittedSymbols: [], openOrders: [],
-          reconciliationCandidates: [], reconciliationChecked: true, warnings: [],
-        });
-      }
     }
 
     if (url.origin === origin && endpoint.endsWith('/functions/v1/exchange-balances/balances')) {
-      // Stage 1 read-only balance panel: allowed only as an authorized GET, like the account read.
-      observed.balances.push({ method, endpoint, authorized: req.headers().authorization === 'Bearer ' + jwt });
+      // One read-only Coinbase readback serves both the portfolio and the balance panel.
+      const call = { method, endpoint, authorized: req.headers().authorization === 'Bearer ' + jwt };
+      observed.account.push(call);
+      observed.balances.push(call);
       if (!accountLinked) return reply({ ok: false, error: 'Exchange balances are unavailable.' }, 503);
-      return reply({ ok: true, fetchedAt: stamp, exchanges: [
-        { exchange: 'binance_us', status: 'ready', balances: [] },
-        { exchange: 'coinbase', status: 'unavailable', balances: [], reason: 'Not configured in fixture' },
-      ] });
+      const balances = fixtureBalances.map(({ asset, free, locked }) => ({
+        exchange: 'coinbase', asset, free: asDecimal(free), locked: asDecimal(locked), total: asDecimal(free + locked),
+      }));
+      return reply({ ok: true, fetchedAt: stamp, exchanges: [{ exchange: 'coinbase', status: 'ready', balances }], balances });
     }
 
     if (url.origin === exchange) {
       observed.public.push({
         endpoint, query: url.search, authorization: req.headers().authorization ?? null, apikey: req.headers().apikey ?? null,
       });
-      if (endpoint === '/api/v3/ticker/24hr' && url.search === '') {
-        return reply(Object.entries(usdPrices).map(([symbol, lastPrice]) => ({
-          symbol, lastPrice: String(lastPrice), closeTime: Date.now(), count: 20,
-        })));
+      const tickerAsset = tickerProduct(endpoint);
+      if (tickerAsset) {
+        const lastPrice = usdPrices[tickerAsset + 'USD'];
+        // SOL deliberately has no USD quote in this fixture, exercising the partial-mark path.
+        return lastPrice ? reply({ price: String(lastPrice), time: new Date().toISOString() }) : reply({ message: 'NotFound' }, 404);
       }
-      if (endpoint === '/api/v3/klines' &&
-        ['BTCUSD', 'ETHUSD', 'SOLUSD'].includes(url.searchParams.get('symbol')) &&
-        url.searchParams.get('interval') === '1d' && url.searchParams.get('limit') === '91') {
-        return reply(candles(url.searchParams.get('symbol'), 91));
+      const candleAsset = candleProduct(endpoint);
+      if (candleAsset && ['BTC', 'ETH', 'SOL'].includes(candleAsset) && url.searchParams.get('granularity') === '86400') {
+        return reply(candles(candleAsset + 'USD', 91));
       }
     }
 
@@ -216,7 +213,7 @@ async function verifyLinked(browser, viewport) {
     return range.getClientRects().length;
   }));
   assert.deepEqual(lineCounts, [1, 1, 1, 1], 'A currency figure must not break into multiple lines');
-  assert.match(await desk.getByRole('row', { name: /^SOL\b/ }).innerText(), /unpriced/i, 'Unquoted holdings must remain visible and labelled unpriced');
+  assert.match(await desk.locator('.hd-holdings').getByRole('row', { name: /^SOL\b/ }).innerText(), /unpriced/i, 'Unquoted holdings must remain visible and labelled unpriced');
   assert.equal(await desk.getByText('Spot portfolio value', { exact: true }).count(), 0);
   const inspect = desk.getByRole('slider', { name: 'Inspect chart point', exact: true });
   await inspect.waitFor();
@@ -235,7 +232,7 @@ async function verifyLinked(browser, viewport) {
   await capture(page, 'hedge-desk-' + viewport.width);
 
   const click = target => touch ? target.tap() : target.click();
-  const candleReads = () => observed.public.filter(call => call.endpoint === '/api/v3/klines');
+  const candleReads = () => observed.public.filter(call => candleProduct(call.endpoint));
   const readsBeforeRange = candleReads().length;
   await click(btn(desk, '7D'));
   assert.equal(await btn(desk, '7D').getAttribute('aria-pressed'), 'true');
@@ -249,7 +246,7 @@ async function verifyLinked(browser, viewport) {
   assert.equal(candleReads().length, readsBeforeRange, 'Range changes slice existing closed candles rather than refetching');
   const assetCandle = page.waitForResponse(response => {
     const url = new URL(response.url());
-    return url.origin === exchange && url.pathname === '/api/v3/klines' && url.searchParams.get('symbol') === 'ETHUSD';
+    return url.origin === exchange && url.pathname === '/products/ETH-USD/candles';
   });
   await click(btn(desk, 'ETH/USD'));
   await assetCandle;
@@ -270,14 +267,14 @@ async function verifyLinked(browser, viewport) {
   await input('Estimated cost (bps)').fill('25');
   await assertNoOverflow(page, viewport.width + 'px House panel');
   assert.ok(observed.account.length > 0 && observed.account.length < 3, 'Load the existing account read once, without a background loop');
-  assert.ok(observed.public.filter(call => call.endpoint === '/api/v3/ticker/24hr').length === 1);
-  const countsBeforeRefresh = { account: observed.account.length, tickers: observed.public.filter(call => call.endpoint === '/api/v3/ticker/24hr').length };
-  const refreshedAccount = page.waitForResponse(response => /\/functions\/v1\/binance-account\/(overview|account)$/.test(new URL(response.url()).pathname));
-  const refreshedMarket = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v3/ticker/24hr');
+  assert.ok(observed.public.filter(call => call.endpoint === '/products/BTC-USD/ticker').length === 1);
+  const countsBeforeRefresh = { account: observed.account.length, tickers: observed.public.filter(call => call.endpoint === '/products/BTC-USD/ticker').length };
+  const refreshedAccount = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/functions/v1/exchange-balances/balances'));
+  const refreshedMarket = page.waitForResponse(response => new URL(response.url()).pathname === '/products/BTC-USD/ticker');
   await click(btn(desk, 'Refresh hedge data'));
   await Promise.all([refreshedAccount, refreshedMarket]);
   assert.equal(observed.account.length, countsBeforeRefresh.account + 1);
-  assert.equal(observed.public.filter(call => call.endpoint === '/api/v3/ticker/24hr').length, countsBeforeRefresh.tickers + 1);
+  assert.equal(observed.public.filter(call => call.endpoint === '/products/BTC-USD/ticker').length, countsBeforeRefresh.tickers + 1);
   await click(btn(desk, 'Rail policy'));
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Rail policy');
   await section.getByText('Published fee floor', { exact: true }).waitFor();

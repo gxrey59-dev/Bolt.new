@@ -127,7 +127,7 @@ function evidenceHandoff({ market }: HedgeContext): HedgeReading {
   const precise = (value: number) => String(value);
   return reading(spread.toFixed(3) + ' pp', 'BTC return minus ETH return at ' + market.observedAt +
     '. To reproduce the result, compare consecutive USD closes. BTC ' + precise(prior.btc.close) + ' → ' + precise(latest.btc.close) +
-    ', ETH ' + precise(prior.eth.close) + ' → ' + precise(latest.eth.close) + '. Both series come from Binance.US.', spread * 100);
+    ', ETH ' + precise(prior.eth.close) + ' → ' + precise(latest.eth.close) + '. Both series come from Coinbase.', spread * 100);
 }
 
 function attribution({ market }: HedgeContext): HedgeReading {

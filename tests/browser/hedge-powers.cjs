@@ -9,20 +9,23 @@ const manifestPath = '/functions/v1/agent-merchant/manifest';
 const stateKey = 'autocash_ruflo_persistent_vault_v3';
 const arenas = [['Vault Grid', 'vault-grid'], ['Bullion Stacks', 'bullion-stacks'], ['Vault Lock', 'vault-lock']];
 
+/** Coinbase hourly candles: [time(s), low, high, open, close, volume], newest first. */
 function candles(url, stale) {
   const q = url.searchParams;
-  assert.deepEqual([q.get('limit'), q.get('interval')], ['169', '1h']);
-  const symbol = q.get('symbol');
-  assert.ok(['BTCUSD', 'ETHUSD'].includes(symbol));
-  const boundary = Number(q.get('endTime')) + 1 - (stale ? 3 * hour : 0);
+  assert.equal(q.get('granularity'), '3600');
+  const product = /^\/products\/(BTC|ETH)-USD\/candles$/.exec(url.pathname)?.[1];
+  assert.ok(product);
+  const start = Date.parse(q.get('start'));
+  const lastOpen = Date.parse(q.get('end'));
+  assert.equal(lastOpen - start, 168 * hour);
+  const boundary = lastOpen + hour - (stale ? 3 * hour : 0);
   assert.equal(boundary % hour, 0);
-  const base = symbol === 'BTCUSD' ? 45_000 : 2_000;
+  const base = product === 'BTC' ? 45_000 : 2_000;
   return Array.from({ length: 169 }, (_, i) => {
     const opened = boundary - (169 - i) * hour;
-    const close = base + 20 * Math.sin(i / (symbol === 'BTCUSD' ? 4 : 7));
-    return [opened, close.toFixed(4), (close + 10).toFixed(4), (close - 5).toFixed(4),
-      close.toFixed(4), '100', opened + hour - 1, '10000', 20];
-  });
+    const close = Number((base + 20 * Math.sin(i / (product === 'BTC' ? 4 : 7))).toFixed(4));
+    return [opened / 1000, close - 5, close + 10, close, close, 100];
+  }).reverse();
 }
 
 async function fixturePage(browser, isStale) {
@@ -36,8 +39,8 @@ async function fixturePage(browser, isStale) {
     const url = new URL(request.url());
     if (url.origin === app.origin) return route.continue();
     if (['https://fonts.googleapis.com', 'https://fonts.gstatic.com'].includes(url.origin)) return route.abort();
-    if (request.method() === 'GET' && url.origin === 'https://api.binance.us' && url.pathname === '/api/v3/klines') {
-      reads.push(url.searchParams.get('symbol'));
+    if (request.method() === 'GET' && url.origin === 'https://api.exchange.coinbase.com' && /^\/products\/(BTC|ETH)-USD\/candles$/.test(url.pathname)) {
+      reads.push(url.pathname.split('/')[2].replace('-', ''));
       return route.fulfill({ status: 200, json: candles(url, isStale()), headers: { 'Access-Control-Allow-Origin': '*' } });
     }
     // The existing public strategy table also reads the job-admission manifest.
@@ -183,9 +186,10 @@ async function runGlass(browser, stale) {
       assert.equal(archive.entries.length, 1);
       assert.equal(saved.operation, 'glass-counterpart');
       assert.equal(saved.observedAt, await result.locator('time').getAttribute('datetime'));
-      const endTime = Date.parse(saved.observedAt) - 1;
-      assert.deepEqual(saved.marketInputs, ['BTCUSD', 'ETHUSD'].map(symbol =>
-        'https://api.binance.us/api/v3/klines?symbol=' + symbol + '&interval=1h&endTime=' + endTime + '&limit=169'));
+      const observed = Date.parse(saved.observedAt);
+      const window = new URLSearchParams({ granularity: '3600', start: new Date(observed - 169 * hour).toISOString(), end: new Date(observed - hour).toISOString() });
+      assert.deepEqual(saved.marketInputs, ['BTC', 'ETH'].map(asset =>
+        'https://api.exchange.coinbase.com/products/' + asset + '-USD/candles?' + window));
     }
 
     await page.getByRole('link', { name: 'Open Strategy Table' }).click();
