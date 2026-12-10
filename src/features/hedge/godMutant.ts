@@ -16,3 +16,36 @@ export function manhattanObserve(signals: Signal[]) {
 export function recoveryPlan(signals: Signal[]) {
   return legionPlan(signals.filter(s => s.status === "unavailable" || s.stale).map(s => ({id: s.id, capability:"recover", priority: 1, dependencies: [], cost: 0})), []);
 }
+
+export type WorkerLead = { slug: string; title: string; token: string; reward: number; deadline: string };
+export type WorkerStatus = {
+  latest: { id: string; status: "queued" | "running" | "done" | "failed"; attempts: number; error: string | null; updatedAt: string } | null;
+  leads: WorkerLead[];
+  samples: number;
+  forecast: { estimate: number; rmse: number; samples: number } | null;
+};
+
+const jobStates = new Set(["queued", "running", "done", "failed"]);
+
+/** Validates the god-mutant status payload; null when anything is malformed. */
+export function parseWorkerStatus(raw: unknown): WorkerStatus | null {
+  const body = raw as Record<string, unknown> | null;
+  if (!body || body.ok !== true || !Array.isArray(body.leads) || !Number.isInteger(body.samples)) return null;
+  const latest = body.latest as WorkerStatus["latest"];
+  if (latest !== null && (typeof latest?.id !== "string" || !jobStates.has(latest.status) || !Number.isInteger(latest.attempts))) return null;
+  const leads = (body.leads as WorkerLead[]).filter(lead => typeof lead?.slug === "string" && typeof lead.title === "string"
+    && typeof lead.token === "string" && Number.isFinite(lead.reward) && !Number.isNaN(Date.parse(lead.deadline)));
+  const forecast = body.forecast as WorkerStatus["forecast"];
+  const validForecast = forecast && [forecast.estimate, forecast.rmse, forecast.samples].every(Number.isFinite) ? forecast : null;
+  return { latest, leads: leads.slice(0, 5), samples: body.samples as number, forecast: validForecast };
+}
+
+export function describeWorker(status: WorkerStatus): string {
+  if (!status.latest) return "Legion worker has not run yet.";
+  const { id, status: state, attempts, error } = status.latest;
+  const base = `Legion worker ${id}: ${state}${attempts > 1 ? ` (attempt ${attempts} of 3)` : ""}`;
+  if (state === "failed") return `${base} — ${error ?? "failed"}`;
+  if (!status.forecast) return `${base}. ${status.samples} live scan${status.samples === 1 ? "" : "s"} recorded; a trend needs 5.`;
+  const { estimate, rmse } = status.forecast;
+  return `${base}. Next-scan lead estimate ${Math.max(0, estimate).toFixed(1)} ± ${rmse.toFixed(1)} from ${status.samples} scans.`;
+}

@@ -100,6 +100,12 @@ async function fixture(browser, viewport, { linked = true, isOperator = true } =
       if (endpoint.endsWith('/functions/v1/nitrous')) return reply({ stopped: false, pack: null, creditsAvailable: 0, merchant: [], routerRuns: [] });
     }
 
+    if (url.origin === origin && endpoint.endsWith('/functions/v1/god-mutant/status')) {
+      return reply({ ok: true, fetchedAt: stamp, latest: { id: 'scout-494000', status: 'done', attempts: 1, error: null, updatedAt: stamp },
+        leads: [{ slug: 'alpha-bounty', title: 'Alpha agent bounty', token: 'USDC', reward: 500, deadline: new Date(Date.now() + 5 * DAY).toISOString() }],
+        samples: 6, forecast: { estimate: 1.6, rmse: 0.4, samples: 6 }, recent: [] });
+    }
+
     if (url.origin === origin && endpoint.endsWith('/functions/v1/exchange-balances/balances')) {
       // One read-only Coinbase readback serves both the portfolio and the balance panel.
       const call = { method, endpoint, authorized: req.headers().authorization === 'Bearer ' + jwt };
@@ -203,6 +209,9 @@ async function verifyLinked(browser, viewport) {
     await desk.getByRole('heading', { name: label, exact: true }).waitFor();
   }
   assert.match(await desk.innerText(), /read.only/i);
+  const legion = desk.getByRole('region', { name: 'Legion and Manhattan' });
+  await legion.getByText('Legion worker scout-494000: done. Next-scan lead estimate 1.6 ± 0.4 from 6 scans.').waitFor();
+  assert.match(await legion.getByRole('list', { name: 'Opportunity leads for human review' }).innerText(), /Alpha agent bounty — 500 USDC listed/);
   await adjacentMetric(desk, 'Marked subtotal', 25_000);
   await desk.getByText('1 unpriced · excluded', { exact: true }).waitFor();
   const metricColumns = await desk.locator('.hd-metrics').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
