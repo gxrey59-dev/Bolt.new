@@ -79,3 +79,30 @@ test('checkpoint save/load round-trips state through the atomic file path', asyn
   await save(path, state);
   assert.deepEqual(await load(path), state);
 });
+
+// Restored from the original suite: guards from the duplicate-dispatch fix (a69b524).
+const queued = (id, extra = {}) => ({ id, kind: 'read', cost: 0, status: 'queued', ...extra });
+
+test('completed IDs never dispatch again', async () => {
+  let calls = 0;
+  await tick({ jobs: [queued('a', { status: 'done' }), queued('a')] }, { read: async () => ++calls }, async () => {});
+  assert.equal(calls, 0);
+});
+
+test('non-function handlers and empty job IDs are rejected', async () => {
+  const notFunction = await tick({ jobs: [queued('a')] }, { read: true }, async () => {});
+  assert.equal(notFunction.jobs[0].status, 'queued');
+  const emptyId = await tick({ jobs: [queued('')] }, { read: async () => true }, async () => {});
+  assert.equal(emptyId.jobs[0].status, 'queued');
+});
+
+test('a failed handler leaves no result behind', async () => {
+  const result = await tick({ jobs: [queued('a')] }, { read: async () => { throw Error('failed'); } }, async () => {});
+  assert.equal(result.jobs[0].status, 'failed');
+  assert.equal(result.jobs[0].result, undefined);
+});
+
+test('forecast keeps flat series flat and follows a falling trend', () => {
+  assert.deepEqual(forecast([3, 3, 3, 3, 3]), { estimate: 3, rmse: 0, samples: 5 });
+  assert.equal(forecast([5, 4, 3, 2, 1]).estimate, 0);
+});
