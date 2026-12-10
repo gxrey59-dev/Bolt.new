@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { operatorFetch } from "@/lib/operatorAuth";
 
-export type ExchangeName = "binance_us" | "coinbase";
+export type ExchangeName = "coinbase";
 export type ExchangeBalance = { exchange: ExchangeName; asset: string; free: string; locked: string; total: string };
 export type ExchangeReadback = {
   exchange: ExchangeName;
@@ -16,7 +16,7 @@ const decimal = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
 function isBalance(value: unknown): value is ExchangeBalance {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
-  return (row.exchange === "binance_us" || row.exchange === "coinbase") &&
+  return row.exchange === "coinbase" &&
     typeof row.asset === "string" && /^[A-Z0-9]{1,20}$/.test(row.asset) &&
     typeof row.free === "string" && decimal.test(row.free) &&
     typeof row.locked === "string" && decimal.test(row.locked) &&
@@ -30,11 +30,11 @@ function parseSnapshot(payload: unknown): ExchangeBalancesSnapshot | null {
   const exchanges = raw.exchanges.filter((value): value is ExchangeReadback => {
     if (!value || typeof value !== "object") return false;
     const row = value as Record<string, unknown>;
-    return (row.exchange === "binance_us" || row.exchange === "coinbase") &&
+    return row.exchange === "coinbase" &&
       (row.status === "ready" || row.status === "unavailable") && Array.isArray(row.balances) &&
       row.balances.every(isBalance) && (row.reason === undefined || typeof row.reason === "string");
   });
-  return exchanges.length === 2 ? { exchanges, fetchedAt: raw.fetchedAt } : null;
+  return exchanges.length === 1 ? { exchanges, fetchedAt: raw.fetchedAt } : null;
 }
 
 export function useExchangeBalances() {

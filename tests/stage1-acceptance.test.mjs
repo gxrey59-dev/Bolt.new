@@ -17,7 +17,7 @@ test('Stage 1 exchange intake keeps auth and independent readbacks', () => {
   assert.match(endpoint, /getUser\(token\)/);
   assert.match(endpoint, /app_operators|is_app_operator/);
   assert.match(endpoint, /Promise\.all/);
-  assert.match(endpoint, /binance_us/);
+  assert.doesNotMatch(endpoint, /binance/i);
   assert.match(endpoint, /coinbase/);
   assert.match(hook, /response\.status === 401 \|\| response\.status === 403/);
   assert.match(hook, /preserve|previous|data/i);

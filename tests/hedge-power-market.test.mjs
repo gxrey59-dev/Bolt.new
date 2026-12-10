@@ -13,6 +13,14 @@ function rows(start, price, scale = 1) {
   });
 }
 const price = i => i % 2 === 0 ? 100 : 105;
+/** Coinbase shape: [time(s), low, high, open, close, volume] numbers, newest first. */
+function coinbaseRows(start, priceAt, scale = 1) {
+  return Array.from({ length: 169 }, (_, i) => {
+    const openTime = start - (169 - i) * hour;
+    const p = priceAt(i) * scale;
+    return [openTime / 1000, p - 1, p + 2, p, p, 20];
+  }).reverse();
+}
 
 function closeTo(actual, expected) { assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} ≠ ${expected}`); }
 
@@ -31,9 +39,11 @@ test('verified market exposes both dated market sources and 168 aligned decimal 
   closeTo(verified.returns[1].eth, 100 / 105 - 1);
   assert.notEqual(verified.sources[0], verified.sources[1]);
   for (const [asset, url] of Object.entries(verified.sourceUrls)) {
-    const query = new URL(url).searchParams;
-    assert.equal(query.get('symbol'), asset.toUpperCase() + 'USD');
-    assert.equal(query.get('endTime'), String(boundary - 1));
+    const target = new URL(url);
+    assert.equal(target.origin + target.pathname, `https://api.exchange.coinbase.com/products/${asset.toUpperCase()}-USD/candles`);
+    assert.equal(target.searchParams.get('granularity'), '3600');
+    assert.equal(target.searchParams.get('start'), new Date(boundary - 169 * hour).toISOString());
+    assert.equal(target.searchParams.get('end'), new Date(boundary - hour).toISOString());
   }
   // Mutation of the source or of any published value cannot change the observation.
   btc[0][4] = '999';
@@ -83,18 +93,20 @@ test('public loader fails closed on HTTP errors, retries safely, coalesces both 
   let offline = true;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const target = new URL(url);
-    assert.equal(target.origin + target.pathname, 'https://api.binance.us/api/v3/klines');
+    const product = /^\/products\/(BTC|ETH)-USD\/candles$/.exec(target.pathname)?.[1];
+    assert.equal(target.origin, 'https://api.exchange.coinbase.com');
+    assert.ok(product);
     assert.equal(options.method, 'GET');
     assert.equal(options.credentials, 'omit');
     assert.equal(options.redirect, 'error');
     assert.equal(options.referrerPolicy, 'no-referrer');
     assert.equal(options.body, undefined);
     assert.equal(options.headers, undefined);
-    calls.push(target.searchParams.get('symbol'));
+    calls.push(product + 'USD');
     if (offline) return new Response('Unavailable', { status: 503 });
     const current = Math.floor(clock / hour) * hour;
-    assert.equal(target.searchParams.get('endTime'), String(current - 1));
-    return Response.json(rows(current, price));
+    assert.equal(target.searchParams.get('end'), new Date(current - hour).toISOString());
+    return Response.json(coinbaseRows(current, price));
   });
   assert.equal((await loadHedgeMarket()).state, 'unavailable');
   offline = false;
