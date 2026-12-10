@@ -218,7 +218,7 @@ function validatePlanLegs(plan: AllocationPlan | undefined): string | null {
 async function handleEstimateRoutes(req: Request) {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   const body = await readBody(req);
   const plan = body.plan as AllocationPlan | undefined;
   const sourceOwner = typeof body.sourceOwner === "string" ? body.sourceOwner : "";
@@ -256,7 +256,7 @@ async function handleEstimateRoutes(req: Request) {
 async function handleCreateRoutes(req: Request) {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   if (client.endpoint.mode === "live" && !liveEnabled()) {
     return json(
       { error: "Live mainnet routing is locked. Set CAPITAL_AGENT_LIVE_ENABLED and MULTIHOPPER_LIVE_ENABLED to \"true\" and pass confirmLive: true.", mode: "live" },
@@ -318,7 +318,7 @@ async function handleCreateRoutes(req: Request) {
 async function handlePrepare(req: Request) {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   if (client.endpoint.mode === "live" && !liveEnabled()) {
     return json({ error: "Live mainnet routing is locked.", mode: "live" }, 403);
   }
@@ -339,7 +339,7 @@ async function handlePrepare(req: Request) {
 async function handleConfirm(req: Request) {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   if (client.endpoint.mode === "live" && !liveEnabled()) {
     return json({ error: "Live mainnet routing is locked.", mode: "live" }, 403);
   }
@@ -364,7 +364,7 @@ async function handleConfirm(req: Request) {
 async function handleGet(req: Request) {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   const transferId = Number(new URL(req.url).searchParams.get("transferId"));
   if (!Number.isInteger(transferId) || transferId <= 0) {
     return json({ error: "transferId must be a positive integer." }, 400);

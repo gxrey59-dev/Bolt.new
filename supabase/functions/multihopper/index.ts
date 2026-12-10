@@ -174,7 +174,7 @@ async function handleEstimate(req: Request) {
   }
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (client) {
+  if (key && client) {
     try {
       const live = await mhEstimate(client, key, {
         tokenMint,
@@ -197,7 +197,7 @@ async function handleEstimate(req: Request) {
 async function handleCreate(req: Request) {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   if (client.endpoint.mode === "live" && Deno.env.get("MULTIHOPPER_LIVE_ENABLED") !== "true") {
     return json(
       {
@@ -296,7 +296,7 @@ async function handleCreate(req: Request) {
 async function handlePrepare(req: Request) {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   const body = await readBody(req);
   const transferId = Number(body.transferId);
   if (!Number.isInteger(transferId) || transferId <= 0) {
@@ -314,7 +314,7 @@ async function handlePrepare(req: Request) {
 async function handleConfirm(req: Request) {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   const body = await readBody(req);
   const transferId = Number(body.transferId);
   if (!Number.isInteger(transferId) || transferId <= 0) {
@@ -337,7 +337,7 @@ async function handleConfirm(req: Request) {
 async function handleGet(req: Request) {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   const transferId = Number(new URL(req.url).searchParams.get("transferId"));
   if (!Number.isInteger(transferId) || transferId <= 0) {
     return json({ error: "transferId must be a positive integer." }, 400);
@@ -371,7 +371,7 @@ async function handleList() {
 async function handleUsage() {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   try {
     const usage = await mhUsage(client, key);
     return json({ mode: client.endpoint.mode, usage });
@@ -384,7 +384,7 @@ async function handleUsage() {
 async function handleChains() {
   const key = readKey();
   const client = key ? buildClient(key) : null;
-  if (!client) return notConfigured();
+  if (!key || !client) return notConfigured();
   try {
     // Partial results, not all-or-nothing: previously one failing call
     // (usually the hop library) took the chains list down with it.
