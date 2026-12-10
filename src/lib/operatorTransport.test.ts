@@ -73,3 +73,15 @@ test('expiry during the recovery pause prevents a second request', async t => {
   assert.equal(timeout.mock.callCount(), 1);
   assert.equal(http.mock.callCount(), 1);
 });
+
+test('portfolio and balance panel share one Coinbase balance read per operator, never retried', async t => {
+  const http = t.mock.method(globalThis, 'fetch', async () => new Response('{"ok":true}'));
+  const [first, second] = await Promise.all([request('exchange-balances/balances'), request('exchange-balances/balances')]);
+  assert.deepEqual([await first.text(), await second.text()], ['{"ok":true}', '{"ok":true}']);
+  assert.equal(http.mock.callCount(), 1);
+  await Promise.all([request('exchange-balances/balances', {}, 'operator-a'), request('exchange-balances/balances', {}, 'operator-b')]);
+  assert.equal(http.mock.callCount(), 3, 'Different sessions never share a balance read');
+  http.mock.mockImplementation(async () => new Response(null, { status: 503 }));
+  assert.equal((await request('exchange-balances/balances')).status, 503);
+  assert.equal(http.mock.callCount(), 4, 'Exchange balance reads are not replayed');
+});

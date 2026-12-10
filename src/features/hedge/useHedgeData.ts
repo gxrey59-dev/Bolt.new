@@ -86,8 +86,11 @@ export function useHedgeData(symbol: HedgeChartSymbol, range: HedgeRange) {
     return () => controller.abort();
   }, [revision]);
 
-  // Quote the chart pairs plus every held asset; Coinbase has no all-pairs 24 h ticker.
-  const heldAssets = account.data?.balances.map(balance => balance.asset).sort().join(',') ?? '';
+  // Quote the chart pairs plus any other held asset; Coinbase has no all-pairs 24 h ticker.
+  // Only assets outside the chart set change the key, so loading balances does not re-read the same quotes.
+  const chartAssets = hedgeChartSymbols.map(symbol => symbol.replace(/USD$/, ''));
+  const heldAssets = account.data?.balances.map(balance => balance.asset)
+    .filter(asset => asset !== 'USD' && !chartAssets.includes(asset)).sort().join(',') ?? '';
   useEffect(() => {
     const controller = new AbortController();
     setQuotes(prior => ({ ...prior, status: 'loading', error: null }));
