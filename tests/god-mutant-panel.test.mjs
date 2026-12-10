@@ -22,3 +22,26 @@ test('worker descriptions never overstate evidence', () => {
     'Legion worker scout-2: failed (attempt 2 of 3) — Live source unavailable');
   assert.match(describeWorker(parseWorkerStatus(payload({ forecast: { estimate: -0.6, rmse: 0.2, samples: 6 } }))), /estimate 0\.0 ±/);
 });
+
+import { describeRevenue, nextActions } from '../src/features/hedge/godMutant.ts';
+
+const ops = { health: 'healthy', lastRunAt: '2026-12-10T16:00:00Z', jobs: { done: 3, failed: 0, recovered: 0, windowHours: 2 },
+  opportunities: { found: 2, approved: 1 }, verifiedRevenue: {}, operatingCost: '$0 — public feed, no paid APIs or services' };
+const opp = { id: '11111111-1111-4111-8111-111111111111', url: 'https://superteam.fun/earn/listing/poster', title: 'Poster design', sponsor: 'X',
+  reward: 500, token: 'USDC', deadline: '2026-12-20T00:00:00Z', submissions: 10, fitLabel: 'visual design', score: 34.7, status: 'found', submissionUrl: null };
+
+test('ops metrics and opportunities are validated; bad revenue never displays', () => {
+  const parsed = parseWorkerStatus(payload({ ops: { ...ops, verifiedRevenue: { USDC: 120, 'bad token': 5, SOL: -1 } }, opportunities: [opp, { ...opp, id: 'x', url: 'http://insecure' }, { ...opp, status: 'paid' }] }));
+  assert.deepEqual(parsed.ops.verifiedRevenue, { USDC: 120 });
+  assert.deepEqual(parsed.opportunities.map(o => o.title), ['Poster design']);
+  assert.equal(parseWorkerStatus(payload({ ops: { ...ops, health: 'great' } })).ops, null);
+  assert.equal(parseWorkerStatus(payload({ ops: { ...ops, jobs: { ...ops.jobs, done: -1 } } })).ops, null);
+});
+
+test('each opportunity stage offers only the next human decision, with evidence where money is claimed', () => {
+  assert.deepEqual(nextActions('found').map(a => a.status), ['approved', 'skipped']);
+  assert.deepEqual(nextActions('approved').map(a => [a.status, a.needs ?? null]), [['submitted', 'url'], ['skipped', null]]);
+  assert.deepEqual(nextActions('accepted'), [{ status: 'paid', label: 'Record payment', needs: 'payment' }]);
+  assert.equal(describeRevenue({}), '0 — nothing verified paid yet');
+  assert.equal(describeRevenue({ USDC: 1250 }), '1,250 USDC');
+});

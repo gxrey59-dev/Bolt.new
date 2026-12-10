@@ -20,5 +20,21 @@ export function useGodMutantWorker() {
     const timer = setTimeout(() => setRevision(value => value + 1), 5 * 60_000);
     return () => { controller.abort(); clearTimeout(timer); };
   }, [revision]);
-  return { ...state, refresh: useCallback(() => setRevision(value => value + 1), []) };
+  const refresh = useCallback(() => setRevision(value => value + 1), []);
+  /** Operator decision on an opportunity; resolves to an error message, or null on success. */
+  const decide = useCallback(async (input: { id: string; status: string; submissionUrl?: string; paidAmount?: number; paidReference?: string }) => {
+    try {
+      const response = await operatorFetch("god-mutant/opportunity", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) return typeof body?.error === "string" ? body.error : "The update was not saved.";
+      refresh();
+      return null;
+    } catch {
+      return "The update was not saved.";
+    }
+  }, [refresh]);
+  return { ...state, refresh, decide };
 }

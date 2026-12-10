@@ -144,7 +144,8 @@ export async function runScout({
     } catch {
       // An unwritable recovery file must not discard a successful live read.
     }
-    return { mode: 'live', results, observedAt, saved, attempts: attempt };
+    // rows: the validated public listings, for downstream scouts (e.g. design opportunities).
+    return { mode: 'live', results, observedAt, saved, attempts: attempt, rows: rows.slice(0, WORKERS) };
   }
   let stored = null;
   try { stored = await checkpoint.read(); } catch { /* an unreadable store means no fallback */ }
