@@ -5,6 +5,7 @@ import { fetchLivePrices } from '@/lib/engine';
 import { supabase } from '@/lib/supabase';
 import type { TabId } from '@/lib/types';
 import { useVisibilityPolling } from '@/lib/useVisibilityPolling';
+import { displayAuditMessage, verifiedTradingMode } from '@/lib/auditDisplay';
 
 interface FeedConfig { paperMode: boolean; killSwitch: boolean }
 interface Position { is_live: boolean; symbol: string }
@@ -81,11 +82,11 @@ export default function Overview({ operator, onNavigate }: { operator: boolean; 
   const scanAge = heartbeat ? Date.now() - new Date(heartbeat.checkedAt).getTime() : Infinity;
   const scannerFresh = Number.isFinite(scanAge) && scanAge >= 0 && scanAge < 120_000;
   const open = snapshot?.positions?.filter(position => position.is_live === true);
-  const mode = snapshot?.config ? snapshot.config.killSwitch ? 'Halted' : snapshot.config.paperMode ? 'Paper' : 'Live' : 'Unverified';
+  const mode = verifiedTradingMode(snapshot?.config ?? null);
   const cards = [
     { icon: Wallet, label: 'Recorded live positions', value: open ? String(open.length) : '—', detail: 'Reconcile against exchange holdings in Live Execution.' },
     { icon: Radio, label: 'Strategy scanner', value: scannerFresh ? heartbeat?.halted ? 'Halted' : 'Reporting' : heartbeat ? 'Stale' : 'Unverified', detail: heartbeat ? `${heartbeat.scanned} pairs checked · ${clock(heartbeat.checkedAt)}` : 'No recent scanner response has been verified.' },
-    { icon: Activity, label: 'Trading mode', value: mode, detail: mode === 'Live' ? 'Real-fund mode is configured. Orders still require qualifying signals.' : mode === 'Halted' ? 'The kill switch is active.' : 'Mode is read from the trading service.' },
+    { icon: Activity, label: 'Trading mode', value: mode, detail: mode === 'Execution disabled' ? 'The paper-only source guard blocks live execution.' : mode === 'Halted' ? 'The kill switch is active.' : 'Mode is read from the trading service.' },
     { icon: ShieldCheck, label: 'Your access', value: operator ? 'Operator' : 'Viewer', detail: operator ? 'Exchange balances and account controls are available.' : 'Sign in to verify exchange holdings and manage operations.' },
   ];
   return <section className="space-y-6">
@@ -127,6 +128,6 @@ export default function Overview({ operator, onNavigate }: { operator: boolean; 
       { tab: 'revenue' as const, icon: BarChart3, title: 'Revenue reporting', text: 'Separate verified P&L, book estimates, and business targets.', action: 'Open reporting' },
       { tab: 'operations' as const, icon: ArrowDownToLine, title: 'Account operations', text: 'Review exchange connectivity, execution controls, and activity.', action: 'Review operations' },
     ].map(item => <button key={item.tab} onClick={() => onNavigate(item.tab)} className="group rounded-2xl border border-zinc-800 bg-zinc-900/30 p-6 text-left transition hover:border-cyan-500/40 hover:bg-zinc-900"><item.icon className="h-5 w-5 text-zinc-400 group-hover:text-cyan-300" /><h3 className="mt-4 text-base font-semibold text-zinc-200">{item.title}</h3><p className="mt-2 text-sm leading-6 text-zinc-500">{item.text}</p><span className="mt-5 flex items-center gap-2 text-xs font-semibold text-cyan-300">{item.action}<ArrowRight className="h-3.5 w-3.5" /></span></button>)}</div>
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-5"><h3 className="text-sm font-semibold text-zinc-200">Latest strategy signal activity</h3><p className="mt-3 text-sm leading-6 text-zinc-400">{scan?.message ?? 'No recent strategy signal was recorded.'}</p>{scan && <p className="mt-2 text-xs text-zinc-500">{clock(scan.created_at)} · Strategy service audit log</p>}</div>
+    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-5"><h3 className="text-sm font-semibold text-zinc-200">Latest strategy signal activity</h3><p className="mt-3 text-sm leading-6 text-zinc-400">{scan ? displayAuditMessage(scan.message) : 'No recent strategy signal was recorded.'}</p>{scan && <p className="mt-2 text-xs text-zinc-500">{clock(scan.created_at)} · Strategy service audit log · historical execution text is unverified</p>}</div>
   </section>;
 }

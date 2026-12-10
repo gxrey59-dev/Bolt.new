@@ -91,6 +91,9 @@ function OperatorLoginCard({ signedIn, allowSignup }: { signedIn: boolean; allow
         <div>
           <h2 className="text-base font-semibold text-zinc-100">Operator access required</h2>
           <p className="text-xs text-zinc-500">This workspace is restricted to authorized operators.</p>
+          <a href="#signals-pro" className="mt-2 inline-block text-xs font-semibold text-cyan-300 hover:text-cyan-200">
+            View Signals Pro subscriptions →
+          </a>
         </div>
       </div>
 

@@ -194,6 +194,9 @@ export default function BacktestPanel() {
         <h2 className="text-base font-semibold text-zinc-200">Backtest Simulator</h2>
         <span className="ml-auto text-xs text-zinc-500">50-year Monte Carlo + Parameter Optimization</span>
       </div>
+      <p className="mb-4 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs leading-relaxed text-amber-100/70">
+        Paper simulation only. Compounding results are historical/model outputs, not guaranteed returns, live capital, or authorization to place trades.
+      </p>
 
       {/* Controls */}
       <div className="mb-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
