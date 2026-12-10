@@ -1,7 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { entryClientOrderId, isDefinitiveOrderRejection, runClaimedEntry, recoverEntryTracking, liveExitBlockReason, parseOrderReceipt, RECONCILIATION_REQUIRED, runClaimedExit, valueOpenPosition, type ExchangeOrderResult } from "./trade-safety.ts";
+import { entryClientOrderId, runClaimedEntry, recoverEntryTracking, liveExitBlockReason, RECONCILIATION_REQUIRED, runClaimedExit, valueOpenPosition, type ExchangeOrderResult } from "./trade-safety.ts";
 import { isBtcRegimeBullish, isMaxHoldExceeded, MAX_HOLD_HOURS } from "./regime-filter.ts";
-import { floorLotQuantity, sizeMarketEntry, type SymbolLotFilters } from "./order-quantity.ts";
+import { sizeMarketEntry, type SymbolLotFilters } from "./order-quantity.ts";
+import { fetchCandles, fetchSymbolFilters, fetchTickers, type Candle, type TickerData } from "./coinbase-market.ts";
+import { readCoinbaseBalances } from "../exchange-balances/coinbase.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,11 +16,8 @@ const supabase = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
 
-const BINANCE_BASE = "https://api.binance.us";
-const BINANCE_API_KEY = Deno.env.get("BINANCE_API_KEY_3")?.trim() ?? "";
-const BINANCE_SECRET_KEY = Deno.env.get("BINANCE_SECRET_KEY_3")?.trim() ?? "";
 
-// Binance.US spot fee per side (0.10%). Realized P&L is booked net of the round
+// Paper fee per side (0.10%, the former Binance.US rate; Coinbase Advanced tiers are higher). Realized P&L is booked net of the round
 // trip: a trade that moved +0.10% used to count as a win while losing money
 // after fees, which poisoned the win-rate gate, the daily-loss kill switch and
 // the dashboards. Override if the account fee tier changes.
@@ -35,39 +34,13 @@ let symbolFiltersCache: Map<string, SymbolLotFilters> | null = null;
 let filtersCacheTime = 0;
 
 async function getSymbolFilters(): Promise<Map<string, SymbolLotFilters>> {
-  // Cache for 10 minutes
+  // Cache for 10 minutes. Coinbase product rules for the monitored universe.
   if (symbolFiltersCache && Date.now() - filtersCacheTime < 10 * 60 * 1000) return symbolFiltersCache;
-  try {
-    const res = await fetch(`${BINANCE_BASE}/api/v3/exchangeInfo`);
-    if (!res.ok) throw new Error("Exchange rules unavailable");
-    const data = await res.json();
-    const map = new Map<string, SymbolLotFilters>();
-    for (const s of data.symbols ?? []) {
-      const filters: Record<string, string> = {};
-      for (const f of s.filters ?? []) {
-        if (f.filterType === "LOT_SIZE") { filters.minQty = f.minQty; filters.stepSize = f.stepSize; }
-        if (f.filterType === "MIN_NOTIONAL" || f.filterType === "NOTIONAL") {
-          filters.minNotional = String(Math.max(Number(filters.minNotional ?? 0), Number(f.minNotional)));
-        }
-      }
-      map.set(s.symbol, {
-        trading: s.status === "TRADING",
-        minQty: parseFloat(filters.minQty ?? "0"),
-        stepSize: filters.stepSize ?? "",
-        minNotional: parseFloat(filters.minNotional ?? "0"),
-      });
-    }
-    symbolFiltersCache = map;
-    filtersCacheTime = Date.now();
-    return map;
-  } catch {
-    return new Map();
-  }
+  symbolFiltersCache = await fetchSymbolFilters([...TRADING_PAIRS, "BTCUSDT"]);
+  filtersCacheTime = Date.now();
+  return symbolFiltersCache;
 }
 
-// Curated list: removed historically losing symbols (DOTUSDT -$6.26, BNBUSDT -$5.61,
-// SOLUSDT -$3.10, XRPUSDT -$1.74, ETHUSDT -$1.26, AVAXUSDT -$0.25)
-// Kept profitable + neutral symbols only
 const TRADING_PAIRS = [
   // Monitored universe. AXSUSDT has no open entries left (allowlist) but must stay
   // listed so the existing live position keeps its stop-loss managed until exit.
@@ -80,24 +53,7 @@ const FACTION_IDS = [
   "raekwon", "inspectah", "ugod", "mastakilla",
 ];
 
-interface Candle {
-  openTime: number;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
-  closeTime: number;
-}
 
-interface TickerData {
-  symbol: string;
-  price: number;
-  priceChangePercent: number;
-  volume: number;
-  high: number;
-  low: number;
-}
 
 interface Indicators {
   rsi: number;
@@ -459,110 +415,22 @@ function evaluateStrategies(
 
 // ─── Binance API ───────────────────────────────────────────────────
 
-async function fetchCandles(symbol: string, interval: string = "1h", limit: number = 100): Promise<Candle[]> {
-  const res = await fetch(`${BINANCE_BASE}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`);
-  if (!res.ok) throw new Error(`Binance klines error ${res.status}`);
-  const data = await res.json();
-  return (data as unknown[][]).map((d) => ({
-    openTime: d[0] as number, open: parseFloat(d[1] as string), high: parseFloat(d[2] as string),
-    low: parseFloat(d[3] as string), close: parseFloat(d[4] as string), volume: parseFloat(d[5] as string),
-    closeTime: d[6] as number,
-  }));
-}
-
-async function fetchTickers(symbols: string[]): Promise<TickerData[]> {
-  const symbolParam = symbols.map((s) => `"${s}"`).join(",");
-  const res = await fetch(`${BINANCE_BASE}/api/v3/ticker/24hr?symbols=[${encodeURIComponent(symbolParam)}]`);
-  if (!res.ok) {
-    const results: TickerData[] = [];
-    await Promise.all(symbols.map(async (sym) => {
-      try {
-        const r = await fetch(`${BINANCE_BASE}/api/v3/ticker/24hr?symbol=${sym}`);
-        if (!r.ok) return;
-        const d = await r.json() as Record<string, string>;
-        results.push({
-          symbol: d.symbol, price: parseFloat(d.lastPrice), priceChangePercent: parseFloat(d.priceChangePercent),
-          volume: parseFloat(d.volume), high: parseFloat(d.highPrice), low: parseFloat(d.lowPrice),
-        });
-      } catch { /* skip invalid symbol */ }
-    }));
-    return results;
-  }
-  const data = await res.json();
-  return (data as Array<Record<string, string>>).map((d) => ({
-    symbol: d.symbol, price: parseFloat(d.lastPrice), priceChangePercent: parseFloat(d.priceChangePercent),
-    volume: parseFloat(d.volume), high: parseFloat(d.highPrice), low: parseFloat(d.lowPrice),
-  }));
-}
-
 // ─── Binance Signed Order Execution ────────────────────────────────
 
-async function hmacSha256(key: string, message: string): Promise<string> {
-  const enc = new TextEncoder();
-  const cryptoKey = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", cryptoKey, enc.encode(message));
-  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+
+// The exchange moved to Coinbase with read-only keys. Live balance reads for
+// sizing and every order path fail closed until a Coinbase execution stage is
+// approved; paper trading is unaffected.
+const LIVE_EXCHANGE_RETIRED = "Live execution is retired: the exchange moved to Coinbase (read-only)";
 
 async function getLiveUsdtBalance(): Promise<number> {
-  if (!BINANCE_API_KEY || !BINANCE_SECRET_KEY) throw new Error("Binance API keys not configured");
-  const params = new URLSearchParams({ recvWindow: "10000", timestamp: Date.now().toString() });
-  const sig = await hmacSha256(BINANCE_SECRET_KEY, params.toString());
-  const res = await fetch(`${BINANCE_BASE}/api/v3/account?${params.toString()}&signature=${sig}`, {
-    headers: { "X-MBX-APIKEY": BINANCE_API_KEY },
-  });
-  const data = await res.json();
-  if (!res.ok || data.code || !Array.isArray(data.balances)) throw new Error(`Binance account unavailable: ${data.msg ?? res.status}`);
-  const usdt = (data.balances ?? []).find((b: { asset: string }) => b.asset === "USDT");
-  const balance = usdt ? Number(usdt.free) : 0;
-  if (!Number.isFinite(balance) || balance < 0) throw new Error("Binance returned an invalid USDT balance");
-  return balance;
+  throw new Error(LIVE_EXCHANGE_RETIRED);
 }
 
-async function placeBinanceOrder(symbol: string, side: "BUY" | "SELL", quantity: number | string, isMarket: boolean, clientOrderId?: string): Promise<ExchangeOrderResult> {
-  if (!BINANCE_API_KEY || !BINANCE_SECRET_KEY) return { orderId: null, error: "Binance API keys not configured", definitiveRejection: true };
-
-  // Round quantity to valid LOT_SIZE step
-  const filters = await getSymbolFilters();
-  const f = filters.get(symbol);
-  const wireQuantity = floorLotQuantity(quantity, f?.stepSize ?? "0.000001");
-  const submittedQuantity = Number(wireQuantity);
-  if (!wireQuantity || !Number.isFinite(submittedQuantity) || submittedQuantity <= 0) {
-    return { orderId: null, error: `Invalid quantity or lot step for ${symbol}`, definitiveRejection: true };
-  }
-  if (f && submittedQuantity < f.minQty) {
-    return { orderId: null, error: `Quantity ${wireQuantity} below min ${f.minQty} for ${symbol}`, definitiveRejection: true };
-  }
-
-  const params = new URLSearchParams({
-    symbol,
-    side,
-    type: isMarket ? "MARKET" : "LIMIT",
-    newOrderRespType: "FULL",
-    quantity: wireQuantity,
-    recvWindow: "10000",
-    timestamp: Date.now().toString(),
-  });
-  if (clientOrderId) params.set("newClientOrderId", clientOrderId);
-  if (!isMarket) {
-    params.set("timeInForce", "GTC");
-  }
-
-  const signature = await hmacSha256(BINANCE_SECRET_KEY, params.toString());
-  params.set("signature", signature);
-
-  const res = await fetch(`${BINANCE_BASE}/api/v3/order?${params.toString()}`, {
-    method: "POST",
-    headers: { "X-MBX-APIKEY": BINANCE_API_KEY, "Content-Type": "application/json" },
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    const definitiveRejection = isDefinitiveOrderRejection(res.status, text);
-    return { orderId: null, definitiveRejection, error: `${!definitiveRejection ? `${RECONCILIATION_REQUIRED} ` : ""}Order failed (${res.status}): ${text.slice(0, 200)}` };
-  }
-  const data = await res.json();
-  return parseOrderReceipt(data, submittedQuantity);
+// Call sites keep their signature; every argument is ignored because nothing is sent.
+function placeBinanceOrder(...order: [symbol: string, side: "BUY" | "SELL", quantity: number | string, isMarket: boolean, clientOrderId?: string]): Promise<ExchangeOrderResult> {
+  void order;
+  return Promise.resolve({ orderId: null, error: LIVE_EXCHANGE_RETIRED, definitiveRejection: true });
 }
 
 type EntrySettlement = "rejected" | "reconciliation_required" | "tracked" | "compensated";
@@ -1939,104 +1807,25 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // ─── GET /account ────────────────────────────────────────────
+    // ─── GET /account — Coinbase balances (read-only) ─────────────
     if (path === "/account") {
-      if (!BINANCE_API_KEY || !BINANCE_SECRET_KEY) {
-        return new Response(JSON.stringify({ error: "Binance API keys not configured" }), {
-          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
       try {
-        const ts = Date.now();
-        const params = new URLSearchParams({
-          recvWindow: "10000",
-          timestamp: ts.toString(),
-        });
-        const sig = await hmacSha256(BINANCE_SECRET_KEY, params.toString());
-        const res = await fetch(`${BINANCE_BASE}/api/v3/account?${params.toString()}&signature=${sig}`, {
-          headers: { "X-MBX-APIKEY": BINANCE_API_KEY },
-        });
-        const data = await res.json();
-        if (data.code) {
-          return new Response(JSON.stringify({ error: data.msg, code: data.code }), {
-            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-        const balances = (data.balances ?? []).filter((b: { free: string; locked: string }) => parseFloat(b.free) > 0 || parseFloat(b.locked) > 0);
-        return new Response(JSON.stringify({ balances, canTrade: data.canTrade }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        const balances = await readCoinbaseBalances();
+        return new Response(JSON.stringify({
+          exchange: "coinbase",
+          balances: balances.map(({ asset, free, locked }) => ({ asset, free, locked })),
+          canTrade: false,
+        }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        return new Response(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }), {
+          status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
     }
 
-    // ─── POST /sell-dust — sell all non-USDT balances for USDT ─────
+    // ─── POST /sell-dust — retired with the Binance account ──────
     if (path === "/sell-dust") {
-      if (LIVE_EXECUTION_DISABLED) return liveExecutionBlockedResponse("Dust conversion is disabled by the paper-only safety policy");
-      if (!BINANCE_API_KEY || !BINANCE_SECRET_KEY) {
-        return new Response(JSON.stringify({ error: "Binance API keys not configured" }), {
-          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      try {
-        const ts = Date.now();
-        const params = new URLSearchParams({ recvWindow: "10000", timestamp: ts.toString() });
-        const sig = await hmacSha256(BINANCE_SECRET_KEY, params.toString());
-        const res = await fetch(`${BINANCE_BASE}/api/v3/account?${params.toString()}&signature=${sig}`, {
-          headers: { "X-MBX-APIKEY": BINANCE_API_KEY },
-        });
-        const data = await res.json();
-        if (data.code) {
-          return new Response(JSON.stringify({ error: data.msg, code: data.code }), {
-            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-
-        const filters = await getSymbolFilters();
-        const sold: Array<{ asset: string; qty: number; usdtValue: number; orderId: string | null; error: string | null }> = [];
-
-        for (const b of (data.balances ?? []) as Array<{ asset: string; free: string; locked: string }>) {
-          if (b.asset === "USDT") continue;
-          const symbol = `${b.asset}USDT`;
-          const f = filters.get(symbol);
-          if (!f) continue;
-
-          const wireQuantity = floorLotQuantity(b.free, f.stepSize);
-          const qty = Number(wireQuantity);
-          if (!wireQuantity || !Number.isFinite(qty) || qty <= 0 || qty < f.minQty) continue;
-
-          const result = await placeBinanceOrder(symbol, "SELL", wireQuantity, true);
-          let usdtValue = 0;
-          if (result.orderId) {
-            try {
-              const tRes = await fetch(`${BINANCE_BASE}/api/v3/ticker/price?symbol=${symbol}`);
-              const tData = await tRes.json();
-              usdtValue = parseFloat(tData.price) * qty;
-            } catch { /* price fetch is best-effort */ }
-          }
-
-          sold.push({ asset: b.asset, qty, usdtValue, orderId: result.orderId, error: result.error });
-
-          await checkedWrite(supabase.from("audit_log").insert({
-            event_type: "dust_conversion",
-            entity_type: "binance",
-            entity_id: result.orderId ?? "failed",
-            message: `Sold ${qty} ${b.asset} for USDT${result.error ? ` — ERROR: ${result.error}` : ""}`,
-            metadata: { asset: b.asset, qty, usdt_value: usdtValue, order_id: result.orderId, error: result.error },
-          }), "audit_log insert");
-        }
-
-        return new Response(JSON.stringify({ sold, count: sold.length }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      } catch (err) {
-        return new Response(JSON.stringify({ error: String(err) }), {
-          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
+      return liveExecutionBlockedResponse(LIVE_EXCHANGE_RETIRED);
     }
 
     return new Response(JSON.stringify({ error: "Unknown route. Use /prices, /indicators, /scan, /positions, /close-all, /sell-dust, /config, /kill-switch, or /account" }), {

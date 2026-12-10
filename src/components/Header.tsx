@@ -27,8 +27,10 @@ export default function Header(props: Props) {
         if (!response.ok) throw new Error(`Account connection returned HTTP ${response.status}.`);
         const data = await response.json();
         if (data.error || !Array.isArray(data.balances)) throw new Error(data.error || 'Account response is incomplete.');
-        const asset = data.balances.find((item: { asset: string }) => item.asset === 'USDT');
-        const value = asset ? Number(asset.free) + Number(asset.locked) : 0;
+        // Coinbase cash: USD plus dollar stablecoins, free and on hold.
+        const value = data.balances
+          .filter((item: { asset: string }) => ['USD', 'USDC', 'USDT'].includes(item.asset))
+          .reduce((sum: number, item: { free: string; locked: string }) => sum + Number(item.free) + Number(item.locked), 0);
         if (!Number.isFinite(value) || value < 0) throw new Error('Invalid account balance.');
         if (controllerRef.current === controller && !controller.signal.aborted) { setBalance(value); setError(''); }
       } catch (cause) {
@@ -51,7 +53,7 @@ export default function Header(props: Props) {
     <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-6 py-4">
       <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400"><Crown className="h-5 w-5" /></div><div><h1 className="text-lg font-bold tracking-tight text-zinc-100">RISE Financial Vault</h1><p className="text-xs text-zinc-500">Command Center</p></div></div>
       <div className="flex flex-wrap items-center gap-4">
-        <div title={error || 'Actual free plus locked USDT from Binance.US. Other assets are not included.'} className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-2"><Wallet className="h-4 w-4 text-amber-400" /><span className="font-mono text-sm font-semibold text-amber-400">{balance === null ? '—' : balance.toLocaleString('en-US', { maximumFractionDigits: 2 })}</span><span className="text-[10px] text-cyan-400">USDT</span></div>
+        <div title={error || 'Coinbase cash: free plus on-hold USD, USDC and USDT. Other assets are not included.'} className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-2"><Wallet className="h-4 w-4 text-amber-400" /><span className="font-mono text-sm font-semibold text-amber-400">{balance === null ? '—' : balance.toLocaleString('en-US', { maximumFractionDigits: 2 })}</span><span className="text-[10px] text-cyan-400">USD</span></div>
         <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-2"><Activity className="h-4 w-4 text-cyan-400" /><span className="text-xs text-zinc-300">{!operator ? 'Viewer access' : balance === null ? 'Account unavailable' : 'Exchange connected'}</span></div>
         <a href="#overview" className="text-xs text-cyan-400 hover:text-cyan-200">Service overview</a>
       </div>

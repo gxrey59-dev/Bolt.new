@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { fetchCandleHistory } from "../binance-feed/coinbase-market.ts";
 import { simulateLive } from "./liveStrategy.ts";
 
 const corsHeaders = {
@@ -63,7 +64,6 @@ async function requireOperator(req: Request, route: string): Promise<Response | 
   return null;
 }
 
-const BINANCE_BASE = "https://api.binance.us";
 const DEFAULT_FEE_PCT = 0.1;
 const DEFAULT_HISTORY_SYMBOLS = [
   "BTCUSDT", "DOGEUSDT", "LINKUSDT", "ADAUSDT", "LTCUSDT", "BCHUSDT", "ATOMUSDT", "FILUSDT",
@@ -221,15 +221,9 @@ function evaluateStrategies(candles: Candle[], currentPrice: number, params: Bac
 // ─── Price Data ────────────────────────────────────────────────────
 
 async function fetchRealHistory(symbol: string): Promise<Candle[]> {
+  // Coinbase daily closes (up to 1000 days) for calibration.
   try {
-    const res = await fetch(`${BINANCE_BASE}/api/v3/klines?symbol=${symbol}&interval=1d&limit=1000`);
-    if (!res.ok) return [];
-    const data = await res.json();
-    return (data as unknown[][]).map((d) => ({
-      open: parseFloat(d[1] as string), high: parseFloat(d[2] as string),
-      low: parseFloat(d[3] as string), close: parseFloat(d[4] as string),
-      volume: parseFloat(d[5] as string),
-    }));
+    return (await fetchCandleHistory(symbol, "1d", 1000)).map(({ open, high, low, close, volume }) => ({ open, high, low, close, volume }));
   } catch { return []; }
 }
 
@@ -277,25 +271,10 @@ function pathsToSeries(paths: Map<string, number[]>): CandleSeries {
 }
 
 async function fetchHourlyHistory(symbol: string, pages: number): Promise<Candle[]> {
-  const out: Candle[] = [];
-  let endTime: number | undefined;
+  // Same window as before (pages × 1000 hours), served by Coinbase 300 at a time.
   try {
-    for (let p = 0; p < pages; p++) {
-      const q = `symbol=${symbol}&interval=1h&limit=1000${endTime ? `&endTime=${endTime}` : ""}`;
-      const res = await fetch(`${BINANCE_BASE}/api/v3/klines?${q}`);
-      if (!res.ok) break;
-      const data = (await res.json()) as unknown[][];
-      if (data.length === 0) break;
-      const page = data.map((d) => ({
-        open: parseFloat(d[1] as string), high: parseFloat(d[2] as string),
-        low: parseFloat(d[3] as string), close: parseFloat(d[4] as string),
-        volume: parseFloat(d[5] as string), openTime: d[0] as number,
-      }));
-      out.unshift(...page.map((c) => ({ open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume })));
-      endTime = (data[0][0] as number) - 1;
-    }
-  } catch { /* partial history is still usable */ }
-  return out;
+    return (await fetchCandleHistory(symbol, "1h", pages * 1000)).map(({ open, high, low, close, volume }) => ({ open, high, low, close, volume }));
+  } catch { return []; /* partial history is not mixed with a failed page */ }
 }
 
 // ─── Backtest Engine ───────────────────────────────────────────────
