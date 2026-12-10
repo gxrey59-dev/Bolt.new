@@ -164,7 +164,7 @@ export async function buildCloseAccountTransaction(
   programId: string,
 ): Promise<{ transactionBase64: string; blockhash: string; account: string; destination: string; feePayer: string }> {
   const connection = new Connection(rpcUrl(network), "confirmed");
-  const { blockhash } = await connection.getLatestBlockhash("confirmed");
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const ix = new TransactionInstruction({
     programId: new PublicKey(programId),
     keys: [
@@ -174,7 +174,7 @@ export async function buildCloseAccountTransaction(
     ],
     data: Buffer.from([9]),
   });
-  const tx = new Transaction({ feePayer: new PublicKey(owner), blockhash });
+  const tx = new Transaction({ feePayer: new PublicKey(owner), blockhash, lastValidBlockHeight });
   tx.add(ix);
   const serialized = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
   return {

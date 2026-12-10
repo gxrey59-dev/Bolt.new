@@ -5,10 +5,10 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.binance-account]
-verify_jwt = false
+verify_jwt = true
 
 [functions.exchange-balances]
-verify_jwt = false
+verify_jwt = true
 
 [functions.get-config]
 verify_jwt = false

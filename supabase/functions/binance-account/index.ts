@@ -15,8 +15,8 @@ const supabase = createClient(
 );
 
 const BINANCE_BASE = "https://api.binance.us";
-const BINANCE_API_KEY = Deno.env.get("BINANCE_API_KEY_3")?.trim() ?? "";
-const BINANCE_SECRET_KEY = Deno.env.get("BINANCE_SECRET_KEY_3")?.trim() ?? "";
+const BINANCE_API_KEY = Deno.env.get("BINANCE_READONLY_API_KEY")?.trim() ?? "";
+const BINANCE_SECRET_KEY = Deno.env.get("BINANCE_READONLY_SECRET_KEY")?.trim() ?? "";
 
 
 function jsonResponse(body: unknown, status = 200): Response {

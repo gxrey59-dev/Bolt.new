@@ -1229,6 +1229,23 @@ async function checkOpenPositions(currentPrices: Map<string, number>, config: Fu
 
 const OPERATOR_ROUTES = new Set(["/kill-switch", "/close-all", "/sell-dust", "/account", "/intrusions"]);
 
+// Stage 1 acceptance and the operational safety policy require this engine to
+// remain paper-only. Keep this guard in the deployed source as well as in the
+// database configuration: a stale or accidentally changed row must never turn
+// a read/analysis worker into an order-submitting worker.
+const LIVE_EXECUTION_DISABLED = true;
+
+function liveExecutionBlockedResponse(message = "Live execution is disabled by the paper-only safety policy") {
+  return new Response(JSON.stringify({
+    error: message,
+    code: "LIVE_EXECUTION_DISABLED",
+    paperOnly: true,
+  }), {
+    status: 423,
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
 function clientIp(req: Request): string | null {
   const fwd = req.headers.get("x-forwarded-for");
   if (!fwd) return null;
@@ -1390,6 +1407,8 @@ Deno.serve(async (req: Request) => {
       const winRates = await getStrategyWinRates();
       return new Response(JSON.stringify({
         paperMode: config.paperMode,
+        liveExecutionEnabled: !LIVE_EXECUTION_DISABLED && !config.paperMode,
+        executionPolicy: LIVE_EXECUTION_DISABLED ? "paper_only" : (config.paperMode ? "paper" : "live"),
         killSwitch: config.killSwitch,
         killSwitchReason: config.killSwitchReason,
         maxDailyLossPct: config.maxDailyLossPct,
@@ -1489,6 +1508,10 @@ Deno.serve(async (req: Request) => {
     // ─── POST /scan — strategy scan with kill switch + win rate gate ──
     if (path === "/scan") {
       const config = await getStrategyConfig();
+
+      if (LIVE_EXECUTION_DISABLED && !config.paperMode) {
+        return liveExecutionBlockedResponse();
+      }
 
       // Refresh live capital from Binance before anything else
       if (!config.paperMode) {
@@ -1821,6 +1844,9 @@ Deno.serve(async (req: Request) => {
       const { data: stillOpen, error: readError } = await supabase.from("paper_trades").select("*").eq("status", "open");
       if (readError) throw new Error(`Open positions unavailable: ${readError.message}`);
       if (!Array.isArray(stillOpen)) throw new Error("Open positions response was invalid");
+      if (LIVE_EXECUTION_DISABLED && stillOpen.some((trade) => trade.is_live === true)) {
+        return liveExecutionBlockedResponse("Live positions require explicit operator migration before any close operation");
+      }
       const paperSymbols = [...new Set<string>((stillOpen ?? []).filter((trade) => !trade.is_live).map((trade) => trade.symbol))];
       let tickers: TickerData[] = [];
       if (paperSymbols.length > 0) {
@@ -1949,6 +1975,7 @@ Deno.serve(async (req: Request) => {
 
     // ─── POST /sell-dust — sell all non-USDT balances for USDT ─────
     if (path === "/sell-dust") {
+      if (LIVE_EXECUTION_DISABLED) return liveExecutionBlockedResponse("Dust conversion is disabled by the paper-only safety policy");
       if (!BINANCE_API_KEY || !BINANCE_SECRET_KEY) {
         return new Response(JSON.stringify({ error: "Binance API keys not configured" }), {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },

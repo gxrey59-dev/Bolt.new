@@ -1,5 +1,6 @@
 import { ScrollText } from 'lucide-react';
 import type { AuditEntry } from '@/lib/types';
+import { displayAuditMessage } from '@/lib/auditDisplay';
 
 interface Props {
   entries: AuditEntry[];
@@ -40,7 +41,7 @@ export default function AuditFeed({ entries }: Props) {
                 <span className={`mt-0.5 w-24 shrink-0 font-mono font-semibold uppercase ${eventColors[e.event_type] ?? 'text-zinc-500'}`}>
                   {e.event_type.replace(/_/g, ' ')}
                 </span>
-                <span className="text-zinc-400 leading-relaxed">{e.message}</span>
+                <span className="text-zinc-400 leading-relaxed">{displayAuditMessage(e.message)}</span>
                 <span className="ml-auto shrink-0 font-mono tabular-nums text-zinc-600">
                   {new Date(e.created_at).toLocaleTimeString()}
                 </span>
