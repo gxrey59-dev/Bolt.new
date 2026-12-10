@@ -3,7 +3,8 @@ import { ArrowDown, ArrowDownRight, ArrowUpRight, LockKeyhole, RefreshCw, Shield
 import { hedgeLimits, summarizePortfolio, runHedgeScenario, type HedgePortfolio } from "./model";
 import { useHedgeData, type HedgeChartSymbol, type HedgeRange } from "./useHedgeData";
 import { useExchangeBalances, type ExchangeReadback } from "./useExchangeBalances";
-import { manhattanObserve, recoveryPlan, type Signal } from "./godMutant";
+import { describeWorker, manhattanObserve, recoveryPlan, type Signal } from "./godMutant";
+import { useGodMutantWorker } from "./useGodMutantWorker";
 import { assessFundReadiness } from "./fundReadiness";
 import { classifyAssetNetwork } from "./assetNetwork";
 import OmegaConsole from "./OmegaConsole";
@@ -265,20 +266,30 @@ export default function HedgeDesk({ onRailPolicy }: { onRailPolicy: () => void }
     <OmegaConsole exchanges={exchangeBalances.data?.exchanges ?? []} status={exchangeBalances.status} fetchedAt={exchangeBalances.data?.fetchedAt} refresh={exchangeBalances.refresh} />
     <ExchangeBalancePanel readbacks={exchangeBalances.data?.exchanges ?? []} error={exchangeBalances.error} />
     <FundReadinessPanel balanceReadback={account.stale ? "stale" : account.status === "ready" ? "verified" : "unavailable"} />
-    <section className="hd-section" aria-label="Legion and Manhattan">
-      <div className="hd-section-head"><h3>GOD-MUTANT · Legion × Manhattan</h3><span>Read-only intelligence</span></div>
-      {(() => {
-        const signals: Signal[] = (["coinbase"] as const).map(id => ({
-          id, status: exchangeBalances.status === "ready" ? exchangeBalances.data?.exchanges.find(e => e.exchange === id)?.status ?? "unavailable" : exchangeBalances.status,
-          stale: !exchangeBalances.data || Date.now() - Date.parse(exchangeBalances.data.fetchedAt) > 120000
-        }));
-        const state = manhattanObserve(signals);
-        const jobs = recoveryPlan(signals);
-        return <><p role="status">Manhattan: {state.ready ? "All exchange feeds ready" : "Blocked: " + state.blocked.join(", ")}</p>
-          <p>Legion recovery queue: {jobs.length ? jobs.map(j => j.id).join(", ") : "No recovery required"}</p>
-          <button type="button" className="hd-button" disabled={!jobs.length || exchangeBalances.status === "loading"} onClick={exchangeBalances.refresh}>Retry exchange readbacks</button>
-          <p className="hd-note">Recovery planning only. No autonomous trades, spending or transfers.</p></>;
-      })()}
-    </section>
+    <GodMutantPanel exchangeBalances={exchangeBalances} />
   </section>;
 }
+
+function GodMutantPanel({ exchangeBalances }: { exchangeBalances: ReturnType<typeof useExchangeBalances> }) {
+  const worker = useGodMutantWorker();
+  const fetchedAt = exchangeBalances.data ? Date.parse(exchangeBalances.data.fetchedAt) : NaN;
+  const signals: Signal[] = (["coinbase"] as const).map(id => ({
+    id,
+    status: exchangeBalances.status === "ready" ? exchangeBalances.data?.exchanges.find(e => e.exchange === id)?.status ?? "unavailable" : exchangeBalances.status,
+    stale: !Number.isFinite(fetchedAt) || Date.now() - fetchedAt > 120_000,
+  }));
+  const state = manhattanObserve(signals);
+  const jobs = recoveryPlan(signals);
+  return <section className="hd-section" aria-label="Legion and Manhattan">
+    <div className="hd-section-head"><h3>GOD-MUTANT · Legion × Manhattan</h3><span>Read-only intelligence</span></div>
+    <p role="status">Manhattan: {state.ready ? "All exchange feeds ready" : "Blocked: " + state.blocked.join(", ")}</p>
+    <p>Legion recovery queue: {jobs.length ? jobs.map(j => j.id).join(", ") : "No recovery required"}</p>
+    <button type="button" className="hd-button" disabled={!jobs.length || exchangeBalances.status === "loading"} onClick={exchangeBalances.refresh}>Retry exchange readbacks</button>
+    <p aria-live="polite">{worker.data ? describeWorker(worker.data) : worker.status === "loading" ? "Reading Legion worker…" : "Legion worker status is unavailable."}</p>
+    {worker.data && worker.data.leads.length > 0 && <ul className="hd-note" aria-label="Opportunity leads for human review">
+      {worker.data.leads.map(lead => <li key={lead.slug}>{lead.title} — {lead.reward.toLocaleString()} {lead.token} listed, due {new Date(lead.deadline).toLocaleDateString()}</li>)}
+    </ul>}
+    <p className="hd-note">Recovery planning and public-listing scouting only. Leads are for human review; funding and eligibility are unverified. No autonomous trades, spending, transfers or submissions.</p>
+  </section>;
+}
+

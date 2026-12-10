@@ -1,11 +1,15 @@
 import { runScout } from './rise-soldiers.mjs';
 import { tick, forecast, save, load } from './god-mutant-runtime.mjs';
-import { mkdir, open, unlink } from 'node:fs/promises';
+import { mkdir, open, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 const dir=process.env.GOD_MUTANT_STATE_DIR;
 if (!dir) throw Error('GOD_MUTANT_STATE_DIR must point to a persistent private volume');
 await mkdir(dir,{recursive:true,mode:0o700});
 const lock=join(dir,'worker.lock');
+// A crashed run leaves its lock behind; reclaim it after one hour instead of blocking forever.
+// Production runs server-side (supabase/functions/god-mutant) with leases in Postgres.
+const lockAge=await stat(lock).then(s=>Date.now()-s.mtimeMs).catch(()=>null);
+if(lockAge!==null&&lockAge>3600000) await unlink(lock).catch(()=>{});
 const handle=await open(lock,'wx',0o600);
 try {
  const path=join(dir,'state.json');

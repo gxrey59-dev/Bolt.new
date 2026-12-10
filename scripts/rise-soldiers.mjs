@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 export const WORKERS = 100;
 const MAX_ATTEMPTS = 3;
 const MAX_CHECKPOINT_AGE_MS = 48 * 60 * 60 * 1000;
-const FEED = 'https://superteam.fun/api/listings?take=100';
+export const FEED = 'https://superteam.fun/api/listings?take=100';
 const clean = (value, max) => typeof value === 'string' ? value.replace(/[^\p{L}\p{N} .,!?'()/-]/gu, '').trim().slice(0, max) : '';
 
 export function scout(rows, now = Date.now()) {
@@ -87,20 +87,10 @@ function checkpointRows(rows, leads) {
   });
 }
 
-async function saveCheckpoint(path, rows, observedAt) {
-  const tmp = `${path}.${randomUUID()}.local`;
+/** Validates a stored checkpoint and re-runs the scout on it; null when unusable. */
+export function restoreCheckpoint(data, now) {
   try {
-    await writeFile(tmp, JSON.stringify({ version: 1, source: FEED, observedAt, rows }), { flag: 'wx' });
-    await rename(tmp, path);
-  } finally {
-    await rm(tmp, { force: true });
-  }
-}
-
-async function readCheckpoint(path, now) {
-  try {
-    const data = JSON.parse(await readFile(path, 'utf8'));
-    if (data.version !== 1 || data.source !== FEED || !Number.isSafeInteger(data.observedAt)
+    if (!data || data.version !== 1 || data.source !== FEED || !Number.isSafeInteger(data.observedAt)
         || data.observedAt < 0 || data.observedAt > now || now - data.observedAt > MAX_CHECKPOINT_AGE_MS
         || !Array.isArray(data.rows) || data.rows.length > WORKERS) return null;
     const original = scout(data.rows, data.observedAt);
@@ -111,8 +101,27 @@ async function readCheckpoint(path, now) {
   }
 }
 
+/** Default checkpoint store: one local file, replaced atomically. */
+export function fileCheckpoint(path) {
+  return {
+    async write(record) {
+      const tmp = `${path}.${randomUUID()}.local`;
+      try {
+        await writeFile(tmp, JSON.stringify(record), { flag: 'wx' });
+        await rename(tmp, path);
+      } finally {
+        await rm(tmp, { force: true });
+      }
+    },
+    async read() {
+      try { return JSON.parse(await readFile(path, 'utf8')); } catch { return null; }
+    },
+  };
+}
+
 export async function runScout({
   fetchImpl = fetch, wait = sleep, now = Date.now, checkpointPath = '.rise-soldiers.local',
+  checkpoint = fileCheckpoint(checkpointPath),
 } = {}) {
   let reason;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -130,15 +139,17 @@ export async function runScout({
     const results = scout(rows, observedAt);
     let saved = false;
     try {
-      await saveCheckpoint(checkpointPath, checkpointRows(rows, results.leads), observedAt);
+      await checkpoint.write({ version: 1, source: FEED, observedAt, rows: checkpointRows(rows, results.leads) });
       saved = true;
     } catch {
       // An unwritable recovery file must not discard a successful live read.
     }
     return { mode: 'live', results, observedAt, saved, attempts: attempt };
   }
-  const checkpoint = await readCheckpoint(checkpointPath, now());
-  if (checkpoint) return { mode: 'stale', ...checkpoint, reason, saved: false };
+  let stored = null;
+  try { stored = await checkpoint.read(); } catch { /* an unreadable store means no fallback */ }
+  const restored = restoreCheckpoint(stored, now());
+  if (restored) return { mode: 'stale', ...restored, reason, saved: false };
   return { mode: 'unavailable', results: scout([]), reason, saved: false };
 }
 
@@ -172,4 +183,6 @@ async function run() {
   if (scan.mode === 'unavailable') process.exitCode = 1;
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) await run();
+// Guarded so server runtimes (Deno) can import the scout without running the CLI.
+const entry = globalThis.process?.argv?.[1];
+if (entry && pathToFileURL(entry).href === import.meta.url) await run();
