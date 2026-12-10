@@ -24,12 +24,6 @@ const WithdrawalErrorLog = lazy(
 const IntruderScannerPanel = lazy(
   () => import("@/components/IntruderScannerPanel"),
 );
-const BinanceKeyStatusBadge = lazy(
-  () => import("@/components/BinanceKeyStatusBadge"),
-);
-const WithdrawalStatusBanner = lazy(
-  () => import("@/components/WithdrawalStatusBanner"),
-);
 const DashboardView = lazy(() => import("@/components/DashboardView"));
 const FactionPerformanceDashboard = lazy(
   () => import("@/components/FactionPerformanceDashboard"),
@@ -41,7 +35,6 @@ const TreasuryTransferHistory = lazy(
 );
 const RevenueVault = lazy(() => import("@/features/vault/RevenueVault"));
 const PlayVault = lazy(() => import("@/features/vault/PlayVault"));
-const RevenueSweepPanel = lazy(() => import("@/components/RevenueSweepPanel"));
 const BinanceFeedPanel = lazy(() => import("@/components/BinanceFeedPanel"));
 const CircuitBreakerPanel = lazy(
   () => import("@/components/CircuitBreakerPanel"),
@@ -168,9 +161,6 @@ export default function WorkspacePanel({
       case "dashboard":
         return (
           <>
-            <OperatorGate status={operatorStatus}>
-              <WithdrawalStatusBanner />
-            </OperatorGate>
             <DashboardView factions={factions} />
             <SentimentOverride sentiment={sentiment} />
           </>
@@ -187,9 +177,6 @@ export default function WorkspacePanel({
             <TableView factions={factions} />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <TreasuryTransferHistory sweeps={sweeps} />
-              <OperatorGate status={operatorStatus}>
-                <RevenueSweepPanel />
-              </OperatorGate>
             </div>
           </>
         );
@@ -198,7 +185,6 @@ export default function WorkspacePanel({
           <OperatorGate status={operatorStatus}>
             <OperatorStatusCard email={operatorEmail} />
             <BinanceFeedPanel />
-            <BinanceKeyStatusBadge />
             <IntruderScannerPanel />
             <WithdrawalErrorLog />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

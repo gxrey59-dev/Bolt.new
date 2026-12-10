@@ -9,7 +9,7 @@
  * factions / paper_trades / audit_log are currently read directly from
  * components in 6 / 5 / 5 places (supabase.from calls in engine.ts,
  * useLiveTrades.ts, revenueData.ts, TradingOracle.tsx, PaperTradingPanel.tsx,
- * LiveTradingDashboard.tsx, WithdrawalStatusBanner.tsx, WithdrawalErrorLog.tsx
+ * LiveTradingDashboard.tsx, WithdrawalErrorLog.tsx
  * and the operator dashboard-data fetch in WorkspacePanel.tsx). Those reads
  * must move to these selectors one tab at a time.
  *

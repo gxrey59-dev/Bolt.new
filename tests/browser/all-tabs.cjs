@@ -24,7 +24,7 @@ const workspaceTools = [
   ['Overview',/Every position/], ['24h Sprint',/Today's trading report/],
   ['Live Terminal',/Live Trading Terminal/], ['Live Execution',/^Live Execution$/],
   ['Command Center',/Faction Grid/], ['Dashboard',/Real Trading Results/],
-  ['Performance',/Faction Performance/], ['Table View',/Revenue Collection/],
+  ['Performance',/Faction Performance/], ['Table View',/Treasury Transfer History/],
   ['Operations',/Binance Live Market Data/], ['Revenue Vault',/^Revenue Vault$/], ['Signals Pro',/^Signals Pro$/],
   ['DeFi Swarms',/Swarm Wallet Monitor/], ['Swarm Wallet',/Swarm Wallet/],
   ['Revenue',/Revenue Command Center/], ['Withdrawal',/OMNI Revenue Vault/],
@@ -73,7 +73,7 @@ async function setup(page, { signedIn = true, isOperator = true } = {}) {
     else if(p.endsWith('/binance-feed/positions')) body={openPositions:[]};
     else if(p.endsWith('/binance-feed/dashboard-data')) body={factions:[],signals:[],sweeps:[],breakers:[],sentiment:null,audit:[]};
     else if(p.endsWith('/binance-feed/sprint-data')) body={trades:[],totalCount:0,truncated:false,refreshedAt:stamp};
-    else if(p.endsWith('/binance-feed/account') || p.endsWith('/binance-withdraw/balance')) body={ok:true,balances:[{asset:'USDT',free:12.5,locked:0}],nonZeroBalances:[]};
+    else if(p.endsWith('/binance-feed/account')) body={ok:true,balances:[{asset:'USDT',free:12.5,locked:0}],nonZeroBalances:[]};
     else if(p.endsWith('/binance-account/overview')) body={ok:true,balances:[{asset:'USDT',free:12.5,locked:0}],canTrade:true,symbols:['BTCUSDT'],omittedSymbols:[],openOrders:[],reconciliationCandidates:[],reconciliationChecked:true,warnings:[],fetchedAt:stamp};
     else if(p.endsWith('/binance-account/orders')) {
       if(historyGate) await historyGate;
