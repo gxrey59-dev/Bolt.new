@@ -55,7 +55,8 @@ async function fixture(browser, viewport, { linked = true, isOperator = true } =
   const page = await browser.newPage({ viewport, hasTouch: viewport.width <= 600, serviceWorkers: 'block' });
   page.setDefaultTimeout(10_000);
   let accountLinked = linked;
-  const observed = { pageErrors: [], writes: [], account: [], balances: [], public: [], unexpected: [] };
+  const observed = { pageErrors: [], writes: [], account: [], balances: [], public: [], unexpected: [], decisions: [] };
+  let oppStatus = 'found';
   page.on('pageerror', error => observed.pageErrors.push(error.message));
   await page.routeWebSocket('**/*', socket => socket.close());
   await page.addInitScript(({ token, id, ref }) => {
@@ -79,7 +80,9 @@ async function fixture(browser, viewport, { linked = true, isOperator = true } =
     };
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
     const isReadOnlyRpc = url.origin === origin && /^\/rest\/v1\/rpc\/(is_app_operator|rise_console_snapshot)$/.test(endpoint);
-    if (method !== 'GET' && !(isReadOnlyRpc && method === 'POST')) {
+    // The only allowed write: an operator's explicit decision on a God-Mutant opportunity (recorded and asserted).
+    const isDecision = url.origin === origin && method === 'POST' && endpoint.endsWith('/functions/v1/god-mutant/opportunity');
+    if (method !== 'GET' && !(isReadOnlyRpc && method === 'POST') && !isDecision) {
       observed.writes.push(method + ' ' + url.origin + endpoint);
       return route.abort();
     }
@@ -100,10 +103,21 @@ async function fixture(browser, viewport, { linked = true, isOperator = true } =
       if (endpoint.endsWith('/functions/v1/nitrous')) return reply({ stopped: false, pack: null, creditsAvailable: 0, merchant: [], routerRuns: [] });
     }
 
+    if (url.origin === origin && endpoint.endsWith('/functions/v1/god-mutant/opportunity') && method === 'POST') {
+      const body = JSON.parse(req.postData() || '{}');
+      observed.decisions.push(body);
+      if (body.status === 'approved') oppStatus = 'approved';
+      return reply({ ok: true, id: body.id, status: body.status });
+    }
     if (url.origin === origin && endpoint.endsWith('/functions/v1/god-mutant/status')) {
       return reply({ ok: true, fetchedAt: stamp, latest: { id: 'scout-494000', status: 'done', attempts: 1, error: null, updatedAt: stamp },
         leads: [{ slug: 'alpha-bounty', title: 'Alpha agent bounty', token: 'USDC', reward: 500, deadline: new Date(Date.now() + 5 * DAY).toISOString() }],
-        samples: 6, forecast: { estimate: 1.6, rmse: 0.4, samples: 6 }, recent: [] });
+        samples: 6, forecast: { estimate: 1.6, rmse: 0.4, samples: 6 }, recent: [],
+        ops: { health: 'healthy', lastRunAt: stamp, jobs: { done: 6, failed: 1, recovered: 1, windowHours: 6 }, opportunities: { found: 1, approved: 0, skipped: 2 },
+          verifiedRevenue: {}, operatingCost: '$0 — public feed, no paid APIs or services' },
+        opportunities: [{ id: '11111111-1111-4111-8111-111111111111', url: 'https://superteam.fun/earn/listing/poster-design', title: 'Poster design contest',
+          sponsor: 'Sponsor', reward: 500, token: 'USDC', deadline: new Date(Date.now() + 9 * DAY).toISOString(), submissions: 40,
+          fitLabel: 'visual design', score: 34.3, status: oppStatus, submissionUrl: null }] });
     }
 
     if (url.origin === origin && endpoint.endsWith('/functions/v1/exchange-balances/balances')) {
@@ -212,6 +226,18 @@ async function verifyLinked(browser, viewport) {
   const legion = desk.getByRole('region', { name: 'Legion and Manhattan' });
   await legion.getByText('Legion worker scout-494000: done. Next-scan lead estimate 1.6 ± 0.4 from 6 scans.').waitFor();
   assert.match(await legion.getByRole('list', { name: 'Opportunity leads for human review' }).innerText(), /Alpha agent bounty — 500 USDC listed/);
+  const opsMetrics = legion.getByLabel('God-Mutant operations');
+  // textContent: narrow layouts hide the small notes by design; the figures must still be present.
+  assert.match(await opsMetrics.evaluate(el => el.textContent.replace(/\s+/g, ' ')), /Worker health\s*Healthy[\s\S]*Jobs completed\s*6[\s\S]*1 recovered[\s\S]*Revenue received\s*0 — nothing verified paid yet[\s\S]*Operating cost\s*\$0/);
+  const opps = legion.getByRole('list', { name: 'Paid opportunities for review' });
+  assert.match(await opps.innerText(), /Poster design contest[\s\S]*500 USDC · Sponsor · 9 days left · 40 entries · visual design · score 34\.3 · found/);
+  assert.deepEqual(observed.decisions, [], 'Nothing is decided without a click');
+  await opps.getByRole('button', { name: 'Approve' }).click();
+  await opps.getByText(/· approved$/).waitFor();
+  assert.deepEqual(observed.decisions, [{ id: '11111111-1111-4111-8111-111111111111', status: 'approved' }]);
+  await opps.getByRole('button', { name: 'Mark submitted' }).click();
+  await opps.getByRole('alert').getByText('Paste the https link to your entry first.').waitFor();
+  assert.equal(observed.decisions.length, 1, 'Submitted is never recorded without the entry link');
   await adjacentMetric(desk, 'Marked subtotal', 25_000);
   await desk.getByText('1 unpriced · excluded', { exact: true }).waitFor();
   const metricColumns = await desk.locator('.hd-metrics').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);

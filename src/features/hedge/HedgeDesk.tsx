@@ -5,6 +5,7 @@ import { useHedgeData, type HedgeChartSymbol, type HedgeRange } from "./useHedge
 import { useExchangeBalances, type ExchangeReadback } from "./useExchangeBalances";
 import { describeWorker, manhattanObserve, recoveryPlan, type Signal } from "./godMutant";
 import { useGodMutantWorker } from "./useGodMutantWorker";
+import { GodMutantOps } from "./GodMutantOps";
 import { assessFundReadiness } from "./fundReadiness";
 import { classifyAssetNetwork } from "./assetNetwork";
 import OmegaConsole from "./OmegaConsole";
@@ -286,10 +287,11 @@ function GodMutantPanel({ exchangeBalances }: { exchangeBalances: ReturnType<typ
     <p>Legion recovery queue: {jobs.length ? jobs.map(j => j.id).join(", ") : "No recovery required"}</p>
     <button type="button" className="hd-button" disabled={!jobs.length || exchangeBalances.status === "loading"} onClick={exchangeBalances.refresh}>Retry exchange readbacks</button>
     <p aria-live="polite">{worker.data ? describeWorker(worker.data) : worker.status === "loading" ? "Reading Legion worker…" : "Legion worker status is unavailable."}</p>
+    {worker.data && <GodMutantOps status={worker.data} decide={worker.decide} />}
     {worker.data && worker.data.leads.length > 0 && <ul className="hd-note" aria-label="Opportunity leads for human review">
       {worker.data.leads.map(lead => <li key={lead.slug}>{lead.title} — {lead.reward.toLocaleString()} {lead.token} listed, due {new Date(lead.deadline).toLocaleDateString()}</li>)}
     </ul>}
-    <p className="hd-note">Recovery planning and public-listing scouting only. Leads are for human review; funding and eligibility are unverified. No autonomous trades, spending, transfers or submissions.</p>
+    <p className="hd-note">Recovery planning and public-listing scouting only. Opportunities are for your review; eligibility and terms are unverified until you read the listing. The system never applies, submits, trades, spends or transfers.</p>
   </section>;
 }
 

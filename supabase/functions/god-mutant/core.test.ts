@@ -2,16 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runTick, scoutJobId, MAX_LEADS_STORED, type Store } from "./core.ts";
 import { runScout } from "../../../scripts/rise-soldiers.mjs";
+import { designOpportunities } from "../../../scripts/opportunity-scout.mjs";
 
 const NOW = Date.UTC(2026, 11, 10, 14, 20);
 
 function memoryStore(claimable = true) {
-  const calls: { finish: unknown[]; claim: string[] } = { finish: [], claim: [] };
+  const calls: { finish: unknown[]; claim: string[]; opportunities: unknown[][] } = { finish: [], claim: [], opportunities: [] };
   let record: unknown = null;
   const store: Store = {
     claim: async id => { calls.claim.push(id); return claimable ? { attempts: 2 } : null; },
     finish: async input => { calls.finish.push(input); return true; },
     checkpoint: { read: async () => record, write: async next => { record = next; } },
+    recordOpportunities: async rows => { calls.opportunities.push(rows); return rows.length; },
   };
   return { store, calls, record: () => record };
 }
@@ -68,4 +70,24 @@ test("a lost lease is reported, never silently counted", async () => {
   const result = await runTick(store, scoutWith(feed([listing("alpha")])), () => NOW);
   assert.deepEqual({ status: result.status, recorded: (result as { recorded: boolean }).recorded }, { status: "failed", recorded: false });
   assert.match((result as { error: string }).error, /Lease expired/);
+});
+
+test("human-eligible design work from the same live read is scored and recorded", async () => {
+  const { store, calls } = memoryStore();
+  const rows = [
+    listing("agent-alpha"),
+    listing("poster-contest", { title: "Poster design contest", agentAccess: "HUMAN_ONLY", _count: { Submission: 40 } }),
+    listing("build-thing", { title: "Build a DEX router", agentAccess: "HUMAN_ONLY" }),
+  ];
+  const result = await runTick(store, scoutWith(feed(rows)), () => NOW, designOpportunities);
+  assert.deepEqual({ status: result.status, opportunities: (result as { opportunities: number }).opportunities }, { status: "done", opportunities: 1 });
+  assert.deepEqual(calls.opportunities[0].map(o => (o as { externalId: string }).externalId), ["poster-contest"]);
+});
+
+test("a failed opportunity write fails the attempt so it is retried", async () => {
+  const { store } = memoryStore();
+  store.recordOpportunities = async () => { throw new Error("db down"); };
+  const rows = [listing("poster-contest", { title: "Poster design contest", agentAccess: "HUMAN_ONLY" })];
+  const result = await runTick(store, scoutWith(feed(rows)), () => NOW, designOpportunities);
+  assert.deepEqual({ status: result.status, error: (result as { error: string }).error }, { status: "failed", error: "db down" });
 });
