@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -101,6 +101,7 @@ export default function MultiHopperPanel() {
   const [priceCheck, setPriceCheck] = useState<Record<string, unknown> | null>(null);
   const [priceCheckError, setPriceCheckError] = useState('');
   const [priceChecking, setPriceChecking] = useState(false);
+  const quoteRevision = useRef(0);
 
   const [sourceOwner, setSourceOwner] = useState('');
   const [recipient, setRecipient] = useState('');
@@ -156,10 +157,25 @@ export default function MultiHopperPanel() {
     return BigInt(Math.round(n * 10 ** decimals)).toString();
   })();
 
-  async function runEstimate() {
-    if (!amountRaw) { setEstimateError('Enter a positive amount.'); return; }
-    setEstimating(true);
+  function clearQuote() {
+    // Edits and fresh estimates both supersede all in-flight quote work.
+    quoteRevision.current += 1;
+    setEstimate(null);
     setEstimateError('');
+    setEstimating(false);
+    setPriceCheck(null);
+    setPriceCheckError('');
+    setPriceChecking(false);
+    return quoteRevision.current;
+  }
+
+  async function runEstimate() {
+    const revision = clearQuote();
+    if (!amountRaw || amountRaw === '0') {
+      setEstimateError('Enter a positive amount supported by this token.');
+      return;
+    }
+    setEstimating(true);
     try {
       const res = await operatorFetch('multihopper?action=estimate', {
         method: 'POST',
@@ -173,15 +189,16 @@ export default function MultiHopperPanel() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-      setEstimate(data as EstimateResult);
+      if (revision === quoteRevision.current) setEstimate(data as EstimateResult);
     } catch (e) {
-      setEstimateError(e instanceof Error ? e.message : 'Estimate failed.');
+      if (revision === quoteRevision.current) setEstimateError(e instanceof Error ? e.message : 'Estimate failed.');
     } finally {
-      setEstimating(false);
+      if (revision === quoteRevision.current) setEstimating(false);
     }
   }
 
   async function runPriceCheck() {
+    const revision = quoteRevision.current;
     const est = estimate?.estimate as { percentFeeRaw?: string; hopAmountRaw?: string } | undefined;
     const amt = Number(amount);
     if (!est?.hopAmountRaw || !amountRaw || !Number.isFinite(amt) || amt <= 0) {
@@ -202,6 +219,7 @@ export default function MultiHopperPanel() {
       return;
     }
     setPriceChecking(true);
+    setPriceCheck(null);
     setPriceCheckError('');
     try {
       const res = await operatorFetch('coingecko-price?action=route-check', {
@@ -216,11 +234,11 @@ export default function MultiHopperPanel() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-      setPriceCheck(data as Record<string, unknown>);
+      if (revision === quoteRevision.current) setPriceCheck(data as Record<string, unknown>);
     } catch (e) {
-      setPriceCheckError(e instanceof Error ? e.message : 'Price check failed.');
+      if (revision === quoteRevision.current) setPriceCheckError(e instanceof Error ? e.message : 'Price check failed.');
     } finally {
-      setPriceChecking(false);
+      if (revision === quoteRevision.current) setPriceChecking(false);
     }
   }
 
@@ -374,19 +392,19 @@ export default function MultiHopperPanel() {
           <h3 className="mb-2 text-sm font-semibold text-zinc-200">Fee estimator</h3>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="text-xs text-zinc-400">Token
-              <select className="mt-1 w-full rounded bg-zinc-800 px-2 py-1.5 text-zinc-200" value={token} onChange={(e) => setToken(e.target.value as 'SOL' | 'USDC')}>
+              <select className="mt-1 w-full rounded bg-zinc-800 px-2 py-1.5 text-zinc-200" value={token} onChange={(e) => { clearQuote(); setToken(e.target.value as 'SOL' | 'USDC'); }}>
                 <option value="SOL">SOL</option>
                 <option value="USDC">USDC</option>
               </select>
             </label>
             <label className="text-xs text-zinc-400">Amount
-              <input className="mt-1 w-full rounded bg-zinc-800 px-2 py-1.5 text-zinc-200" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
+              <input className="mt-1 w-full rounded bg-zinc-800 px-2 py-1.5 text-zinc-200" value={amount} onChange={(e) => { clearQuote(); setAmount(e.target.value); }} inputMode="decimal" />
             </label>
             <label className="text-xs text-zinc-400">Hops (3–10)
-              <input className="mt-1 w-full rounded bg-zinc-800 px-2 py-1.5 text-zinc-200" type="number" min={3} max={10} value={hops} onChange={(e) => setHops(Number(e.target.value))} />
+              <input className="mt-1 w-full rounded bg-zinc-800 px-2 py-1.5 text-zinc-200" type="number" min={3} max={10} value={hops} onChange={(e) => { clearQuote(); setHops(Number(e.target.value)); }} />
             </label>
             <label className="text-xs text-zinc-400">Destinations
-              <input className="mt-1 w-full rounded bg-zinc-800 px-2 py-1.5 text-zinc-200" type="number" min={1} max={20} value={destCount} onChange={(e) => setDestCount(Number(e.target.value))} />
+              <input className="mt-1 w-full rounded bg-zinc-800 px-2 py-1.5 text-zinc-200" type="number" min={1} max={20} value={destCount} onChange={(e) => { clearQuote(); setDestCount(Number(e.target.value)); }} />
             </label>
           </div>
           <button className="mt-2 rounded bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50" disabled={estimating} onClick={() => void runEstimate()}>
