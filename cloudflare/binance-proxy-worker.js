@@ -15,6 +15,8 @@
  *     Without it the worker fails closed and relays nothing — it must not act as
  *     an open relay for signed Binance.US calls.
  *   - Only /api/ and /sapi/ paths are forwarded.
+ *   - Read-only: only GET is forwarded. POST/PUT/DELETE (orders, cancels,
+ *     withdrawals) are rejected with 405.
  */
 
 const BINANCE_BASE = "https://api.binance.us";
@@ -30,11 +32,21 @@ export default {
   async fetch(request, env) {
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, X-MBX-APIKEY, X-Proxy-Secret",
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Headers": "X-MBX-APIKEY, X-Proxy-Secret",
     };
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 200, headers: corsHeaders });
+    }
+
+    // Read-only by policy (Dec 2026): the exchange moved to Coinbase and Binance
+    // may be read but never used to move money. Binance.US orders, cancels and
+    // withdrawals are POST/DELETE requests, so only GET is ever forwarded.
+    if (request.method !== "GET") {
+      return new Response(JSON.stringify({ error: "Binance proxy is read-only; only GET is allowed" }), {
+        status: 405,
+        headers: { ...corsHeaders, "Content-Type": "application/json", "Allow": "GET, OPTIONS" },
+      });
     }
 
     // Shared-secret guard, required. Fail closed: a worker deployed without a
@@ -70,28 +82,11 @@ export default {
     const apiKey = request.headers.get("X-MBX-APIKEY");
     if (apiKey) headers.set("X-MBX-APIKEY", apiKey);
 
-    // For POST requests, forward the Content-Type and body
-    const contentType = request.headers.get("Content-Type");
-    if (contentType) headers.set("Content-Type", contentType);
-
     // Use a minimal, non-browser User-Agent to avoid CloudFront bot detection
     headers.set("User-Agent", "BinanceUS-API-Client/1.0");
 
     try {
-      const fetchOptions = {
-        method: request.method,
-        headers,
-      };
-
-      // Forward request body for POST requests
-      if (request.method === "POST") {
-        const body = await request.text();
-        if (body) {
-          fetchOptions.body = body;
-        }
-      }
-
-      const res = await fetch(binanceUrl, fetchOptions);
+      const res = await fetch(binanceUrl, { method: "GET", headers });
 
       const body = await res.text();
       return new Response(body, {
