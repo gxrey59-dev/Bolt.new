@@ -31,6 +31,20 @@ export function scoreListing({ fit, reward, submissions, verified }) {
   return Math.round((fit * 10 + rewardPoints - crowding + (verified ? 2 : 0)) * 10) / 10;
 }
 
+const OPEN_REGIONS = new Set(['GLOBAL', 'USA', 'US', 'UNITED STATES', 'UNITED STATES OF AMERICA']);
+
+/**
+ * A listing restricted to another country (for example MALAYSIA) cannot be entered by RISE's operator, so it
+ * must not be ranked. A missing or blank region is kept: the feed may omit it, and every listing is still
+ * verified by a person before anything is submitted.
+ */
+export function regionOpen(region) {
+  if (region === undefined || region === null) return true;
+  if (typeof region !== 'string') return false;
+  const value = region.trim().toUpperCase().replace(/[_-]+/g, ' ');
+  return value === '' || OPEN_REGIONS.has(value);
+}
+
 /** Human-eligible, open, funded, fixed-reward listings with at least a day left that fit RISE skills. */
 export function designOpportunities(rows, now = Date.now()) {
   if (!Array.isArray(rows)) return [];
@@ -46,6 +60,7 @@ export function designOpportunities(rows, now = Date.now()) {
     if (!title || !token || !(reward > 0) || !Number.isFinite(reward) || !(deadline - now >= DAY)) continue;
     if (row.status !== 'OPEN' || row.isWinnersAnnounced !== false || row.agentAccess === 'AGENT_ONLY') continue;
     if (row.compensationType && row.compensationType !== 'fixed') continue;
+    if (!regionOpen(row.region)) continue;
     const { fit, label } = fitOf(title);
     if (fit === 0) continue;
     const submissions = Number.isSafeInteger(row._count?.Submission) && row._count.Submission >= 0 ? row._count.Submission : 0;
