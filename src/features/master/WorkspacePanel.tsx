@@ -1,6 +1,7 @@
 import { operatorFetch } from "@/lib/operatorAuth";
 import { lazy, useCallback, useState } from "react";
 import { useVisibilityPolling } from "@/lib/useVisibilityPolling";
+import { parseDashboardData } from "@/lib/dashboardData";
 import type {
   TabId,
   Faction,
@@ -88,14 +89,7 @@ export default function WorkspacePanel({
     });
     if (!response.ok)
       throw new Error(`Dashboard connection returned HTTP ${response.status}.`);
-    const data = (await response.json()) as {
-      factions: Faction[];
-      signals: Signal[];
-      sweeps: Sweep[];
-      breakers: CircuitBreaker[];
-      sentiment: Sentiment | null;
-      audit: AuditEntry[];
-    };
+    const data = parseDashboardData(await response.json().catch(() => null));
     setFactions(data.factions);
     setSignals(data.signals);
     setSweeps(data.sweeps);

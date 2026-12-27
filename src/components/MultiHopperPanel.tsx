@@ -124,7 +124,12 @@ export default function MultiHopperPanel() {
       try {
         const res = statusRes.value;
         if (!res.ok) throw new Error('Status could not be loaded.');
-        setStatus(await res.json());
+        const body: unknown = await res.json().catch(() => null);
+        // The panel reads status.challenge directly; reject a body without it rather than crash the panel.
+        if (typeof body !== 'object' || body === null || typeof (body as { challenge?: unknown }).challenge !== 'object' || (body as { challenge?: unknown }).challenge === null) {
+          throw new Error('Status response was malformed.');
+        }
+        setStatus(body as StatusResponse);
         setStatusError('');
       } catch (e) {
         setStatusError(e instanceof Error ? e.message : 'Status failed.');
@@ -313,7 +318,7 @@ export default function MultiHopperPanel() {
 
   const volumeSol = lamportsToSol(status?.usage?.totalVolumeRaw);
   const feesEarnedSol = ((status?.usage?.totalFlatFeeEarned ?? 0) / 1e9).toFixed(6);
-  const windowClosed = status?.challenge.measurementWindowClosed === true;
+  const windowClosed = status?.challenge?.measurementWindowClosed === true;
 
   const est = estimate?.estimate as Record<string, unknown> | undefined;
   const fee = est as { percentFeeRaw?: string; integratorPercentShare?: string; hopAmountRaw?: string; percentFeeBps?: number; flatFeeNote?: string } | undefined;
@@ -334,7 +339,7 @@ export default function MultiHopperPanel() {
           <div className="mb-2 flex items-center gap-2">
             <Trophy className="h-4 w-4 text-amber-400" />
             <h3 className="text-sm font-semibold text-zinc-200">Build &amp; Route Challenge</h3>
-            <a className="ml-auto flex items-center gap-1 text-[11px] text-cyan-400" href={status?.challenge.listingUrl ?? 'https://superteam.fun/earn/listing/multihopper-build-and-route-challenge-up-to-dollar50000-revenue-share-1/'} target="_blank" rel="noopener noreferrer">
+            <a className="ml-auto flex items-center gap-1 text-[11px] text-cyan-400" href={status?.challenge?.listingUrl ?? 'https://superteam.fun/earn/listing/multihopper-build-and-route-challenge-up-to-dollar50000-revenue-share-1/'} target="_blank" rel="noopener noreferrer">
               Superteam Earn <ExternalLink className="h-3 w-3" />
             </a>
           </div>
@@ -350,7 +355,7 @@ export default function MultiHopperPanel() {
             </div>
             <p className="mt-1 text-[11px] text-zinc-500">
               {windowClosed
-                ? `The challenge measurement window (${status?.challenge.measurementWindow ?? 'Oct 21–Nov 30, 2026'}) is closed — volume routed now does not count toward the $${QUALIFYING_VOLUME_USD.toLocaleString()} prize bar, and the prize is out of reach at $0 window volume. What still pays is the 0.25% integrator share on every route, which MultiHopper measures from collected fees.`
+                ? `The challenge measurement window (${status?.challenge?.measurementWindow ?? 'Oct 21–Nov 30, 2026'}) is closed — volume routed now does not count toward the $${QUALIFYING_VOLUME_USD.toLocaleString()} prize bar, and the prize is out of reach at $0 window volume. What still pays is the 0.25% integrator share on every route, which MultiHopper measures from collected fees.`
                 : `${volumeSol.toFixed(4)} SOL routed. The prize needs real users routing real money, and that bar is not manufactured.`}
             </p>
           </div>
