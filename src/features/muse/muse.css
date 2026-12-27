@@ -8,7 +8,7 @@
 }
 
 .mu-principle {
-  border-left: 3px solid #d4a843;
+  border-left: 3px solid #84CC16;
   padding-left: 0.6rem;
 }
 
@@ -24,7 +24,7 @@
   border-radius: 0.5rem;
   border: 1px solid rgba(229, 193, 123, 0.35);
   background: #0d2119;
-  color: #f5f1e6;
+  color: #EDF2EE;
   padding: 0.4rem 0.8rem;
   font-size: 0.8rem;
   font-weight: 600;
@@ -32,9 +32,9 @@
 }
 
 .mu-mode button.mu-mode-on {
-  background: #d4a843;
+  background: #84CC16;
   color: #091812;
-  border-color: #d4a843;
+  border-color: #84CC16;
 }
 
 .mu-chat {
@@ -66,7 +66,7 @@
 .mu-msg-muse {
   background: #0d2119;
   border: 1px solid rgba(229, 193, 123, 0.22);
-  color: #f5f1e6;
+  color: #EDF2EE;
 }
 
 .mu-msg-user {
@@ -81,7 +81,7 @@
   display: inline-block;
   margin-top: 0.4rem;
   border-radius: 0.25rem;
-  background: #fbbf24;
+  background: #A3E635;
   padding: 0.1rem 0.4rem;
   font-size: 0.65rem;
   font-weight: 800;
@@ -100,7 +100,7 @@
   border-radius: 999px;
   border: 1px solid rgba(229, 193, 123, 0.35);
   background: transparent;
-  color: #f5d689;
+  color: #D9F99D;
   padding: 0.3rem 0.7rem;
   font-size: 0.75rem;
   font-weight: 600;
@@ -123,15 +123,15 @@
   border-radius: 0.5rem;
   border: 1px solid rgba(229, 193, 123, 0.25);
   background: #0d2119;
-  color: #f5f1e6;
+  color: #EDF2EE;
   padding: 0.4rem 0.6rem;
   font-size: 0.85rem;
 }
 
 .mu-spend button {
   border-radius: 0.5rem;
-  border: 1px solid #d4a843;
-  background: #d4a843;
+  border: 1px solid #84CC16;
+  background: #84CC16;
   color: #091812;
   padding: 0.4rem 0.8rem;
   font-size: 0.8rem;

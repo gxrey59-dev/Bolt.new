@@ -62,9 +62,9 @@ export function VaultMoneyStats() {
   }, []);
 
   return (
-    <section aria-label="Real money stats" className="space-y-4 border-b border-[#E5C17B]/14 pb-5">
+    <section aria-label="Real money stats" className="space-y-4 border-b border-[#B6FF3B]/14 pb-5">
       <div>
-        <h2 className="text-sm font-semibold text-[#F5F1E6]">Real money stats</h2>
+        <h2 className="text-sm font-semibold text-[#EDF2EE]">Real money stats</h2>
         <p className="mt-1 text-xs text-[#9AB0A4]">Read-only. Playing does not earn or move money.</p>
       </div>
       {!stats ? <p role="status" className="text-xs text-[#9AB0A4]">
@@ -72,12 +72,12 @@ export function VaultMoneyStats() {
       </p> : <>
         <div>
           <div className="text-xs text-[#9AB0A4]">Tracked wallet value</div>
-          <div className="font-mono text-xl text-[#E5C17B]">{dollars(stats.estimatedUsd)}</div>
+          <div className="font-mono text-xl text-[#B6FF3B]">{dollars(stats.estimatedUsd)}</div>
           <div className="text-xs text-[#9AB0A4]">Estimate · not revenue</div>
         </div>
         <div className="space-y-2">
           {stats.wallets.map(wallet => (
-            <details key={wallet.id} className="rounded-lg border border-[#E5C17B]/16 px-2 py-1.5 text-xs">
+            <details key={wallet.id} className="rounded-lg border border-[#B6FF3B]/16 px-2 py-1.5 text-xs">
               <summary className="cursor-pointer text-[#E4ECE7]">
                 {names[wallet.id] ?? wallet.id} · {dollars(wallet.estimatedUsd)}
               </summary>

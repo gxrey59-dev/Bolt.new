@@ -69,10 +69,10 @@ export function ManualRevenueSweep() {
       .finally(() => setBusy(false));
   }
 
-  const button = 'rounded border border-[#E5C17B]/35 px-2.5 py-1.5 text-[#F5F1E6] disabled:opacity-50';
-  const input = 'w-full rounded border border-[#E5C17B]/25 bg-[#0D2119] p-1.5 text-[#F5F1E6]';
+  const button = 'rounded border border-[#B6FF3B]/35 px-2.5 py-1.5 text-[#EDF2EE] disabled:opacity-50';
+  const input = 'w-full rounded border border-[#B6FF3B]/25 bg-[#0D2119] p-1.5 text-[#EDF2EE]';
   return (
-    <details className="rounded-lg border border-[#E5C17B]/16 px-2.5 py-2 text-xs text-[#C2D1C8]">
+    <details className="rounded-lg border border-[#B6FF3B]/16 px-2.5 py-2 text-xs text-[#C2D1C8]">
       <summary className="cursor-pointer font-semibold">Manual revenue sweep · Base USDC</summary>
       <p className="mt-2">Auto-sweep is off. Only the owner can sign a manual sweep from the primary to the secondary EVM wallet.</p>
       <button className={button + ' mt-2'} disabled={busy} onClick={() => perform(load)}>Check eligibility</button>

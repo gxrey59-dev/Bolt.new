@@ -61,11 +61,11 @@ async function toggleKillSwitch(action: 'trip' | 'reset'): Promise<void> {
 const strategyColors: Record<string, string> = {
   rsi_oversold: '#10b981',
   rsi_overbought: '#ef4444',
-  macd_crossover: '#3b82f6',
-  momentum_breakout: '#f59e0b',
-  mean_reversion: '#06b6d4',
-  confluence_long: '#8b5cf6',
-  confluence_short: '#ec4899',
+  macd_crossover: '#A1A1AA',
+  momentum_breakout: '#84CC16',
+  mean_reversion: '#10B981',
+  confluence_long: '#52525B',
+  confluence_short: '#A1A1AA',
 };
 
 export default function LiveTradingDashboard() {

@@ -83,13 +83,21 @@ function OperatorLoginCard({ signedIn, allowSignup }: { signedIn: boolean; allow
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 shadow-xl shadow-black/30">
+    <div className="mx-auto max-w-md rounded-2xl border border-lime-500/25 bg-zinc-950/80 p-8 shadow-xl shadow-black/60">
       <div className="mb-6 flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+        <div className="relative flex h-12 w-12 items-center justify-center text-lime-400">
+          <svg viewBox="0 0 48 48" aria-hidden="true" className="animate-sigil-spin absolute inset-0 h-full w-full">
+            <g fill="none" stroke="currentColor" strokeOpacity="0.65">
+              <circle cx="24" cy="24" r="21" />
+              <circle cx="24" cy="24" r="16" strokeOpacity="0.4" />
+              <path d="M24 8 L38 33 L10 33 Z" />
+              <path d="M24 1 v6 M24 41 v6 M1 24 h6 M41 24 h6" />
+            </g>
+          </svg>
           <Lock className="h-5 w-5" />
         </div>
         <div>
-          <h2 className="text-base font-semibold text-zinc-100">Operator access required</h2>
+          <h2 className="chrome-text text-base font-bold tracking-wide">Operator access required</h2>
           <p className="text-xs text-zinc-500">This workspace is restricted to authorized operators.</p>
           <a href="#signals-pro" className="mt-2 inline-block text-xs font-semibold text-cyan-300 hover:text-cyan-200">
             View Signals Pro subscriptions →

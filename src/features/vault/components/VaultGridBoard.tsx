@@ -48,13 +48,13 @@ export function VaultGridBoard({
             </span>
           ) : (
             <>
-              <span className="font-medium text-[#F5F1E6]">
+              <span className="font-medium text-[#EDF2EE]">
                 Cut at {formatChompCoord(hovered.row, hovered.col)}
               </span>
-              <span aria-hidden="true" className="text-[#E5C17B]/50">
+              <span aria-hidden="true" className="text-[#B6FF3B]/50">
                 ·
               </span>
-              <span className="font-mono text-[#E5C17B] tabular-nums">
+              <span className="font-mono text-[#B6FF3B] tabular-nums">
                 Sweeps {previewSwept} {previewSwept === 1 ? 'bar' : 'bars'}
               </span>
             </>
@@ -117,8 +117,8 @@ export function VaultGridBoard({
                       aria-hidden="true"
                       className={`h-13 sm:h-15 rounded-lg border border-dashed transition-opacity duration-200 ${
                         isLastCut
-                          ? 'border-[#D4A843]/40 bg-[#081D15]/40'
-                          : 'border-[#E5C17B]/10 bg-[#071B13]/30'
+                          ? 'border-[#84CC16]/40 bg-[#081D15]/40'
+                          : 'border-[#B6FF3B]/10 bg-[#071B13]/30'
                       }`}
                     />
                   );
@@ -140,7 +140,7 @@ export function VaultGridBoard({
                         ? 'Vault Alarm bar E1 (losing bar)'
                         : `Gold bar ${formatChompCoord(row, col)}`
                     }
-                    className={`group relative flex h-13 sm:h-15 flex-col items-center justify-center rounded-lg border text-xs font-semibold transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFBEB] ${
+                    className={`group relative flex h-13 sm:h-15 flex-col items-center justify-center rounded-lg border text-xs font-semibold transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2F7F2] ${
                       disabled ? 'cursor-default' : 'cursor-pointer'
                     } ${
                       isAlarm
@@ -148,9 +148,9 @@ export function VaultGridBoard({
                           ? 'border-[#FCA5A5] bg-gradient-to-b from-[#B91C1C] to-[#7F1D1D] text-[#FEF2F2] -translate-y-0.5 shadow-md'
                           : 'border-[#F87171]/60 bg-gradient-to-b from-[#991B1B] to-[#6B1414] text-[#FEE2E2]'
                         : isInSweepPreview
-                        ? 'border-[#FFFBEB] bg-gradient-to-b from-[#F5D689] via-[#E5B852] to-[#B88424] text-[#1A1205] -translate-y-1 shadow-lg'
+                        ? 'border-[#F2F7F2] bg-gradient-to-b from-[#D9F99D] via-[#E5B852] to-[#B88424] text-[#0A1403] -translate-y-1 shadow-lg'
                         : isHint
-                        ? 'border-[#FFFBEB] bg-gradient-to-b from-[#F3D17A] via-[#D9A73B] to-[#9E701B] text-[#1A1205] ring-2 ring-[#FFFBEB]/80 ring-offset-2 ring-offset-[#0B3526]'
+                        ? 'border-[#F2F7F2] bg-gradient-to-b from-[#BEF264] via-[#D9A73B] to-[#9E701B] text-[#0A1403] ring-2 ring-[#F2F7F2]/80 ring-offset-2 ring-offset-[#0B3526]'
                         : 'border-[#F1D58D]/55 bg-gradient-to-b from-[#E7C26B] via-[#C69635] to-[#916618] text-[#1D1506] hover:brightness-105 shadow-sm'
                     }`}
                   >
@@ -158,7 +158,7 @@ export function VaultGridBoard({
                     <span
                       aria-hidden="true"
                       className={`pointer-events-none absolute inset-1 rounded-[5px] border ${
-                        isAlarm ? 'border-[#FCA5A5]/25' : 'border-[#FFFBEB]/25'
+                        isAlarm ? 'border-[#FCA5A5]/25' : 'border-[#F2F7F2]/25'
                       }`}
                     />
                     {isAlarm ? (

@@ -28,8 +28,8 @@ export function RoundSummaryOverlay({
       aria-labelledby="round-summary-title"
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
     >
-      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E5C17B]/28 bg-[#0D2119] p-7 shadow-2xl">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-[#D4A843]">
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#B6FF3B]/28 bg-[#0D2119] p-7 shadow-2xl">
+        <div className="flex items-center gap-2.5 text-sm font-medium text-[#84CC16]">
           <Trophy className="h-4 w-4 shrink-0" />
           <span>
             {arenaName} · {summary.mode === 'guaranteed-win' ? 'God mode' : 'Guided Mastery'}
@@ -38,7 +38,7 @@ export function RoundSummaryOverlay({
 
         <h2
           id="round-summary-title"
-          className="mt-3 font-display text-3xl font-semibold text-[#F5F1E6] [text-wrap:balance]"
+          className="mt-3 font-display text-3xl font-semibold text-[#EDF2EE] [text-wrap:balance]"
         >
           {summary.headline}
         </h2>
@@ -56,7 +56,7 @@ export function RoundSummaryOverlay({
           <button
             type="button"
             onClick={onPlayAgain}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#D4A843] px-5 py-2.5 text-sm font-semibold text-[#091812] transition-colors duration-150 hover:bg-[#E5BC5E] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C17B]"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#84CC16] px-5 py-2.5 text-sm font-semibold text-[#091812] transition-colors duration-150 hover:bg-[#A3E635] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6FF3B]"
           >
             <RotateCcw className="h-4 w-4" />
             <span>Next practice round</span>
@@ -65,7 +65,7 @@ export function RoundSummaryOverlay({
           <button
             type="button"
             onClick={onSwitchMode}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5C17B]/25 px-4 py-2.5 text-sm font-medium text-[#E8DFC8] transition-colors duration-150 hover:border-[#D4A843] hover:text-[#F5F1E6] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4A843]"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#B6FF3B]/25 px-4 py-2.5 text-sm font-medium text-[#E8DFC8] transition-colors duration-150 hover:border-[#84CC16] hover:text-[#EDF2EE] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#84CC16]"
           >
             <span>
               {summary.mode === 'guaranteed-win' ? 'Try Guided Mastery' : 'Use God mode'}

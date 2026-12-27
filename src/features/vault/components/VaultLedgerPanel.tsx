@@ -24,11 +24,11 @@ export function VaultLedgerPanel({
   history,
 }: VaultLedgerPanelProps) {
   return (
-    <aside className="flex flex-col rounded-2xl border border-[#E5C17B]/16 bg-[#0D2119] p-6">
+    <aside className="flex flex-col rounded-2xl border border-[#B6FF3B]/16 bg-[#0D2119] p-6">
       {showMoneyStats && <VaultMoneyStats />}
 
       {/* Zero-Loss Monotonic Streak Strip */}
-      <div className="grid grid-cols-3 gap-3 border-b border-[#E5C17B]/14 py-4">
+      <div className="grid grid-cols-3 gap-3 border-b border-[#B6FF3B]/14 py-4">
         <div>
           <div className="text-xs text-[#9AB0A4]">Win Streak</div>
           <div className="mt-1 font-mono text-base font-semibold text-[#34D399] tabular-nums">
@@ -37,22 +37,22 @@ export function VaultLedgerPanel({
         </div>
         <div>
           <div className="text-xs text-[#9AB0A4]">Player Losses</div>
-          <div className="mt-1 font-mono text-base font-semibold text-[#F5F1E6] tabular-nums">
+          <div className="mt-1 font-mono text-base font-semibold text-[#EDF2EE] tabular-nums">
             {stats.playerLosses}
           </div>
         </div>
         <div>
           <div className="text-xs text-[#9AB0A4]">Win Overrides</div>
-          <div className="mt-1 font-mono text-base font-semibold text-[#E5C17B] tabular-nums">
+          <div className="mt-1 font-mono text-base font-semibold text-[#B6FF3B] tabular-nums">
             {stats.overridesTriggered + stats.blundersIntercepted}
           </div>
         </div>
       </div>
 
       {/* Controlled RNG & Live Win-Condition Inspector */}
-      <div className="border-b border-[#E5C17B]/14 py-5">
+      <div className="border-b border-[#B6FF3B]/14 py-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-semibold text-[#F5F1E6]">
+          <h2 className="font-display text-base font-semibold text-[#EDF2EE]">
             Win-Condition & RNG
           </h2>
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#34D399]">
@@ -61,8 +61,8 @@ export function VaultLedgerPanel({
           </span>
         </div>
 
-        <div className="mt-2.5 text-sm font-medium text-[#F5F1E6]">{insight.statusLabel}</div>
-        <div className="mt-1.5 font-mono text-xs text-[#E5C17B] tabular-nums">
+        <div className="mt-2.5 text-sm font-medium text-[#EDF2EE]">{insight.statusLabel}</div>
+        <div className="mt-1.5 font-mono text-xs text-[#B6FF3B] tabular-nums">
           {insight.formula}
         </div>
         <div className="mt-1.5 font-mono text-xs text-[#A7F3D0] tabular-nums">
@@ -91,7 +91,7 @@ export function VaultLedgerPanel({
             {history.map((entry) => (
               <li
                 key={entry.id}
-                className="flex items-baseline justify-between gap-3 border-b border-[#E5C17B]/8 pb-2 text-xs last:border-b-0"
+                className="flex items-baseline justify-between gap-3 border-b border-[#B6FF3B]/8 pb-2 text-xs last:border-b-0"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
@@ -100,7 +100,7 @@ export function VaultLedgerPanel({
                     </span>
                     <span
                       className={`font-semibold ${
-                        entry.actor === 'PLAYER' ? 'text-[#E5C17B]' : 'text-[#A7F3D0]'
+                        entry.actor === 'PLAYER' ? 'text-[#B6FF3B]' : 'text-[#A7F3D0]'
                       }`}
                     >
                       {entry.actor === 'PLAYER' ? 'You' : 'Sentinel'}
@@ -118,9 +118,9 @@ export function VaultLedgerPanel({
       </div>
 
       {/* Anti-Reset Persistence Footer (replaces destructive Reset button) */}
-      <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#E5C17B]/14 pt-4 text-xs text-[#9AB0A4]">
+      <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#B6FF3B]/14 pt-4 text-xs text-[#9AB0A4]">
         <span className="inline-flex items-center gap-1.5 text-[#C2D1C8]">
-          <Lock className="h-3.5 w-3.5 text-[#D4A843]" />
+          <Lock className="h-3.5 w-3.5 text-[#84CC16]" />
           <span>Reset Protected</span>
         </span>
         <span className="font-mono text-[11px] text-[#8BA396] tabular-nums">

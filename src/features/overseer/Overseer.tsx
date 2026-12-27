@@ -45,10 +45,10 @@ function loadSandbox(): SandboxLedgerEntry[] {
 }
 
 const input =
-  'w-full rounded border border-[#E5C17B]/25 bg-[#0D2119] p-1.5 text-[#F5F1E6]';
+  'w-full rounded border border-[#B6FF3B]/25 bg-[#0D2119] p-1.5 text-[#EDF2EE]';
 const button =
-  'rounded border border-[#E5C17B]/35 px-2.5 py-1.5 text-[#F5F1E6] disabled:opacity-50';
-const card = 'rounded-xl border border-[#E5C17B]/20 bg-[#0D2119] p-4';
+  'rounded border border-[#B6FF3B]/35 px-2.5 py-1.5 text-[#EDF2EE] disabled:opacity-50';
+const card = 'rounded-xl border border-[#B6FF3B]/20 bg-[#0D2119] p-4';
 const stamp =
   'inline-block rounded bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-black';
 

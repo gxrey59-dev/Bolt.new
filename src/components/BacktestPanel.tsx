@@ -68,9 +68,9 @@ interface RunResult {
 const strategyColors: Record<string, string> = {
   rsi_oversold: '#10b981',
   rsi_overbought: '#ef4444',
-  macd_crossover: '#3b82f6',
-  momentum_breakout: '#f59e0b',
-  mean_reversion: '#06b6d4',
+  macd_crossover: '#A1A1AA',
+  momentum_breakout: '#84CC16',
+  mean_reversion: '#10B981',
 };
 
 const strategyLabels: Record<string, string> = {
@@ -314,8 +314,8 @@ export default function BacktestPanel() {
                 <svg viewBox={`0 0 ${curveWidth} ${curveHeight}`} className="w-full" preserveAspectRatio="none" style={{ height: '200px' }}>
                   <defs>
                     <linearGradient id="equityGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#06b6d4" stopOpacity="0.3" />
-                      <stop offset="100%" stopColor="#06b6d4" stopOpacity="0" />
+                      <stop offset="0%" stopColor="#10B981" stopOpacity="0.3" />
+                      <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
                     </linearGradient>
                   </defs>
                   {curvePath && (
@@ -324,7 +324,7 @@ export default function BacktestPanel() {
                         d={`${curvePath} L ${curveWidth} ${curveHeight} L 0 ${curveHeight} Z`}
                         fill="url(#equityGrad)"
                       />
-                      <path d={curvePath} fill="none" stroke="#06b6d4" strokeWidth="1.5" />
+                      <path d={curvePath} fill="none" stroke="#10B981" strokeWidth="1.5" />
                     </>
                   )}
                   <line

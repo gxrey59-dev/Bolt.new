@@ -10,8 +10,8 @@ interface Props {
 }
 
 const CHART_COLORS = [
-  '#f59e0b', '#3b82f6', '#94a3b8', '#ef4444', '#ec4899',
-  '#10b981', '#a855f7', '#06b6d4', '#84cc16',
+  '#84CC16', '#A1A1AA', '#94a3b8', '#ef4444', '#A1A1AA',
+  '#10b981', '#71717A', '#10B981', '#84cc16',
 ];
 
 function formatUsd(value: number) {

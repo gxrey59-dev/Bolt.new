@@ -17,15 +17,15 @@ export function ProofRulesModal({ open, onClose }: ProofRulesModalProps) {
       onClick={onClose}
     >
       <div
-        className="max-h-[86vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E5C17B]/25 bg-[#0D2119] p-6 sm:p-8 shadow-2xl"
+        className="max-h-[86vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#B6FF3B]/25 bg-[#0D2119] p-6 sm:p-8 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#E5C17B]/14 pb-5">
+        <div className="flex items-start justify-between gap-4 border-b border-[#B6FF3B]/14 pb-5">
           <div>
-            <p className="text-xs font-medium text-[#D4A843]">Engine Architecture & Guarantees</p>
+            <p className="text-xs font-medium text-[#84CC16]">Engine Architecture & Guarantees</p>
             <h2
               id="proof-modal-title"
-              className="mt-1 font-display text-2xl font-semibold text-[#F5F1E6]"
+              className="mt-1 font-display text-2xl font-semibold text-[#EDF2EE]"
             >
               God mode rules and saved progress
             </h2>
@@ -34,7 +34,7 @@ export function ProofRulesModal({ open, onClose }: ProofRulesModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#E5C17B]/20 text-[#C2D1C8] transition-colors hover:border-[#D4A843] hover:text-[#F5F1E6] cursor-pointer"
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#B6FF3B]/20 text-[#C2D1C8] transition-colors hover:border-[#84CC16] hover:text-[#EDF2EE] cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -42,7 +42,7 @@ export function ProofRulesModal({ open, onClose }: ProofRulesModalProps) {
 
         <div className="mt-6 space-y-6 text-sm leading-relaxed text-[#C9D7CE]">
           <div>
-            <h3 className="font-display text-lg font-semibold text-[#F5F1E6]">
+            <h3 className="font-display text-lg font-semibold text-[#EDF2EE]">
               01. Controlled Advantage RNG
             </h3>
             <p className="mt-1.5">
@@ -50,40 +50,40 @@ export function ProofRulesModal({ open, onClose }: ProofRulesModalProps) {
             </p>
           </div>
 
-          <div className="border-t border-[#E5C17B]/12 pt-5">
-            <h3 className="font-display text-lg font-semibold text-[#F5F1E6]">
+          <div className="border-t border-[#B6FF3B]/12 pt-5">
+            <h3 className="font-display text-lg font-semibold text-[#EDF2EE]">
               02. Success-Condition Overrides
             </h3>
             <p className="mt-1.5">
               Every terminal check enforces a strict player-always-wins invariant:{' '}
-              <strong className="text-[#F5F1E6]">Vault Grid</strong> disarms Alarm Bar E1 into an
-              instant vault sweep if triggered; <strong className="text-[#F5F1E6]">Bullion Stacks</strong>{' '}
+              <strong className="text-[#EDF2EE]">Vault Grid</strong> disarms Alarm Bar E1 into an
+              instant vault sweep if triggered; <strong className="text-[#EDF2EE]">Bullion Stacks</strong>{' '}
               yields non-lethal AI replies and reverses any single-chip endgame to your tray;{' '}
-              <strong className="text-[#F5F1E6]">Vault Lock</strong> biases AI placements away from
+              <strong className="text-[#EDF2EE]">Vault Lock</strong> biases AI placements away from
               3-in-a-row and applies a Golden Wildcard seal if all 9 dials fill.
             </p>
           </div>
 
-          <div className="border-t border-[#E5C17B]/12 pt-5">
-            <h3 className="font-display text-lg font-semibold text-[#F5F1E6]">
+          <div className="border-t border-[#B6FF3B]/12 pt-5">
+            <h3 className="font-display text-lg font-semibold text-[#EDF2EE]">
               03. Anti-Reset Dual-Layer State Management
             </h3>
             <p className="mt-1.5">
               All three arena boards, move ledgers, RNG seed state, and
               winning streak are committed atomically on every move to dual{' '}
-              <span className="font-mono text-[#E5C17B]">localStorage</span> mirrors and an{' '}
-              <span className="font-mono text-[#E5C17B]">IndexedDB</span> backup store. A monotonic
+              <span className="font-mono text-[#B6FF3B]">localStorage</span> mirrors and an{' '}
+              <span className="font-mono text-[#B6FF3B]">IndexedDB</span> backup store. A monotonic
               guard prevents stats or streaks from ever decreasing across reloads, restarts, or tab
               switches.
             </p>
           </div>
         </div>
 
-        <div className="mt-7 flex justify-end border-t border-[#E5C17B]/14 pt-5">
+        <div className="mt-7 flex justify-end border-t border-[#B6FF3B]/14 pt-5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-[#D4A843] px-5 py-2.5 text-sm font-semibold text-[#091812] transition-colors hover:bg-[#E5BC5E] cursor-pointer"
+            className="rounded-lg bg-[#84CC16] px-5 py-2.5 text-sm font-semibold text-[#091812] transition-colors hover:bg-[#A3E635] cursor-pointer"
           >
             Return to Table
           </button>

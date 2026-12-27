@@ -13,7 +13,7 @@ import "./hedge.css";
 
 const pairs: [HedgeChartSymbol, string][] = [["BTCUSD", "BTC/USD"], ["ETHUSD", "ETH/USD"], ["SOLUSD", "SOL/USD"]];
 const ranges: HedgeRange[] = ["7D", "30D", "90D"];
-const colors = ["#ff9c4a", "#a98afa", "#78c6b2", "#74a9f0", "#dcc170", "#a39ba6"];
+const colors = ["#A3E635", "#a98afa", "#78c6b2", "#74a9f0", "#dcc170", "#a39ba6"];
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const preciseUsd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 8 });
 const qty = new Intl.NumberFormat("en-US", { maximumFractionDigits: 12, minimumSignificantDigits: 1, maximumSignificantDigits: 10 });

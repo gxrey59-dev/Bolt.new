@@ -16,13 +16,13 @@ html {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #3f3f46 transparent;
+  scrollbar-color: #3f6212 transparent;
 }
 
 body {
   margin: 0;
   font-family: var(--font-sans);
-  background: #09090b;
+  background: #050807;
   color: #fafafa;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -34,7 +34,7 @@ button, a, input, select, textarea, [role="button"] {
 
 /* Visible keyboard focus everywhere — replaces the old per-component outline-none */
 :focus-visible {
-  outline: 2px solid #22d3ee;
+  outline: 2px solid #a3e635;
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -86,8 +86,8 @@ button, a, input, select, textarea, [role="button"] {
 /* Ambient tech-grid backdrop */
 .bg-grid {
   background-image:
-    linear-gradient(to right, rgba(63, 63, 70, 0.18) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(63, 63, 70, 0.18) 1px, transparent 1px);
+    linear-gradient(to right, rgba(101, 163, 13, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(101, 163, 13, 0.14) 1px, transparent 1px);
   background-size: 44px 44px;
   mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, black 30%, transparent 75%);
   -webkit-mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, black 30%, transparent 75%);
@@ -140,4 +140,48 @@ button, a, input, select, textarea, [role="button"] {
 
 .animate-ticker:hover {
   animation-play-state: paused;
+}
+
+/* --- Green / black / grey chrome cyberpunk, with sigils (Dec 27, 2026) --- */
+
+/* Fixed sigil field behind everything: ring, triangle, cross-ticks, diamond.
+   Pure decoration — pointer-events none, content stacks above it. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%2384cc16' stroke-opacity='0.07'%3E%3Ccircle cx='110' cy='110' r='72'/%3E%3Ccircle cx='110' cy='110' r='58' stroke-opacity='0.05'/%3E%3Cpath d='M110 52 L160 140 L60 140 Z'/%3E%3Cpath d='M110 30 v18 M110 172 v18 M30 110 h18 M172 110 h18'/%3E%3Cpath d='M110 96 l14 14 -14 14 -14 -14 Z'/%3E%3C/g%3E%3Cg fill='none' stroke='%23a1a1aa' stroke-opacity='0.045'%3E%3Ccircle cx='0' cy='0' r='44'/%3E%3Ccircle cx='220' cy='220' r='44'/%3E%3Cpath d='M0 44 L22 0 M220 176 L198 220'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+::selection {
+  background: rgba(163, 230, 53, 0.32);
+  color: #f7fee7;
+}
+
+/* Liquid-chrome headline text: silver gradient with a green under-glow */
+.chrome-text {
+  background: linear-gradient(180deg, #fafafa 0%, #d4d4d8 38%, #71717a 52%, #e4e4e7 66%, #a1a1aa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 14px rgba(132, 204, 22, 0.28));
+}
+
+/* Slow-turning sigil ring (decorative; reduced-motion rules above stop it) */
+@keyframes sigil-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-sigil-spin {
+  animation: sigil-spin 36s linear infinite;
+  transform-origin: center;
 }

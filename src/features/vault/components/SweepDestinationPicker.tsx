@@ -72,11 +72,11 @@ export function SweepDestinationPicker() {
   }
 
   const input =
-    'w-full rounded border border-[#E5C17B]/25 bg-[#0D2119] p-1.5 text-[#F5F1E6]';
+    'w-full rounded border border-[#B6FF3B]/25 bg-[#0D2119] p-1.5 text-[#EDF2EE]';
   const button =
-    'rounded border border-[#E5C17B]/35 px-2.5 py-1.5 text-[#F5F1E6] disabled:opacity-50';
+    'rounded border border-[#B6FF3B]/35 px-2.5 py-1.5 text-[#EDF2EE] disabled:opacity-50';
   return (
-    <details className="rounded-lg border border-[#E5C17B]/16 px-2.5 py-2 text-xs text-[#C2D1C8]">
+    <details className="rounded-lg border border-[#B6FF3B]/16 px-2.5 py-2 text-xs text-[#C2D1C8]">
       <summary className="cursor-pointer font-semibold">
         Sweep destination · manual only · {SWEEP_NETWORK.asset} on {SWEEP_NETWORK.name}
       </summary>
@@ -94,14 +94,14 @@ export function SweepDestinationPicker() {
       <div className="mt-2 flex gap-2">
         <button
           type="button"
-          className={button + (exchange === 'binance-us' ? ' bg-[#D4A843]/20' : '')}
+          className={button + (exchange === 'binance-us' ? ' bg-[#84CC16]/20' : '')}
           onClick={() => setExchange('binance-us')}
         >
           Binance.US
         </button>
         <button
           type="button"
-          className={button + (exchange === 'coinbase' ? ' bg-[#D4A843]/20' : '')}
+          className={button + (exchange === 'coinbase' ? ' bg-[#84CC16]/20' : '')}
           onClick={() => setExchange('coinbase')}
         >
           Coinbase

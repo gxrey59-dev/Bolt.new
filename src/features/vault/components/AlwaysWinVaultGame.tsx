@@ -894,14 +894,14 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
         </div>}
       </section>
       {/* Arena & Win Engine Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5C17B]/14 pb-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#B6FF3B]/14 pb-5">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AB0A4]">
             <span>RISE / Strategy Table</span>
             <span aria-hidden="true">·</span>
             <span>{currentArenaMeta.theorem}</span>
           </div>
-          <h1 className="mt-1 font-display text-2xl font-semibold text-[#F5F1E6] sm:text-3xl">
+          <h1 className="mt-1 font-display text-2xl font-semibold text-[#EDF2EE] sm:text-3xl">
             {currentArenaMeta.name}
           </h1>
         </div>
@@ -911,7 +911,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
           <div
             role="tablist"
             aria-label="Vault Arenas"
-            className="flex items-center gap-1 rounded-lg border border-[#E5C17B]/16 bg-[#0D2119] p-1"
+            className="flex items-center gap-1 rounded-lg border border-[#B6FF3B]/16 bg-[#0D2119] p-1"
           >
             {ARENA_LIST.map((item) => (
               <button
@@ -922,8 +922,8 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
                 onClick={() => handleOpenArena(item.id)}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   arena === item.id
-                    ? 'bg-[#D4A843] text-[#091812]'
-                    : 'text-[#B8C7BE] hover:text-[#F5F1E6]'
+                    ? 'bg-[#84CC16] text-[#091812]'
+                    : 'text-[#B8C7BE] hover:text-[#EDF2EE]'
                 }`}
               >
                 {item.name}
@@ -944,7 +944,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
           <div
             role="group"
             aria-label="Win Engine Mode"
-            className="flex items-center gap-1 rounded-lg border border-[#E5C17B]/16 bg-[#0D2119] p-1"
+            className="flex items-center gap-1 rounded-lg border border-[#B6FF3B]/16 bg-[#0D2119] p-1"
           >
             <button
               type="button"
@@ -956,7 +956,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 mode === 'guaranteed-win'
                   ? 'bg-[#10B981] text-[#091812]'
-                  : 'text-[#B8C7BE] hover:text-[#F5F1E6]'
+                  : 'text-[#B8C7BE] hover:text-[#EDF2EE]'
               }`}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -972,7 +972,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
               className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 mode === 'guided-mastery'
                   ? 'bg-[#10B981] text-[#091812]'
-                  : 'text-[#B8C7BE] hover:text-[#F5F1E6]'
+                  : 'text-[#B8C7BE] hover:text-[#EDF2EE]'
               }`}
             >
               <Compass className="h-3.5 w-3.5" />
@@ -983,7 +983,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
           <button
             type="button"
             onClick={() => { tour.current = []; handleDealNextRound(arena); }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5C17B]/20 bg-[#0D2119] px-3 text-xs font-medium text-[#E8DFC8] transition-colors hover:border-[#D4A843] hover:text-[#F5F1E6] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#B6FF3B]/20 bg-[#0D2119] px-3 text-xs font-medium text-[#E8DFC8] transition-colors hover:border-[#84CC16] hover:text-[#EDF2EE] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Deal New Board</span>
@@ -992,7 +992,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
           <button
             type="button"
             onClick={() => setProofModalOpen(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5C17B]/20 bg-[#0D2119] px-3 text-xs font-medium text-[#C2D1C8] transition-colors hover:border-[#D4A843] hover:text-[#F5F1E6] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#B6FF3B]/20 bg-[#0D2119] px-3 text-xs font-medium text-[#C2D1C8] transition-colors hover:border-[#84CC16] hover:text-[#EDF2EE] whitespace-nowrap shrink-0 cursor-pointer"
           >
             <BookOpen className="h-3.5 w-3.5" />
             <span>Proofs</span>
@@ -1004,7 +1004,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
               vaultStore.update((prev) => ({ ...prev, soundMuted: !prev.soundMuted }))
             }
             aria-label={store.soundMuted ? 'Unmute tabletop audio' : 'Mute tabletop audio'}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5C17B]/18 bg-[#0D2119] px-3 text-xs font-medium text-[#C2D1C8] transition-colors hover:border-[#D4A843] hover:text-[#F5F1E6] whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#B6FF3B]/18 bg-[#0D2119] px-3 text-xs font-medium text-[#C2D1C8] transition-colors hover:border-[#84CC16] hover:text-[#EDF2EE] whitespace-nowrap shrink-0 cursor-pointer"
           >
             {store.soundMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
@@ -1042,16 +1042,16 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
 
       {/* Main 12-Col Tabletop Grid */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <section className="relative overflow-hidden rounded-2xl border border-[#E5C17B]/20 bg-[#0B3324] lg:col-span-8">
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent_0px,transparent_5px,#e5c17b18_6px,#e5c17b18_7px)] opacity-40" />
+        <section className="relative overflow-hidden rounded-2xl border border-[#B6FF3B]/20 bg-[#0B3324] lg:col-span-8">
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent_0px,transparent_5px,#B6FF3B18_6px,#B6FF3B18_7px)] opacity-40" />
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#072117]/75 via-[#0A2E20]/55 to-[#061C13]/85"
           />
 
           <div className="relative z-10 p-5 sm:p-8">
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#E5C17B]/16 pb-4">
-              <div className="text-sm font-semibold text-[#F5F1E6]">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#B6FF3B]/16 pb-4">
+              <div className="text-sm font-semibold text-[#EDF2EE]">
                 {activeSession.turn === 'PLAYER'
                   ? autoRunActive
                     ? 'RISE Co-Pilot is playing guaranteed cuts'
@@ -1071,17 +1071,17 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
             {blunderWarning && (
               <div
                 role="alert"
-                className="mb-6 flex flex-col justify-between gap-4 rounded-xl border border-[#F59E0B]/45 bg-[#231909]/92 p-4 sm:flex-row sm:items-center"
+                className="mb-6 flex flex-col justify-between gap-4 rounded-xl border border-[#84CC16]/45 bg-[#231909]/92 p-4 sm:flex-row sm:items-center"
               >
                 <div className="flex items-start gap-3">
-                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#FBBF24]" />
+                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#A3E635]" />
                   <div>
                     <div className="text-sm font-semibold text-[#FEF3C7]">
                       Suboptimal Move Intercepted ({blunderWarning.attemptedSummary})
                     </div>
                     <p className="mt-0.5 text-xs leading-relaxed text-[#FDE68A]/90">
                       {blunderWarning.reason} Recommended:{' '}
-                      <strong className="text-[#FFFBEB]">
+                      <strong className="text-[#F2F7F2]">
                         {blunderWarning.recommendedSummary}
                       </strong>
                       .
@@ -1092,7 +1092,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
                   <button
                     type="button"
                     onClick={executePlayerOptimalMove}
-                    className="rounded-lg bg-[#D4A843] px-3.5 py-2 text-xs font-semibold text-[#091812] transition-colors hover:bg-[#E5BC5E] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="rounded-lg bg-[#84CC16] px-3.5 py-2 text-xs font-semibold text-[#091812] transition-colors hover:bg-[#A3E635] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     Play Optimal Move
                   </button>
@@ -1102,7 +1102,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
                       vaultStore.update((prev) => ({ ...prev, showHint: true }));
                       setBlunderWarning(null);
                     }}
-                    className="rounded-lg border border-[#F59E0B]/40 px-3 py-2 text-xs font-medium text-[#FEF3C7] transition-colors hover:border-[#FBBF24] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="rounded-lg border border-[#84CC16]/40 px-3 py-2 text-xs font-medium text-[#FEF3C7] transition-colors hover:border-[#A3E635] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     Show Hint
                   </button>
@@ -1147,7 +1147,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
               )}
             </div>
 
-            <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#E5C17B]/16 pt-5">
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#B6FF3B]/16 pt-5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
@@ -1156,8 +1156,8 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
                   }
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     store.showHint
-                      ? 'border-[#D4A843] bg-[#D4A843]/15 text-[#F5D689]'
-                      : 'border-[#E5C17B]/22 bg-[#082218]/75 text-[#DCE7DF] hover:border-[#D4A843]'
+                      ? 'border-[#84CC16] bg-[#84CC16]/15 text-[#D9F99D]'
+                      : 'border-[#B6FF3B]/22 bg-[#082218]/75 text-[#DCE7DF] hover:border-[#84CC16]'
                   }`}
                 >
                   <Lightbulb className="h-3.5 w-3.5" />
@@ -1168,9 +1168,9 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
                   type="button"
                   disabled={activeSession.turn !== 'PLAYER' || autoRunActive}
                   onClick={executePlayerOptimalMove}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5C17B]/22 bg-[#082218]/75 px-3.5 py-2 text-xs font-semibold text-[#DCE7DF] transition-colors hover:border-[#D4A843] disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#B6FF3B]/22 bg-[#082218]/75 px-3.5 py-2 text-xs font-semibold text-[#DCE7DF] transition-colors hover:border-[#84CC16] disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-[#D4A843]" />
+                  <Sparkles className="h-3.5 w-3.5 text-[#84CC16]" />
                   <span>Auto-Solve Turn</span>
                 </button>
 
@@ -1180,7 +1180,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     autoRunActive
                       ? 'border-[#34D399] bg-[#34D399]/15 text-[#A7F3D0]'
-                      : 'border-[#E5C17B]/22 bg-[#082218]/75 text-[#DCE7DF] hover:border-[#D4A843]'
+                      : 'border-[#B6FF3B]/22 bg-[#082218]/75 text-[#DCE7DF] hover:border-[#84CC16]'
                   }`}
                 >
                   {autoRunActive ? (
@@ -1201,7 +1201,7 @@ export function AlwaysWinVaultGame({ showMoneyStats = false, operator = false, g
                 type="button"
                 disabled={activeSession.history.length === 0}
                 onClick={handleFinishRound}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#D4A843] px-4 py-2 text-xs font-semibold text-[#091812] transition-colors hover:bg-[#E5BC5E] disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#84CC16] px-4 py-2 text-xs font-semibold text-[#091812] transition-colors hover:bg-[#A3E635] disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
               >
                 Finish Round
               </button>

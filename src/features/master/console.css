@@ -78,7 +78,7 @@
   color: #6d5a3a;
   transition: color .6s, text-shadow .6s;
 }
-.rc-awake .rc-marquee strong { color: #ffe2a8; text-shadow: 0 0 10px rgba(255, 196, 102, .75), 0 0 26px rgba(255, 160, 60, .35); }
+.rc-awake .rc-marquee strong { color: #ECFCCB; text-shadow: 0 0 10px rgba(255, 196, 102, .75), 0 0 26px rgba(255, 160, 60, .35); }
 .rc-bulbs {
   position: absolute;
   inset: 4px;
@@ -88,7 +88,7 @@
   mask: linear-gradient(#000 0 0) top / 100% 3px no-repeat, linear-gradient(#000 0 0) bottom / 100% 3px no-repeat;
   transition: filter .6s;
 }
-.rc-awake .rc-bulbs { background-image: radial-gradient(circle, #ffd88a 1.6px, transparent 2.2px); filter: drop-shadow(0 0 3px #ffb347); }
+.rc-awake .rc-bulbs { background-image: radial-gradient(circle, #ffd88a 1.6px, transparent 2.2px); filter: drop-shadow(0 0 3px #BEF264); }
 
 /* PUSH TO START plunger in a brass bezel with instrument ticks */
 .rc-plunger-well {
@@ -107,7 +107,7 @@
   position: absolute;
   inset: 16px;
   border-radius: 50%;
-  background: conic-gradient(from 200deg, #8a6c3c, #e8cf95, #9c7b45, #f1dca8, #7d6338, #c4a46a, #8a6c3c);
+  background: conic-gradient(from 200deg, #8a6c3c, #e8cf95, #9c7b45, #ECFCCB, #7d6338, #c4a46a, #8a6c3c);
   box-shadow: 0 0 22px rgba(255, 120, 90, .18);
 }
 .rc-awake .rc-plunger-well::before { box-shadow: 0 0 30px rgba(255, 140, 90, .38); }
@@ -160,7 +160,7 @@
   height: 70px;
   display: grid;
   place-items: center;
-  color: #fbf6ec;
+  color: #F2F7F2;
   background: radial-gradient(circle at 35% 25%, color-mix(in srgb, var(--tone) 70%, #fff), var(--tone) 55%, color-mix(in srgb, var(--tone) 70%, #000));
   filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .5)) saturate(.75) brightness(.7);
   transition: transform .45s var(--ease), filter .45s;
@@ -225,11 +225,11 @@
   background: #b6ff3b;
   box-shadow: 0 0 0 2px rgba(20, 22, 18, .8), 0 0 8px #b6ff3b;
 }
-[data-signal="attention"] > .rc-pip { background: #ff9a3c; box-shadow: 0 0 0 2px rgba(20, 22, 18, .8), 0 0 8px #ff9a3c; }
+[data-signal="attention"] > .rc-pip { background: #A3E635; box-shadow: 0 0 0 2px rgba(20, 22, 18, .8), 0 0 8px #A3E635; }
 .rc-ticks i.live { background: linear-gradient(#b6ff3b 0 9px, transparent 9px); }
-.rc-ticks i.attention { background: linear-gradient(#ff9a3c 0 11px, transparent 11px); animation: rc-tick 2.6s ease-in-out infinite; }
-.rc-ticks i.on { background: linear-gradient(#ffe2a8 0 12px, transparent 12px); }
-@keyframes rc-tick { 50% { filter: drop-shadow(0 0 4px #ff9a3c); } }
+.rc-ticks i.attention { background: linear-gradient(#A3E635 0 11px, transparent 11px); animation: rc-tick 2.6s ease-in-out infinite; }
+.rc-ticks i.on { background: linear-gradient(#ECFCCB 0 12px, transparent 12px); }
+@keyframes rc-tick { 50% { filter: drop-shadow(0 0 4px #A3E635); } }
 
 /* detent marker over the slot */
 .rc-belt::after {
@@ -240,7 +240,7 @@
   width: 14px;
   height: 8px;
   translate: -50% 0;
-  background: linear-gradient(#f1dca8, var(--brass-deep));
+  background: linear-gradient(#ECFCCB, var(--brass-deep));
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   filter: drop-shadow(0 0 3px rgba(255, 196, 102, .6));
 }
@@ -309,8 +309,8 @@
 .rc .rc-go svg { margin-left: 4px; }
 .rc .rc-oops {
   color: #6b5524;
-  background: radial-gradient(circle at 35% 25%, #fff2c6, #f2d27a 45%, #c9a447);
-  box-shadow: inset 0 -6px 10px rgba(0, 0, 0, .18), inset 0 3px 4px rgba(255, 255, 255, .55), 0 8px 0 #8d7128, 0 13px 16px rgba(0, 0, 0, .45);
+  background: radial-gradient(circle at 35% 25%, #F7FEE7, #D9F99D 45%, #65A30D);
+  box-shadow: inset 0 -6px 10px rgba(0, 0, 0, .18), inset 0 3px 4px rgba(255, 255, 255, .55), 0 8px 0 #4D7C0F, 0 13px 16px rgba(0, 0, 0, .45);
 }
 .rc .rc-oops svg { fill: currentColor; margin-left: -3px; }
 .rc .rc-dome:active, .rc-fx-go .rc-go, .rc-fx-rewind .rc-oops {
@@ -340,7 +340,7 @@
   transform-origin: 50% 100%;
   background: linear-gradient(rgba(196, 164, 106, .55) 0 9px, transparent 9px);
 }
-.rc-ticks i.on { background: linear-gradient(#ffe2a8 0 12px, transparent 12px); filter: drop-shadow(0 0 3px #ffb347); }
+.rc-ticks i.on { background: linear-gradient(#ECFCCB 0 12px, transparent 12px); filter: drop-shadow(0 0 3px #BEF264); }
 .rc-dial {
   --turn: 0deg;
   position: relative;
@@ -372,11 +372,11 @@
   width: 6px;
   height: 18px;
   border-radius: 3px;
-  background: linear-gradient(#ffe2a8, var(--brass));
+  background: linear-gradient(#ECFCCB, var(--brass));
   box-shadow: 0 0 8px rgba(255, 196, 102, .6);
 }
 .rc .rc-dial:focus-visible, .rc .rc-dome:focus-visible, .rc .rc-plunger:focus-visible {
-  outline: 3px solid #ffe2a8;
+  outline: 3px solid #ECFCCB;
   outline-offset: 5px;
 }
 
@@ -385,7 +385,7 @@
   position: absolute;
   width: 42px;
   height: 42px;
-  color: #fbf6ec;
+  color: #F2F7F2;
   fill: rgba(251, 246, 236, .15);
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .6));
   pointer-events: none;
@@ -460,11 +460,11 @@
   border: 0;
   border-radius: 50%;
   color: #6b5524;
-  background: radial-gradient(circle at 35% 25%, #fff2c6, #f2d27a 45%, #c9a447);
-  box-shadow: inset 0 3px 3px rgba(255, 255, 255, .55), 0 5px 0 #8d7128, 0 9px 14px rgba(0, 0, 0, .5);
+  background: radial-gradient(circle at 35% 25%, #F7FEE7, #D9F99D 45%, #65A30D);
+  box-shadow: inset 0 3px 3px rgba(255, 255, 255, .55), 0 5px 0 #4D7C0F, 0 9px 14px rgba(0, 0, 0, .5);
   transition: transform .12s, box-shadow .12s;
 }
-.mc .mc-console-btn:active { transform: translateY(4px); box-shadow: inset 0 3px 3px rgba(255, 255, 255, .45), 0 1px 0 #8d7128, 0 3px 6px rgba(0, 0, 0, .45); }
+.mc .mc-console-btn:active { transform: translateY(4px); box-shadow: inset 0 3px 3px rgba(255, 255, 255, .45), 0 1px 0 #4D7C0F, 0 3px 6px rgba(0, 0, 0, .45); }
 .mc .mc-console-btn svg { width: 24px; height: 24px; }
 /* Empire OS entry: a gold crown dome stacked above the console dome */
 .mc .mc-empire-btn {
@@ -480,7 +480,7 @@
   border: 0;
   border-radius: 50%;
   color: #1a1204;
-  background: radial-gradient(circle at 35% 25%, #fff4d6, #e8d3a2 45%, #a8843f);
+  background: radial-gradient(circle at 35% 25%, #fff4d6, #D9F99D 45%, #a8843f);
   box-shadow: inset 0 3px 3px rgba(255, 255, 255, .6), 0 5px 0 #6e5524, 0 9px 14px rgba(0, 0, 0, .5), 0 0 18px rgba(232, 211, 162, .35);
   transition: transform .12s, box-shadow .12s;
 }

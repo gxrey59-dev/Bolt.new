@@ -16,7 +16,7 @@ import "./empire.css";
 
 const DAY = 86_400_000;
 const C = {
-  gold: "#e8d3a2", blue: "#1fa3b8", green: "#9dff2e", uv: "#8b3dff", red: "#d1162b", chrome: "#c9d1d6", dim: "#6f777c",
+  gold: "#D9F99D", blue: "#1fa3b8", green: "#9dff2e", uv: "#A1A1AA", red: "#d1162b", chrome: "#c9d1d6", dim: "#6f777c",
 };
 const usd = (n: number | null | undefined, digits = 2) =>
   n == null || !Number.isFinite(n) ? "—"

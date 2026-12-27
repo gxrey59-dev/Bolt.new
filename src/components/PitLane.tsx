@@ -24,7 +24,7 @@ const tones = {
 };
 const lamps = {
   green: 'bg-emerald-300 shadow-[0_0_8px_#34d399]',
-  amber: 'bg-amber-300 shadow-[0_0_8px_#fbbf24]',
+  amber: 'bg-amber-300 shadow-[0_0_8px_#A3E635]',
   red: 'bg-red-300 shadow-[0_0_8px_#f87171]',
   purple: 'bg-violet-300 shadow-[0_0_8px_#a78bfa]',
   neutral: 'bg-zinc-500',

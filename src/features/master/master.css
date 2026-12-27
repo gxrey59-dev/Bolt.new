@@ -196,12 +196,12 @@
 }
 .mc-executing,
 .mc-verified {
-  color: #8b5cf6;
+  color: #52525B;
 }
 .mc-escrow,
 .mc-funded,
 .mc-paused {
-  color: #f0b429;
+  color: #84CC16;
 }
 .mc-failed,
 .mc-rejected,
@@ -216,7 +216,7 @@
   flex: none;
   padding: 6px 18px;
   background: #211b0c;
-  color: #f0b429;
+  color: #84CC16;
   font: 11px var(--mono);
 }
 .mc-work {
@@ -781,7 +781,7 @@
 .mc-secondary .mc-evidence-rows, .mc-env { list-style: none; padding: 0; }
 .mc-secondary .mc-evidence-rows > li, .mc-secondary > article { padding-block: 10px; border-bottom: 1px solid var(--line); }
 .mc-secondary code, .mc-integration { font-family: var(--mono); }
-.mc-secondary .mc-integration { color: #f0b429; }
+.mc-secondary .mc-integration { color: #84CC16; }
 .mc-secondary button { border-color: var(--line); }
 .mc-secondary a { text-decoration: underline; }
 .mc .oracle-dock { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
@@ -833,7 +833,7 @@
   --dim: #8fa396;
   --acid: #b6ff3b;
   --acid-soft: rgba(182, 255, 59, .1);
-  --uv: #a855f7;
+  --uv: #71717A;
   --amber: #ff9f1c;
   --crimson: #ff2d55;
   --phosphor: var(--acid);
