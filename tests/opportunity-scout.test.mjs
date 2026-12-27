@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { designOpportunities, fitOf, scoreListing } from '../scripts/opportunity-scout.mjs';
+import { designOpportunities, fitOf, regionOpen, scoreListing } from '../scripts/opportunity-scout.mjs';
 
 const NOW = Date.parse('2026-12-10T16:50:00Z');
 // Shape and values from the live public feed on Dec 10, 2026 (trimmed).
@@ -48,4 +48,12 @@ test('closed, agent-only, variable-pay, near-deadline and malformed listings are
     assert.equal(designOpportunities([{ ...base, ...change }], NOW).length, 0, JSON.stringify(change));
   }
   assert.deepEqual(designOpportunities(null, NOW), []);
+});
+
+test('country-restricted listings are dropped; global, US and region-less listings stay', () => {
+  for (const region of ['GLOBAL', 'Global', 'USA', 'united-states', undefined, null, '']) assert.equal(regionOpen(region), true, String(region));
+  for (const region of ['MALAYSIA', 'VIETNAM', 'INDIA', 42, {}]) assert.equal(regionOpen(region), false, String(region));
+  const meteora = row('write-a-twitter-thread-on-meteoramy-lp-strategy', 'Write a Twitter thread on MeteoraMY LP Strategy', 300, '2026-12-27T15:59:59Z', 2, { region: 'MALAYSIA' });
+  const open = row('poster-design', 'Poster design contest', 500, '2026-12-27T00:00:00Z', 10, { region: 'GLOBAL' });
+  assert.deepEqual(designOpportunities([meteora, open], NOW).map(o => o.externalId), ['poster-design']);
 });
