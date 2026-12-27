@@ -83,8 +83,19 @@ function OperatorLoginCard({ signedIn, allowSignup }: { signedIn: boolean; allow
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-2xl border border-lime-500/25 bg-zinc-950/80 p-8 shadow-xl shadow-black/60">
-      <div className="mb-6 flex items-center gap-3">
+    <div className="relative mx-auto max-w-md overflow-hidden rounded-2xl border border-lime-400/40 bg-zinc-950/85 p-8 shadow-[0_0_45px_rgba(132,204,22,0.22)]">
+      <svg viewBox="0 0 48 48" aria-hidden="true" className="animate-sigil-spin pointer-events-none absolute -right-16 -top-16 h-56 w-56 text-lime-400/15">
+        <g fill="none" stroke="currentColor">
+          <circle cx="24" cy="24" r="21" />
+          <circle cx="24" cy="24" r="16" />
+          <path d="M24 8 L38 33 L10 33 Z" />
+          <path d="M24 1 v6 M24 41 v6 M1 24 h6 M41 24 h6" />
+          <path d="M24 18 l6 6 -6 6 -6 -6 Z" />
+        </g>
+      </svg>
+      <p className="chrome-text mb-1 text-2xl font-black tracking-[0.18em]">RISE PIT LANE</p>
+      <p className="mb-6 font-mono text-[11px] uppercase tracking-[0.3em] text-lime-400/80">chrome sigil protocol</p>
+      <div className="relative mb-6 flex items-center gap-3">
         <div className="relative flex h-12 w-12 items-center justify-center text-lime-400">
           <svg viewBox="0 0 48 48" aria-hidden="true" className="animate-sigil-spin absolute inset-0 h-full w-full">
             <g fill="none" stroke="currentColor" strokeOpacity="0.65">
