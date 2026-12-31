@@ -6,7 +6,7 @@ Trading operations, exchange reconciliation, revenue reporting, and paid digital
 
 ## Run locally
 
-Use Node.js 24 or later. Copy `.env.example` to `.env.local` and set the project's public Supabase URL/key. The public key enables sign-in; operator privileges are assigned server-side. Never put exchange keys, Stripe secrets, or a Supabase service-role key in a `VITE_` variable.
+Use Node.js 22.6 or later (Node 24 is used in CI). Copy `.env.example` to `.env.local` and set the project's public Supabase URL/key. The public key enables sign-in; operator privileges are assigned server-side. Never put exchange keys, Stripe secrets, or a Supabase service-role key in a `VITE_` variable.
 
 ```bash
 npm ci
@@ -21,7 +21,7 @@ Without a configured public key, the existing public telemetry service remains r
 npm run check
 ```
 
-This runs frontend TypeScript, ESLint, unit and PostgreSQL transaction tests, and the production build. The test runner requires Node 24 and makes no live exchange or Stripe calls.
+This runs frontend TypeScript, ESLint, unit and PostgreSQL transaction tests, and the production build. The test runner uses Node's built-in TypeScript stripping (`--experimental-strip-types`, available from Node 22.6) and makes no live exchange or Stripe calls.
 
 With Playwright and Chromium installed, build and serve the app with a test-only public key, then run the mocked all-tab browser check:
 
@@ -64,12 +64,14 @@ The dashboard build does not include a storefront, collectible archive route, or
 
 ## Bolt preview
 
-Open the integration branch in Bolt, then run `npm run dev`. Open `/#play`
+Import this repository's `main` branch from GitHub into Bolt.new, allow dependency installation to finish, then run `npm run dev`. Open `/#play`
 to try the three strategy boards without a Supabase login. No wallet or revenue
 controls are mounted in this route, and its points cannot be redeemed.
 Open `/#vault` after operator sign-in for checkout receipts and wallet-signed
 manual sweeps. Deploy only the dashboard build to Bolt. Do not upload the
 private archive build or the collector packet to its public directory.
+
+If Bolt reports an engine warning, confirm its actual runtime with `node -v`; this project requires Node 22.6 or later. Do not remove the Node requirement or replace the existing Supabase project to work around an environment mismatch.
 
 The preview is not a live payments deployment. In the Supabase project already
 bound to the app, apply the new reviewed RISE migrations (vault ledger,
