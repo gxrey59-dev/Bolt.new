@@ -1233,3 +1233,146 @@
 @media (prefers-reduced-motion: reduce) {
   .mc-spark, .mc-stop.mc-running i { animation: none; opacity: .8; }
 }
+
+
+/* RISE industrial chrome pass — visual polish for the live cockpit */
+.mc {
+  --bg: #070809;
+  --panel: #101214;
+  --line: rgba(190, 198, 207, .14);
+  --text: #f1f3f5;
+  --dim: #9299a2;
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(180, 190, 202, .12), transparent 48%),
+    radial-gradient(ellipse at 100% 100%, rgba(155, 20, 32, .09), transparent 38%),
+    linear-gradient(145deg, #090a0c 0%, #050607 58%, #0d0b0c 100%);
+}
+.mc::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .24;
+  background-image:
+    linear-gradient(rgba(210, 218, 226, .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(210, 218, 226, .045) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(ellipse at 50% 0%, #000 8%, transparent 78%);
+}
+.mc-kill {
+  background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.012));
+  border-bottom-color: rgba(220,225,232,.2);
+  box-shadow: 0 8px 28px rgba(0,0,0,.22);
+}
+.mc h1 {
+  color: #f5f6f7;
+  letter-spacing: .19em;
+  text-shadow: 0 0 22px rgba(220,225,232,.2);
+}
+.mc h1::first-letter { color: #e6e9ed; }
+.mc-stops {
+  background: rgba(12,14,16,.84);
+  border-bottom-color: rgba(220,225,232,.12);
+}
+.mc-work { gap: 1px; background: rgba(205,213,222,.12); }
+.mc-fleet, .mc-stream, .mc-right {
+  background:
+    linear-gradient(155deg, rgba(255,255,255,.035), transparent 26%),
+    rgba(12,14,16,.97);
+}
+.mc-zone {
+  background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.008));
+  border-bottom-color: rgba(210,218,226,.16);
+}
+.mc-zone > span {
+  color: #d9dde2;
+  letter-spacing: .17em;
+}
+.mc-zone svg { color: #b9c0c8; filter: drop-shadow(0 0 5px rgba(210,220,230,.2)); }
+.mc .mc-tabs {
+  background: linear-gradient(180deg, #111416, #090b0d);
+  border-bottom-color: rgba(210,218,226,.2);
+  box-shadow: 0 8px 24px rgba(0,0,0,.25);
+}
+.mc .mc-tabs button {
+  transition: color .2s ease, background .2s ease, text-shadow .2s ease;
+}
+.mc .mc-tabs button[aria-selected="true"] {
+  color: #fff;
+  background: linear-gradient(180deg, rgba(220,225,232,.11), rgba(220,225,232,.015));
+  text-shadow: 0 0 12px rgba(230,235,240,.24);
+}
+.mc-tab-marker {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #e1e5e9 18%, #aeb7c1 82%, transparent);
+  box-shadow: 0 0 12px rgba(220,228,236,.55);
+}
+.mc .mc-agent, .mc .mc-event {
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.mc .mc-agent:hover, .mc .mc-event:hover {
+  background: linear-gradient(90deg, rgba(220,225,232,.075), rgba(220,225,232,.015));
+  border-bottom-color: rgba(220,225,232,.28);
+}
+.mc-gauges > div {
+  background: linear-gradient(145deg, rgba(255,255,255,.035), transparent 75%);
+}
+.mc-gauges b {
+  color: #f3f5f7;
+  letter-spacing: -.045em;
+  text-shadow: 0 0 20px rgba(220,225,232,.12);
+}
+.mc-gauges label { color: #c2c8cf; }
+.mc-chip {
+  border-radius: 999px;
+  padding: 3px 8px;
+  letter-spacing: .06em;
+}
+.mc-throttle {
+  background: linear-gradient(180deg, #101214, #08090a);
+  border-top-color: rgba(220,225,232,.18);
+}
+.mc-throttle button, .mc-secondary button {
+  border-color: rgba(190,198,207,.22);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgba(255,255,255,.06), rgba(255,255,255,.012));
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.mc-throttle button:hover:enabled, .mc-secondary button:hover:enabled {
+  border-color: rgba(235,240,245,.55);
+  background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.035));
+  transform: translateY(-1px);
+}
+.mc .mc-kill-btn {
+  color: #ffb5b8;
+  border-color: rgba(220,55,70,.65);
+  background: linear-gradient(135deg, rgba(150,20,35,.25), rgba(50,8,14,.3));
+  box-shadow: inset 0 0 18px rgba(150,20,35,.08), 0 0 14px rgba(150,20,35,.08);
+}
+.mc .mc-kill-btn:hover:enabled {
+  border-color: #ff6976;
+  background: linear-gradient(135deg, rgba(175,25,42,.36), rgba(55,8,15,.42));
+}
+.mc input, .mc select {
+  border-radius: 5px;
+  border-color: rgba(190,198,207,.2);
+  background: rgba(4,6,7,.78);
+}
+.mc input:focus, .mc select:focus {
+  border-color: rgba(220,228,236,.62);
+  box-shadow: 0 0 0 3px rgba(220,228,236,.08);
+  outline: none;
+}
+@keyframes rise-chrome-breathe {
+  0%, 100% { opacity: .72; }
+  50% { opacity: 1; }
+}
+.mc .mc-wire i, .mc .mc-stop i {
+  animation: rise-chrome-breathe 2.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc .mc-wire i, .mc .mc-stop i { animation: none; }
+}
