@@ -1,4 +1,4 @@
-import { ArrowUpRight, ArrowRight, ExternalLink, Instagram, Sparkles } from "lucide-react";
+import { ArrowUpRight, ArrowRight, ExternalLink, Sparkles } from "lucide-react";
 import "./rise-storefront.css";
 
 const shopUrl = "https://rise-streetwear-shop.fourthwall.com/";
