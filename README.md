@@ -106,3 +106,7 @@ A minute-level watchdog finalizes one outstanding request at a time and retries 
 A healthy feed is scanned hourly. The operator can also request a scan, with a five-minute minimum interval and no override of backoff.
 Candidates are deduplicated within a run and shortlisted for terms review. They are not offers, applications, or payments.
 Cron failures and successes leave an append-only run history. This does not protect against provider-wide outages or replace database backups and restore drills.
+
+## Public RISE storefront
+
+Open the public, no-login RISE landing page at `/#shop`. Its primary purchase links open the existing Fourthwall storefront at https://rise-streetwear-shop.fourthwall.com/. Product availability, prices, shipping, checkout, payment processing, and order fulfillment remain on Fourthwall; the dashboard does not claim or mirror those transactions as revenue. This landing page is a branded entry point, not a replacement checkout system.

@@ -1,0 +1,110 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap');
+
+.rise-store {
+  --rs-bg: #090909;
+  --rs-panel: #111;
+  --rs-white: #f2f0eb;
+  --rs-muted: #8b8984;
+  --rs-red: #ef3e36;
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--rs-bg);
+  color: var(--rs-white);
+  font-family: Inter, system-ui, sans-serif;
+  position: relative;
+}
+.rise-store * { box-sizing: border-box; }
+.rise-store a { color: inherit; text-decoration: none; }
+.rise-grain {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .11;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E");
+}
+.rise-store-nav, .rise-hero, .rise-code, .rise-shop-callout, .rise-store-footer { position: relative; z-index: 1; }
+.rise-store-nav {
+  height: 76px; padding: 0 clamp(20px, 5vw, 76px); display: flex; align-items: center;
+  justify-content: space-between; border-bottom: 1px solid #292929;
+}
+.rise-wordmark { font: 900 31px/.8 'Barlow Condensed', sans-serif; letter-spacing: -.04em; transform: skew(-8deg); }
+.rise-wordmark span { color: var(--rs-red); font: 700 10px Inter,sans-serif; vertical-align: top; margin-left: 3px; }
+.rise-store-nav nav { display: flex; gap: clamp(20px, 4vw, 55px); }
+.rise-store-nav nav a, .rise-nav-cta, .rise-eyebrow, .rise-microcopy, .rise-art-top, .rise-art-bottom, .rise-art-scratch, .rise-hero-index, .rise-principle > span, .rise-store-footer p, .rise-store-footer > a:last-child {
+  font: 10px 'Space Mono', monospace; letter-spacing: .12em;
+}
+.rise-store-nav nav a { color: #b7b5b0; transition: color .2s; }
+.rise-store-nav nav a:hover { color: white; }
+.rise-nav-cta { display: flex; align-items: center; gap: 10px; border: 1px solid #555; padding: 12px 15px; transition: background .2s,border .2s; }
+.rise-nav-cta:hover { background: var(--rs-red); border-color: var(--rs-red); }
+.rise-hero { min-height: min(790px, calc(100svh - 76px)); padding: 70px clamp(20px, 8vw, 124px) 42px; display: grid; grid-template-columns: 1fr .9fr; align-items: center; gap: clamp(30px, 7vw, 110px); }
+.rise-hero-copy { max-width: 620px; }
+.rise-eyebrow { color: #aaa7a0; display: flex; align-items: center; gap: 9px; margin: 0 0 22px; }
+.rise-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rs-red); box-shadow: 0 0 13px #ef3e36; animation: rise-pulse 2s ease-in-out infinite; }
+.rise-hero h1, .rise-section-heading h2, .rise-shop-callout h2 {
+  margin: 0; font: 900 clamp(86px, 12.5vw, 184px)/.76 'Barlow Condensed', Impact, sans-serif;
+  letter-spacing: -.065em; text-transform: uppercase;
+}
+.rise-hero h1 > span:first-of-type { color: transparent; -webkit-text-stroke: 1.5px #aaa9a5; }
+.rise-period, .rise-section-heading h2 span { color: var(--rs-red); }
+.rise-intro { max-width: 430px; color: #aaa7a0; font-size: 14px; line-height: 1.8; margin: 30px 0 25px; }
+.rise-hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 25px; }
+.rise-button { display: inline-flex; align-items: center; justify-content: center; gap: 15px; min-height: 52px; padding: 0 20px; font: 700 10px 'Space Mono', monospace; letter-spacing: .06em; transition: transform .2s, background .2s, border-color .2s; }
+.rise-button:hover { transform: translateY(-3px); }
+.rise-button-primary { background: var(--rs-red); color: white !important; border: 1px solid var(--rs-red); }
+.rise-button-primary:hover { background: #ff554d; border-color: #ff554d; }
+.rise-text-link { display: inline-flex; align-items: center; gap: 9px; color: #d2d0ca; font: 10px 'Space Mono',monospace; letter-spacing: .1em; }
+.rise-microcopy { color: #686761; margin-top: 30px; font-size: 8px; }
+.rise-art-panel { min-height: 450px; max-width: 600px; width: 100%; justify-self: center; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 48%,#282828 0,#111 50%,#090909 78%); border: 1px solid #444; box-shadow: 14px 14px 0 #171717, 15px 15px 0 #343434; display: flex; align-items: center; justify-content: center; }
+.rise-art-panel::before { content: ''; position: absolute; inset: 13px; border: 1px solid #ffffff1b; }
+.rise-art-top, .rise-art-bottom { position: absolute; left: 28px; right: 28px; display: flex; justify-content: space-between; color: #8c8982; font-size: 8px; }
+.rise-art-top { top: 28px; }
+.rise-art-bottom { bottom: 28px; }
+.rise-art-grid { position: absolute; inset: 0; opacity: .25; background-image: linear-gradient(#777 1px,transparent 1px),linear-gradient(90deg,#777 1px,transparent 1px); background-size: 38px 38px; mask-image: radial-gradient(ellipse,#000 5%,transparent 75%); }
+.rise-art-word { position: relative; z-index: 1; font: 900 clamp(100px, 17vw, 220px)/.8 'Barlow Condensed',Impact,sans-serif; letter-spacing: -.09em; transform: skew(-9deg) rotate(-7deg); color: #d7d6d2; background: linear-gradient(180deg,#fff 0%,#aaa 30%,#f4f4f2 47%,#666 54%,#ddd 72%,#777 100%); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(8px 12px 0 #000) drop-shadow(0 0 24px #ef3e363b); }
+.rise-art-scratch { position: absolute; z-index: 2; bottom: 24%; right: 9%; color: var(--rs-red); font-size: 9px; transform: rotate(-8deg); }
+.rise-hero-index { position: absolute; bottom: 22px; left: clamp(20px, 8vw, 124px); right: clamp(20px, 8vw, 124px); display: flex; justify-content: space-between; color: #5e5d58; font-size: 8px; }
+.rise-code { border-top: 1px solid #292929; padding: 95px clamp(20px, 8vw, 124px) 105px; display: grid; grid-template-columns: .8fr 1.2fr; gap: 9vw; background: #0d0d0d; }
+.rise-section-heading h2, .rise-shop-callout h2 { font-size: clamp(58px, 7vw, 100px); line-height: .83; }
+.rise-principles { display: grid; grid-template-columns: repeat(3,1fr); gap: 22px; align-items: stretch; }
+.rise-principle { border-top: 1px solid #555; padding-top: 18px; }
+.rise-principle > span { color: var(--rs-red); }
+.rise-principle h3 { margin: 45px 0 12px; font: 800 22px 'Barlow Condensed',sans-serif; letter-spacing: .01em; }
+.rise-principle p { margin: 0; color: #8d8a84; font-size: 12px; line-height: 1.8; }
+.rise-shop-callout { padding: 85px clamp(20px, 8vw, 124px); display: flex; align-items: center; justify-content: space-between; gap: 40px; background: #171717; border-block: 1px solid #333; }
+.rise-shop-callout .rise-eyebrow { color: var(--rs-red); }
+.rise-shop-callout h2 { margin-bottom: 20px; }
+.rise-shop-callout h2 span { color: transparent; -webkit-text-stroke: 1px #c5c2bc; }
+.rise-shop-callout > div > p:last-child { max-width: 440px; color: #aaa7a0; font-size: 13px; line-height: 1.8; }
+.rise-button-large { min-height: 62px; white-space: nowrap; }
+.rise-store-footer { min-height: 100px; padding: 25px clamp(20px, 5vw, 76px); display: flex; align-items: center; justify-content: space-between; gap: 25px; }
+.rise-store-footer p { color: #77756f; font-size: 8px; }
+.rise-store-footer > a:last-child { display: flex; align-items: center; gap: 8px; color: #aaa7a0; font-size: 8px; }
+@keyframes rise-pulse { 0%,100% { opacity: 1; box-shadow: 0 0 13px #ef3e36; } 50% { opacity: .55; box-shadow: 0 0 4px #ef3e36; } }
+@media (max-width: 900px) {
+  .rise-hero { grid-template-columns: 1fr; padding-top: 60px; gap: 55px; }
+  .rise-hero h1 { font-size: clamp(92px, 19vw, 160px); }
+  .rise-art-panel { min-height: 360px; }
+  .rise-art-word { font-size: clamp(130px, 30vw, 220px); }
+  .rise-hero-index { position: static; grid-column: 1; margin-top: -25px; }
+  .rise-code { grid-template-columns: 1fr; gap: 55px; }
+}
+@media (max-width: 600px) {
+  .rise-store-nav { height: 65px; padding: 0 17px; }
+  .rise-store-nav nav { display: none; }
+  .rise-nav-cta { padding: 10px; font-size: 8px; }
+  .rise-hero { min-height: auto; padding: 55px 20px 35px; }
+  .rise-hero h1 { font-size: clamp(90px, 25vw, 140px); }
+  .rise-intro { font-size: 13px; }
+  .rise-art-panel { min-height: 280px; }
+  .rise-art-word { font-size: 42vw; }
+  .rise-art-top, .rise-art-bottom { left: 19px; right: 19px; font-size: 7px; }
+  .rise-art-scratch { font-size: 7px; }
+  .rise-code { padding: 65px 20px 75px; }
+  .rise-principles { grid-template-columns: 1fr; gap: 32px; }
+  .rise-principle h3 { margin-top: 20px; }
+  .rise-shop-callout { padding: 65px 20px; align-items: flex-start; flex-direction: column; }
+  .rise-shop-callout h2 { font-size: 72px; }
+  .rise-store-footer { flex-wrap: wrap; padding: 25px 20px; }
+  .rise-store-footer p { order: 3; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise-store *, .rise-store *::before, .rise-store *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

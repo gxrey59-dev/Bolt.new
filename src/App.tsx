@@ -9,6 +9,7 @@ import { screens } from "@/features/master/screens";
 const DaemonCapital = lazy(() => import("@/features/daemon/DaemonCapital"));
 const HedgePowerLab = lazy(() => import("@/features/hedgePowers/HedgePowerLab"));
 const Master = lazy(() => import("@/features/master/Master"));
+const RiseStorefront = lazy(() => import("@/features/storefront/RiseStorefront"));
 const Overseer = lazy(() => import("@/features/overseer/Overseer"));
 const Practice = lazy(() => import("@/features/vault/PlayVault"));
 const SignalsPro = lazy(() => import("@/components/SignalsPro"));
@@ -21,6 +22,13 @@ export default function App() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
+  if (route === "#shop") return (
+    <ErrorBoundary label="RISE storefront" resetKey={route}>
+      <Suspense fallback={<main style={{ minHeight: "100vh", background: "#090909", color: "#f2f0eb", padding: 32 }}>Loading RISE…</main>}>
+        <RiseStorefront />
+      </Suspense>
+    </ErrorBoundary>
+  );
   const publicView = status === "signed-out" || status === "signed-in";
   const practice = route === "#play" && publicView;
   if (route === "#signals-pro" && publicView) return (
